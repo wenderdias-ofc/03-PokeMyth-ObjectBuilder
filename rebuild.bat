@@ -52,6 +52,19 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if not exist "object_builder.p12" (
+    echo Certificado object_builder.p12 nao encontrado. Gerando self-signed...
+    call "%SDK_PATH%\bin\adt.bat" -certificate -cn ObjectBuilder -o PokeMyth -c BR 2048-RSA object_builder.p12 %CERT_PASSWORD%
+    if errorlevel 1 (
+        echo [ERRO] Falha ao gerar object_builder.p12
+        echo.
+        pause
+        exit /b 1
+    )
+    echo   object_builder.p12 gerado.
+    echo.
+)
+
 echo Encerrando ObjectBuilder.exe (se estiver em execucao)...
 taskkill /F /IM ObjectBuilder.exe >nul 2>&1
 if errorlevel 1 (
