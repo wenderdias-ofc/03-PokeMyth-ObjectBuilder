@@ -1,7 +1,7 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Data-driven category descriptor (mirrors RME CategoryDefinition).
+*  Data-driven category descriptor. PokeMyth 3.33 is the native product model.
 */
 
 package otlib.things
@@ -11,7 +11,7 @@ package otlib.things
         /** Wire / DAT section index within the profile order. */
         public var id:uint;
 
-        /** Stable key used in storage/UI ("item", "visualEffect", ...). */
+        /** Stable key used in storage/UI/lua/OTB ("item", "visualEffect", "corpseBase", …). */
         public var key:String;
 
         /** Display name. */
@@ -40,11 +40,6 @@ package otlib.things
          */
         public var paletteType:String;
 
-        /**
-         * When true, shares the effects dictionary (classic "effect" vs "visualEffect").
-         */
-        public var sharesEffectStorage:Boolean;
-
         /** Pokemon / PokemonAddon / PokemonAbility (no trainer color mask). */
         public var isPokemonFamily:Boolean;
 
@@ -69,7 +64,6 @@ package otlib.things
             usesOtbClientId:Boolean = false,
             renderMode:String = "none",
             paletteType:String = "none",
-            sharesEffectStorage:Boolean = false,
             isPokemonFamily:Boolean = false,
             isItemFamily:Boolean = false,
             showInSidebar:Boolean = true,
@@ -86,7 +80,6 @@ package otlib.things
             this.usesOtbClientId = usesOtbClientId;
             this.renderMode = renderMode;
             this.paletteType = paletteType;
-            this.sharesEffectStorage = sharesEffectStorage;
             this.isPokemonFamily = isPokemonFamily;
             this.isItemFamily = isItemFamily;
             this.showInSidebar = showInSidebar;
@@ -97,7 +90,7 @@ package otlib.things
         {
             return new CategoryDefinition(
                 id, key, name, firstClientId, isDatSection, hasSprites, hasAnimation,
-                hasDirection, usesOtbClientId, renderMode, paletteType, sharesEffectStorage,
+                hasDirection, usesOtbClientId, renderMode, paletteType,
                 isPokemonFamily, isItemFamily, showInSidebar, uiGroup);
         }
     }

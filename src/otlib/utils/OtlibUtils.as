@@ -55,40 +55,11 @@ package otlib.utils
 
         public static function toLocale(category:String):String
         {
-            var result:String = "";
-
-            if (ThingCategory.getCategory(category))
-            {
-                switch (category)
-                {
-                    case ThingCategory.ITEM:
-                        result = Resources.getString("item");
-                        break;
-                    case ThingCategory.OUTFIT:
-                        result = Resources.getString("outfit");
-                        break;
-                    case ThingCategory.NPC:
-                        result = Resources.getString("npc");
-                        break;
-                    case ThingCategory.POKEMON:
-                        result = Resources.getString("pokemon");
-                        break;
-                    case ThingCategory.POKEMON_ADDON:
-                        result = Resources.getString("pokemonAddon");
-                        break;
-                    case ThingCategory.POKEMON_ABILITY:
-                        result = Resources.getString("pokemonAbility");
-                        break;
-                    case ThingCategory.EFFECT:
-                    case ThingCategory.VISUAL_EFFECT:
-                        result = Resources.getString("effect");
-                        break;
-                    case ThingCategory.MISSILE:
-                        result = Resources.getString("missile");
-                        break;
-                }
-            }
-            return result;
+            var key:String = ThingCategory.getCategory(category);
+            if (!key)
+                return "";
+            var tr:String = Resources.getString(key);
+            return tr ? tr : key;
         }
 
         public static function hundredFloor(value:uint):uint

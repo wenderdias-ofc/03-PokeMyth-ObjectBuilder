@@ -1,7 +1,7 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Fixed ITEMS subcategory tree for the ObjectBuilder dropdown.
+*  Native ITEMS subcategory tree (PokeMyth 333 registry).
 *  Labels come from CategoryRegistry + locale (strings.properties).
 */
 

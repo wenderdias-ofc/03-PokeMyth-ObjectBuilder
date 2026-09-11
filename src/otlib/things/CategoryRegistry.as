@@ -1,8 +1,9 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Registry of CategoryDefinition per DatProfile. Behavior-preserving.
+*  Native category table for PokeMyth 3.33. CLASSIC_4 is import-only.
 *  Lua/OTB keys are camelCase (corpseBase). UI labels come from locale.
+*  Item-family leaves are DAT sections that stay under the Items family in the UI.
 */
 
 package otlib.things
@@ -133,23 +134,23 @@ package otlib.things
             if (!_pokemyth333)
             {
                 _pokemyth333 = Vector.<CategoryDefinition>([
-                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, false, true, true, ""),
-                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false, false),
-                    def(2, ThingCategory.NPC, "Npc", 1, true, false, "creatureLook", "creatureNpc", false, false),
-                    def(3, ThingCategory.POKEMON, "Pokemon", 1, true, false, "creatureLook", "creaturePokemon", false, true),
-                    def(4, ThingCategory.POKEMON_ADDON, "PokemonAddon", 1, true, false, "creatureLook", "browseOnly", false, true),
-                    def(5, ThingCategory.POKEMON_ABILITY, "PokemonAbility", 1, true, false, "creatureLook", "browseOnly", false, true),
-                    def(6, ThingCategory.VISUAL_EFFECT, "VisualEffect", 1, false, false, "effect", "browseOnly", true, false),
-                    def(7, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false, false),
-                    def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, false, true, false, "Corpses"),
-                    def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, false, true, false, "Corpses"),
-                    def(10, ThingCategory.CORPSE_REGIONAL, "Regional", 1, false, true, "item", "mapItem", false, false, true, false, "Corpses"),
-                    def(11, ThingCategory.CORPSE_POKEMYTH, "PokeMyth", 1, false, true, "item", "mapItem", false, false, true, false, "Corpses"),
-                    def(12, ThingCategory.POKEBALL, "Pokeball", 1, false, true, "item", "mapItem", false, false, true, false, ""),
-                    def(13, ThingCategory.POKEMON_ICON_ALIVE, "Alive", 1, false, true, "item", "mapItem", false, false, true, false, "Pokemon Icons"),
-                    def(14, ThingCategory.POKEMON_ICON_FAINTED, "Fainted", 1, false, true, "item", "mapItem", false, false, true, false, "Pokemon Icons"),
-                    def(15, ThingCategory.EVOLVE_STONE, "Stone", 1, false, true, "item", "mapItem", false, false, true, false, "Evolution Stones"),
-                    def(16, ThingCategory.MEGA_STONE, "Mega Stone", 1, false, true, "item", "mapItem", false, false, true, false, "Evolution Stones")
+                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, ""),
+                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false),
+                    def(2, ThingCategory.NPC, "Npc", 1, true, false, "creatureLook", "creatureNpc", false),
+                    def(3, ThingCategory.POKEMON, "Pokemon", 1, true, false, "creatureLook", "creaturePokemon", true),
+                    def(4, ThingCategory.POKEMON_ADDON, "PokemonAddon", 1, true, false, "creatureLook", "browseOnly", true),
+                    def(5, ThingCategory.POKEMON_ABILITY, "PokemonAbility", 1, true, false, "creatureLook", "browseOnly", true),
+                    def(6, ThingCategory.VISUAL_EFFECT, "VisualEffect", 1, false, false, "effect", "browseOnly", false),
+                    def(7, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false),
+                    def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
+                    def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
+                    def(10, ThingCategory.CORPSE_REGIONAL, "Regional", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
+                    def(11, ThingCategory.CORPSE_POKEMYTH, "PokeMyth", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
+                    def(12, ThingCategory.POKEBALL, "Pokeball", 1, false, true, "item", "mapItem", false, true, false, ""),
+                    def(13, ThingCategory.POKEMON_ICON_ALIVE, "Alive", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons"),
+                    def(14, ThingCategory.POKEMON_ICON_FAINTED, "Fainted", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons"),
+                    def(15, ThingCategory.EVOLVE_STONE, "Stone", 1, false, true, "item", "mapItem", false, true, false, "Evolution Stones"),
+                    def(16, ThingCategory.MEGA_STONE, "Mega Stone", 1, false, true, "item", "mapItem", false, true, false, "Evolution Stones")
                 ]);
             }
             return _pokemyth333;
@@ -160,10 +161,10 @@ package otlib.things
             if (!_classic4)
             {
                 _classic4 = Vector.<CategoryDefinition>([
-                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, false, true, true, ""),
-                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false, false),
-                    def(2, ThingCategory.EFFECT, "Effect", 1, false, false, "effect", "browseOnly", true, false),
-                    def(3, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false, false)
+                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, ""),
+                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false),
+                    def(2, ThingCategory.EFFECT, "Effect", 1, false, false, "effect", "browseOnly", false),
+                    def(3, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false)
                 ]);
             }
             return _classic4;
@@ -178,7 +179,6 @@ package otlib.things
             usesOtbClientId:Boolean,
             renderMode:String,
             paletteType:String,
-            sharesEffectStorage:Boolean,
             isPokemonFamily:Boolean,
             isItemFamily:Boolean = false,
             showInSidebar:Boolean = true,
@@ -186,7 +186,7 @@ package otlib.things
         {
             return new CategoryDefinition(
                 id, key, name, firstClientId, true, true, true,
-                hasDirection, usesOtbClientId, renderMode, paletteType, sharesEffectStorage,
+                hasDirection, usesOtbClientId, renderMode, paletteType,
                 isPokemonFamily, isItemFamily, showInSidebar, uiGroup);
         }
 

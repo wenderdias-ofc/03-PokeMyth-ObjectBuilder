@@ -195,8 +195,7 @@ package otlib.items
                 if (entry.hasOwnProperty("datCategory") && entry["datCategory"] != null)
                 {
                     var rawCat:String = String(entry["datCategory"]);
-                    var resolved:String = ThingCategory.getCategory(rawCat);
-                    item.datCategory = resolved ? resolved : ThingCategory.ITEM;
+                    item.datCategory = ThingCategory.luaKey(rawCat);
                 }
 
                 if (entry.hasOwnProperty("name") && entry["name"] != null)

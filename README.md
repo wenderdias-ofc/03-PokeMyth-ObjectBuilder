@@ -1,7 +1,7 @@
 What is Object Builder?
 ----
 
-Object Builder is the PokeMyth / OTClient asset editor for DAT/SPR/OTB (things and sprites). Windows only.
+Object Builder is the PokeMyth asset editor for DAT/SPR/OTB (things and sprites). Windows only. The only authoring product is **PokeMyth 3.33**.
 
 ### IDs
 
@@ -13,7 +13,7 @@ Lua keys are always camelCase. C++ enums (`LOOK_CATEGORY_CORPSE_BASE`, `ThingCat
 
 ### Official profile — Version 3.33 (333)
 
-Primary wire format for PokeMyth. **17 DAT sections** (order fixed). Section 0 (Item) remains the map/shop default.
+Native wire format. **17 DAT sections** (order fixed). Section 0 (Item) remains the map/shop default. Item-family leaves (8–16) are subcategories under Items in the UI; they are still their own DAT sections.
 
 0. Item (`item`) — maps, shop/use/equip until those packets grow a category byte  
 1. Outfit (`outfit`)  
@@ -33,25 +33,27 @@ Primary wire format for PokeMyth. **17 DAT sections** (order fixed). Section 0 (
 15. evolveStone  
 16. megaStone  
 
-Signatures: DAT `0x504D1333` (current, 17 sections), SPR `0x504D5350` (PMSP). Legacy DAT `0x504D0333` (8 sections) is still readable. OTB minor 59. OTB attribute `0x2E` stores `datCategory`.
+Signatures: DAT `0x504D1333` (current, 17 sections), SPR `0x504D5350` (PMSP). Legacy DAT `0x504D0333` (8 sections) is still readable and is promoted in memory to 17 sections. OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase).
 
 **Follow-up (not in this editor):** shop / use / equip still send only `spriteId`. The server resolves with `getItemIdByClientId(spriteId)` → Item section. When a shop item leaves Item, those packets need a category byte.
 
 Categories are **data-driven** via `CategoryDefinition` / `CategoryRegistry` (`otlib/things/`).  
-Adding a future DAT section means registering one definition per profile, not rewriting switches across the app.
+Adding a future DAT section means registering one definition, not rewriting switches across the app.
 
 ### Workflow
 
-* **Open / New / Compile / Compile As** — edit PokeMyth 3.33 or classic Tibia 7.10–13.10 clients  
+* **New / Compile / Compile As** — always write PokeMyth 3.33 (17 sections)  
+* **Open** — open a PokeMyth 3.33 catalog, or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
 * **Open Dual** — open a second client as reference and copy items, outfits, effects, missiles (and PokeMyth categories) into the destination  
-* **Item Editor** — OTB flags + `items.lua` attributes  
+* **Move to subcategory** — move item-family objects between Item and the leaves without changing ServerID  
+* **Item Editor** — OTB flags + `items.lua` attributes, including `datCategory`  
 * **Object Viewer, Slicer, Sprites Optimizer**  
 * Import/export **OBD** and sprite sheets (PNG/BMP/JPG)  
 * Film Roll + pixel shift, Find (objects / unused sprites), Bulk Edit  
 
-### Legacy clients
+### Import-only classic clients
 
-Classic 7.10–13.10 (four-section DAT) can be opened, edited, and compiled. Use Open Dual to copy assets into PokeMyth 3.33.
+Classic Tibia 7.10–13.10 (four-section DAT) can be **opened as a source**. Destination catalogs are always PokeMyth 3.33. Use Open Dual to copy assets into 3.33. New and Compile no longer target classic layouts.
 
 Some features:
 
@@ -62,8 +64,8 @@ Some features:
 
 ### Supported client versions
 
-* **3.33 (primary)**
-* 7.10 – 13.10 (classic DAT)
+* **3.33 (authoring)**
+* 7.10 – 13.10 (import / Open Dual reference only)
 
 ### Compiling (Windows)
 

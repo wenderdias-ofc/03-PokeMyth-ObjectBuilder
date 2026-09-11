@@ -1,3 +1,13 @@
+### 0.6.1
+
+Native PokeMyth 3.33 category model:
+
+* New / Compile always write 17-section DAT `0x504D1333` + SPR `PMSP`.
+* Item-family leaves stay registry-driven subcategories under Items (ITEM section ids unchanged).
+* OTB attr `0x2E` and lua `datCategory` (camelCase) always round-trip.
+* Removed unused `DatCategoryMigrator`, unused classic write APIs, and the unused `sharesEffectStorage` flag.
+* Classic 7.10–13.10 remains import-only (Open / Open Dual). MetadataReader 1–5 kept to decode those catalogs.
+
 ### 0.6.0
 
 Features:

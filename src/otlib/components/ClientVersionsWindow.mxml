@@ -87,7 +87,7 @@ THE SOFTWARE.
                 _versionStorage = VersionStorage.getInstance();
                 _versionStorage.addEventListener(Event.CHANGE, storageChangeHandler);
                 setVersions();
-                infoLabel.text = "New Version is 3.33. Legacy Version is classic Tibia 7.10–13.10.";
+                infoLabel.text = "Authoring version is PokeMyth 3.33. Classic Tibia 7.10–13.10 is import-only (Open / Open Dual).";
             }
             
             protected function closingHandler(event:Event):void

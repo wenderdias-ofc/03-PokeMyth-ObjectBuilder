@@ -27,6 +27,7 @@ package otlib.items
 
     import by.blooddy.crypto.MD5;
 
+    import otlib.things.ThingCategory;
     import otlib.things.ThingType;
     import otlib.things.FrameGroupType;
     import otlib.sprites.Sprite;
@@ -218,6 +219,7 @@ package otlib.items
             var item:ServerItem = new ServerItem();
             item.id = serverId;
             item.clientId = thingType.id;
+            item.datCategory = ThingCategory.luaKey(thingType.category);
 
             // For NEW items, sync type too
             syncFromThingType(item, thingType, true, clientVersion, spriteStorage);

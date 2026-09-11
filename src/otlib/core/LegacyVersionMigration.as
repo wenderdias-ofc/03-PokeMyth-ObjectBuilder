@@ -11,8 +11,9 @@ package otlib.core
     import otlib.things.MetadataWriter6;
 
     /**
-     * Helpers for classic / legacy DAT readers and feature bands.
-     * Editable catalogs live in versions.xml (New 3.33 + Legacy 7.10–13.10).
+     * Import-only helpers for classic Tibia DAT property-flag bands.
+     * PokeMyth 3.33 authoring always writes MetadataWriter6 + 17 sections.
+     * Readers 1–5 exist so Open / Open Dual can still decode 7.10–9.86 catalogs.
      */
     public final class LegacyVersionMigration
     {
@@ -44,8 +45,8 @@ package otlib.core
 
         /**
          * Create the MetadataReader that can decode a given version value.
-         * Version 333 uses MetadataReader6 property flags with an 8-section header
-         * (header layout is handled by ThingTypeStorage, not the reader class).
+         * Version 333 uses MetadataReader6. Header section count is handled by
+         * ThingTypeStorage (17 native, 8-section v0 upgrade, or 4-section import).
          */
         public static function createLegacyReader(legacyValue:uint):MetadataReader
         {

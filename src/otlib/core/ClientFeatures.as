@@ -179,20 +179,6 @@ package otlib.core
         // --------------------------------------------------------------------------
 
         /**
-         * Creates a ClientFeatures instance from individual boolean values.
-         * Convenience factory method for backward compatibility.
-         */
-        public static function create(extended:Boolean = false,
-                transparency:Boolean = false,
-                improvedAnimations:Boolean = false,
-                frameGroups:Boolean = false,
-                metadataController:String = "default",
-                attributeServer:String = null):ClientFeatures
-        {
-            return new ClientFeatures(extended, transparency, improvedAnimations, frameGroups, metadataController, attributeServer);
-        }
-
-        /**
          * Creates a ClientFeatures instance from a window object.
          * Works with OpenAssetsWindow, CompileAssetsWindow, CreateAssetsWindow, etc.
          * @param window Any object with optional properties: extended, transparency, improvedAnimations, frameGroups, metadataController

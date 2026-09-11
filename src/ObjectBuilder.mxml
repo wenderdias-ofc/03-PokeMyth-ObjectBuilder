@@ -2022,6 +2022,11 @@ THE SOFTWARE.
                     return;
 
                 _version = _versionStorage.getBySignatures(info.datSignature, info.sprSignature);
+                if (!_version && info.clientVersion > 0)
+                {
+                    var matched:Vector.<Version> = _versionStorage.getByValue(info.clientVersion);
+                    _version = (matched && matched.length > 0) ? matched[0] : ClientVersion.createVersion();
+                }
                 _extendedEnabled = info.extended;
                 _transparencyEnabled = info.transparency;
                 _clientChanged = info.changed;
@@ -3283,8 +3288,7 @@ THE SOFTWARE.
 
             private function getCurrentCategoryList():Vector.<String>
             {
-                var version:uint = _clientInfo && _clientInfo.clientVersion > 0 ? _clientInfo.clientVersion : ClientVersion.CURRENT;
-                return ThingCategory.getSidebarCategoriesForVersion(version);
+                return ThingCategory.getAuthoringSidebarCategories();
             }
 
             private function refreshCategoryDropDown():void

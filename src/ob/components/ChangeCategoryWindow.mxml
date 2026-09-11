@@ -107,7 +107,7 @@ THE SOFTWARE.
             {
                 var result:Array = [];
                 var seen:Object = {};
-                var sidebar:Vector.<String> = ThingCategory.getSidebarCategoriesForVersion(clientVersion);
+                var sidebar:Vector.<String> = ThingCategory.getAuthoringSidebarCategories();
                 var i:uint;
                 for (i = 0; i < sidebar.length; i++)
                 {

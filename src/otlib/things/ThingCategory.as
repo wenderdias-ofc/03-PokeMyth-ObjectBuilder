@@ -38,22 +38,24 @@ package otlib.things
         public static const EVOLVE_STONE:String = "evolveStone";
         public static const MEGA_STONE:String = "megaStone";
 
-        /** Classic Tibia DAT sections (4) — keys from CLASSIC_4 registry. */
-        private static var _classicCategories:Vector.<String>;
-        public static function get CLASSIC_CATEGORIES():Vector.<String>
-        {
-            if (!_classicCategories)
-                _classicCategories = CategoryRegistry.sectionKeys(DatProfile.CLASSIC_4);
-            return _classicCategories;
-        }
-
-        /** PokeMyth 333 DAT / protocol sections (17). */
+        /** Native PokeMyth 333 DAT / protocol sections (17). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {
             if (!_pokemythCategories)
                 _pokemythCategories = CategoryRegistry.sectionKeys(DatProfile.POKEMYTH_333);
             return _pokemythCategories;
+        }
+
+        /** Authoring / destination catalog — always the 17-section PokeMyth 333 table. */
+        public static function getAuthoringCategories():Vector.<String>
+        {
+            return POKEMYTH_CATEGORIES;
+        }
+
+        public static function getAuthoringSidebarCategories():Vector.<String>
+        {
+            return CategoryRegistry.sidebarKeys(DatProfile.POKEMYTH_333);
         }
 
         public static function isPokeMythVersion(versionValue:uint):Boolean
@@ -155,7 +157,7 @@ package otlib.things
 
         /**
          * Protocol / PokeMyth 333 DAT section index (0–16).
-         * Classic DAT uses a different physical order (item, outfit, effect, missile).
+         * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
         {
@@ -170,17 +172,11 @@ package otlib.things
             return def ? def.id : 0xFF;
         }
 
-        /** Classic DAT physical section index (0–3): item, outfit, effect, missile. */
-        public static function getClassicValue(category:String):uint
+        /** Canonical camelCase lua/OTB key; defaults to item. */
+        public static function luaKey(category:String):String
         {
-            var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, category);
-            return def ? def.id : 0xFF;
-        }
-
-        public static function getClassicCategoryByValue(value:uint):String
-        {
-            var def:CategoryDefinition = CategoryRegistry.getById(DatProfile.CLASSIC_4, value);
-            return def ? def.key : null;
+            var key:String = getCategory(category);
+            return key ? key : ITEM;
         }
 
         public static function displayName(category:String):String

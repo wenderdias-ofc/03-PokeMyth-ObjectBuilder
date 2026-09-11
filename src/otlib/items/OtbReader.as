@@ -248,8 +248,7 @@ package otlib.items
                             var catId:uint = (attrLen >= 1) ? node.readUnsignedByte() : 0;
                             if (attrLen > 1)
                                 node.position += (attrLen - 1);
-                            var catKey:String = ThingCategory.getCategoryByValue(catId);
-                            item.datCategory = catKey ? catKey : ThingCategory.ITEM;
+                            item.datCategory = ThingCategory.luaKey(ThingCategory.getCategoryByValue(catId));
                             break;
 
                         case ServerItemAttribute.GROUND_SPEED:

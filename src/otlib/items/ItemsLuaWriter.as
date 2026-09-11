@@ -29,6 +29,8 @@ package otlib.items
 
     import nail.logging.Log;
 
+    import otlib.things.ThingCategory;
+
     /**
      * Writes PokeMyth items.lua from ServerItemList.
      * Preserves luaSection grouping; unknown / new items go to "misc".
@@ -191,9 +193,7 @@ package otlib.items
             if (item.plural && item.plural.length > 0)
                 parts.push("plural = " + quoteString(item.plural));
 
-            var cat:String = item.datCategory;
-            if (cat && cat.length > 0 && cat != "item")
-                parts.push("datCategory = " + quoteString(cat));
+            parts.push("datCategory = " + quoteString(ThingCategory.luaKey(item.datCategory)));
 
             var attrStr:String = formatAttributes(item, tagAttrsLookup);
             if (attrStr)

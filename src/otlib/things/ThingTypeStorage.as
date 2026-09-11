@@ -218,7 +218,7 @@ package otlib.things
 
         /**
          * Invokes callback(category:String, list:Dictionary) for each category
-         * active on the loaded client version (classic 4 or PokeMyth 17).
+         * on this catalog. Destination loads are promoted to PokeMyth 333.
          */
         public function forEachCategoryDictionary(callback:Function):void
         {
@@ -323,7 +323,7 @@ package otlib.things
 
             _version = version;
             _currentFeatures = features.clone();
-            _currentFeatures.applyVersionDefaults(_version.value);
+            _currentFeatures.applyVersionDefaults(ClientVersion.CURRENT);
             _items = new Dictionary();
             _outfits = new Dictionary();
             _npcs = new Dictionary();
@@ -346,27 +346,22 @@ package otlib.things
 
             _items[_itemsCount] = ThingType.create(_itemsCount, ThingCategory.ITEM, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.ITEM));
             _outfits[_outfitsCount] = ThingType.create(_outfitsCount, ThingCategory.OUTFIT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.OUTFIT));
-            var effectCategory:String = ThingCategory.isPokeMythVersion(_version.value) ? ThingCategory.VISUAL_EFFECT : ThingCategory.EFFECT;
-            _effects[_effectsCount] = ThingType.create(_effectsCount, effectCategory, _currentFeatures.frameGroups, _settings.getDefaultDuration(effectCategory));
+            _effects[_effectsCount] = ThingType.create(_effectsCount, ThingCategory.VISUAL_EFFECT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.VISUAL_EFFECT));
             _missiles[_missilesCount] = ThingType.create(_missilesCount, ThingCategory.MISSILE, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.MISSILE));
-
-            if (ThingCategory.isPokeMythVersion(_version.value))
+            _npcs[_npcsCount] = ThingType.create(_npcsCount, ThingCategory.NPC, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.NPC));
+            _pokemons[_pokemonsCount] = ThingType.create(_pokemonsCount, ThingCategory.POKEMON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON));
+            _pokemonAddons[_pokemonAddonsCount] = ThingType.create(_pokemonAddonsCount, ThingCategory.POKEMON_ADDON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ADDON));
+            _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
+            ensureItemFamilyLeafPlaceholders();
+            _signature = ClientVersion.DAT_SIGNATURE;
+            if (_version)
             {
-                _npcs[_npcsCount] = ThingType.create(_npcsCount, ThingCategory.NPC, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.NPC));
-                _pokemons[_pokemonsCount] = ThingType.create(_pokemonsCount, ThingCategory.POKEMON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON));
-                _pokemonAddons[_pokemonAddonsCount] = ThingType.create(_pokemonAddonsCount, ThingCategory.POKEMON_ADDON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ADDON));
-                _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
-                ensureItemFamilyLeafPlaceholders();
-                _signature = ClientVersion.DAT_SIGNATURE;
-                if (_version)
-                    _version.datSignature = ClientVersion.DAT_SIGNATURE;
-            }
-            else
-            {
-                _npcsCount = 0;
-                _pokemonsCount = 0;
-                _pokemonAddonsCount = 0;
-                _pokemonAbilitiesCount = 0;
+                _version.value = ClientVersion.CURRENT;
+                _version.valueStr = ClientVersion.CURRENT_STR;
+                _version.datSignature = ClientVersion.DAT_SIGNATURE;
+                _version.sprSignature = ClientVersion.SPR_SIGNATURE;
+                _version.otbVersion = ClientVersion.OTB_VERSION;
+                _version.category = ClientVersion.CATEGORY_NEW;
             }
             _changed = false;
             _loaded = true;
@@ -619,9 +614,9 @@ package otlib.things
                 return false;
 
             var compileFeatures:ClientFeatures = features.clone();
-            compileFeatures.applyVersionDefaults(version.value);
+            compileFeatures.applyVersionDefaults(ClientVersion.CURRENT);
             _currentFeatures = compileFeatures;
-            _version = version;
+            _version = ClientVersion.createVersion();
 
             var tmpFile:File = FileUtil.getDirectory(file).resolvePath("tmp_" + file.name);
             var done:Boolean = true;
@@ -630,23 +625,26 @@ package otlib.things
             {
                 updateThingsCount();
 
-                var writer:MetadataWriter = MetadataControllerStorage.getInstance().createWriter(compileFeatures.metadataController, version.value);
+                var writer:MetadataWriter = MetadataControllerStorage.getInstance().createWriter(compileFeatures.metadataController, ClientVersion.CURRENT);
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                var writeSignature:uint = version.datSignature;
-                if (ThingCategory.isPokeMythVersion(version.value))
-                    writeSignature = ClientVersion.DAT_SIGNATURE;
+                // Native product write: always 17-section PokeMyth 333.
+                var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
+                if (_version)
+                {
+                    _version.value = ClientVersion.CURRENT;
+                    _version.valueStr = ClientVersion.CURRENT_STR;
+                    _version.datSignature = ClientVersion.DAT_SIGNATURE;
+                    _version.sprSignature = ClientVersion.SPR_SIGNATURE;
+                    _version.otbVersion = ClientVersion.OTB_VERSION;
+                    _version.category = ClientVersion.CATEGORY_NEW;
+                }
 
-                // Registry-driven write preserves section order and counts of the target profile.
-                var compileProfile:String = ThingCategory.isPokeMythVersion(version.value)
-                    ? DatProfile.POKEMYTH_333
-                    : DatProfile.CLASSIC_4;
-                if (compileProfile == DatProfile.POKEMYTH_333)
-                    ensurePokeMyth333Sections();
-                var compileDefs:Vector.<CategoryDefinition> = CategoryRegistry.forProfile(compileProfile);
+                ensurePokeMyth333Sections();
+                var compileDefs:Vector.<CategoryDefinition> = CategoryRegistry.forProfile(DatProfile.POKEMYTH_333);
                 var di:uint;
                 for (di = 0; di < compileDefs.length; di++)
                 {
@@ -1230,53 +1228,32 @@ package otlib.things
         }
 
         /**
-         * Loads migrated category dictionaries produced by DatCategoryMigrator.
+         * Promote an imported classic / 8-section catalog to the native 17-section
+         * PokeMyth 333 in-memory model. ITEM section ids are left intact.
+         * @return true if the catalog was promoted (caller should treat it as dirty).
          */
-        public function importFromMigrationData(signature:uint,
-                items:Dictionary, itemsCount:uint,
-                outfits:Dictionary, outfitsCount:uint,
-                npcs:Dictionary, npcsCount:uint,
-                pokemons:Dictionary, pokemonsCount:uint,
-                effects:Dictionary, effectsCount:uint,
-                missiles:Dictionary, missilesCount:uint,
-                version:Version,
-                features:ClientFeatures,
-                pokemonAddons:Dictionary = null, pokemonAddonsCount:uint = 0,
-                pokemonAbilities:Dictionary = null, pokemonAbilitiesCount:uint = 0):void
+        public function promoteToPokeMyth333():Boolean
         {
-            if (this.loaded)
-                unload();
+            if (!_loaded)
+                return false;
 
-            _version = version;
-            _currentFeatures = features.clone();
-            _currentFeatures.applyVersionDefaults(_version.value);
-            _signature = signature;
-            _items = items;
-            _itemsCount = itemsCount;
-            _outfits = outfits;
-            _outfitsCount = outfitsCount;
-            _npcs = npcs;
-            _npcsCount = npcsCount;
-            _pokemons = pokemons;
-            _pokemonsCount = pokemonsCount;
-            _pokemonAddons = pokemonAddons ? pokemonAddons : new Dictionary();
-            _pokemonAddonsCount = pokemonAddonsCount > 0 ? pokemonAddonsCount : MIN_POKEMON_ADDON_ID;
-            if (!_pokemonAddons[_pokemonAddonsCount])
-                _pokemonAddons[_pokemonAddonsCount] = ThingType.create(_pokemonAddonsCount, ThingCategory.POKEMON_ADDON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ADDON));
-            _pokemonAbilities = pokemonAbilities ? pokemonAbilities : new Dictionary();
-            _pokemonAbilitiesCount = pokemonAbilitiesCount > 0 ? pokemonAbilitiesCount : MIN_POKEMON_ABILITY_ID;
-            if (!_pokemonAbilities[_pokemonAbilitiesCount])
-                _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
-            _effects = effects;
-            _effectsCount = effectsCount;
-            _missiles = missiles;
-            _missilesCount = missilesCount;
-            resetExtraSections();
-            if (ThingCategory.isPokeMythVersion(_version.value))
-                ensureItemFamilyLeafPlaceholders();
+            var alreadyNative:Boolean = ThingCategory.isPokeMythVersion(_version ? _version.value : 0)
+                    && _signature == ClientVersion.DAT_SIGNATURE
+                    && !_upgradedFrom333v0;
+            if (alreadyNative)
+                return false;
+
+            var wasV0:Boolean = _upgradedFrom333v0 || _signature == ClientVersion.DAT_SIGNATURE_V0;
+            ensurePokeMyth333Sections();
+            _signature = ClientVersion.DAT_SIGNATURE;
+            if (!ClientVersion.isCurrent(_version ? _version.value : 0))
+                _version = ClientVersion.createVersion();
+            else if (_version)
+                _version.datSignature = ClientVersion.DAT_SIGNATURE;
+            _upgradedFrom333v0 = wasV0;
             _changed = true;
-            _loaded = true;
             updateThingsCount();
+            return true;
         }
 
         // --------------------------------------

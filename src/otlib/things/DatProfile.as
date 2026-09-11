@@ -1,7 +1,8 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Behavior-preserving internal labels for DAT layouts already supported.
+*  DAT layout profiles. PokeMyth 3.33 is the native authoring product.
+*  CLASSIC_4 exists only to decode imported Tibia 7.10–13.10 catalogs.
 */
 
 package otlib.things
@@ -18,10 +19,13 @@ package otlib.things
             throw new AbstractClassError(DatProfile);
         }
 
-        /** PokeMyth 3.33 — 17 sections, signatures 0x504D1333 / PMSP (legacy 8-section 0x504D0333 still readable). */
+        /** Native PokeMyth 3.33 — 17 sections, signatures 0x504D1333 / PMSP. */
         public static const POKEMYTH_333:String = "pokemyth333";
 
-        /** Classic Tibia 4 sections: item, outfit, effect, missile. */
+        /**
+         * Import-only classic Tibia layout: item, outfit, effect, missile.
+         * Used when reading a reference/source catalog. Never written.
+         */
         public static const CLASSIC_4:String = "classic4";
     }
 }

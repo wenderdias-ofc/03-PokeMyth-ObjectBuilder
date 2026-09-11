@@ -523,20 +523,12 @@ package
         {
             unloadFilesCallback();
 
-            _version = VersionStorage.getInstance().getBySignatures(datSignature, sprSignature);
-            _features = features.clone();
-            _features.applyVersionDefaults(_version.value);
-
-            if (_version && ClientVersion.isCurrent(_version.value))
-            {
-                _features.attributeServer = PokeMythContract.normalizeAttributeServer(
-                    _features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
-                _attributeRegistry.loadServer(_features.attributeServer);
-            }
-            else
-            {
-                _features.attributeServer = null;
-            }
+            _version = ClientVersion.createVersion();
+            _features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
+            _features.applyVersionDefaults(ClientVersion.CURRENT);
+            _features.attributeServer = PokeMythContract.normalizeAttributeServer(
+                _features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
+            _attributeRegistry.loadServer(_features.attributeServer);
 
             createStorage();
 
@@ -669,6 +661,29 @@ package
                 else
                     throw sprError;
             }
+        }
+
+        /**
+         * After dest DAT/SPR have been read with their on-disk feature bands,
+         * switch the in-memory catalog to native 17-section PokeMyth 333.
+         * ITEM section ids stay put. Reference catalogs are not promoted.
+         */
+        private function promoteDestinationToPokeMyth333():void
+        {
+            if (!_things || !_things.loaded)
+                return;
+            if (!_things.promoteToPokeMyth333())
+                return;
+
+            _version = _things.version;
+            var promotedServer:String = PokeMythContract.normalizeAttributeServer(
+                _features && _features.attributeServer
+                    ? _features.attributeServer
+                    : PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
+            _features = LegacyVersionMigration.featuresForCurrent();
+            _features.attributeServer = promotedServer;
+            _attributeRegistry.loadServer(_features.attributeServer);
+            Log.info("Destination catalog promoted to PokeMyth 3.33 (17 DAT sections). Compile to write native assets.");
         }
 
         private function loadDualFilesCallback(destDatPath:String,
@@ -1023,21 +1038,14 @@ package
             if (!_sprites || !_sprites.loaded)
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
-            // Use the version chosen in Compile (New 3.33 or a Legacy catalog entry).
-            features = features ? features.clone() : new ClientFeatures();
-            features.applyVersionDefaults(version.value);
-            if (ClientVersion.isCurrent(version.value))
-            {
-                features.attributeServer = PokeMythContract.normalizeAttributeServer(
-                    features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
-            }
-            else
-            {
-                features.attributeServer = null;
-            }
-
+            // Compile always writes native PokeMyth 3.33 (17 DAT sections, PMSP).
             var wasLegacy:Boolean = _version && !ClientVersion.isCurrent(_version.value);
-            var convertingToNew:Boolean = wasLegacy && ClientVersion.isCurrent(version.value);
+            version = ClientVersion.createVersion();
+            features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
+            features.applyVersionDefaults(ClientVersion.CURRENT);
+            features.attributeServer = PokeMythContract.normalizeAttributeServer(
+                features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
+            var convertingToNew:Boolean = wasLegacy;
 
             var dat:File = new File(datPath);
             var spr:File = new File(sprPath);
@@ -4952,7 +4960,10 @@ package
             if (event.target == _things || event.target == _sprites)
             {
                 if (_things.loaded && _sprites.loaded)
+                {
+                    promoteDestinationToPokeMyth333();
                     clientLoadComplete();
+                }
             }
         }
 

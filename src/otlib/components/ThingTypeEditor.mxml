@@ -1202,8 +1202,8 @@ THE SOFTWARE.
                 wrappableCheckBox.includeInLayout = isItem && visible;
                 unwrappableCheckBox.visible = isItem && visible;
                 unwrappableCheckBox.includeInLayout = isItem && visible;
-                topEffectCheckBox.visible = visible && category == ThingCategory.EFFECT;
-                topEffectCheckBox.includeInLayout = visible && category == ThingCategory.EFFECT;
+                topEffectCheckBox.visible = visible && ThingCategory.isEffect(category);
+                topEffectCheckBox.includeInLayout = visible && ThingCategory.isEffect(category);
             
                 visible = (ThingCategory.hasDirectionalSprites(_thingBinding.category) && info.frameGroups);
                 frameGroupsLabel.visible = visible;

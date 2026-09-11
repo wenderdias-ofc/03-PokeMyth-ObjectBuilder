@@ -234,7 +234,7 @@ package otlib.items
                 attrData.writeShort(item.clientId);
                 writeProp(ServerItemAttribute.CLIENT_ID, attrData);
 
-                var datCat:uint = ThingCategory.getValue(item.datCategory ? item.datCategory : ThingCategory.ITEM);
+                var datCat:uint = ThingCategory.getValue(ThingCategory.luaKey(item.datCategory));
                 if (datCat == 0xFF)
                     datCat = 0;
                 attrData.writeByte(datCat);

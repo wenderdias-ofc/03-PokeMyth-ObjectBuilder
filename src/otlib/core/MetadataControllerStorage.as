@@ -7,9 +7,8 @@ package otlib.core
 
     /**
      * Singleton registry for metadata controllers.
-     * Default reader/writer is MetadataReader6 / MetadataWriter6 (property flag schema).
-     * Classic versions use LegacyVersionMigration.createLegacyReader for the correct reader.
-     * DAT header section count (4 vs 8) is handled by ThingTypeStorage, not the reader class.
+     * Native writer is always MetadataWriter6. Readers 1–5 are import-only
+     * (classic Tibia property flags). DAT header layout is ThingTypeStorage.
      */
     public class MetadataControllerStorage
     {
