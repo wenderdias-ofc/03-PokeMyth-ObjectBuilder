@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- pms 3.33 Attributes for ObjectBuilder — mirrors Items::ItemParseAttributesMap -->
+<attributes server="pms333" displayName="pms 3.33" supportsFromToId="true"
+    itemsXmlEncoding="iso-8859-1">
+    <category name="General">
+        <attribute key="article" type="string" placement="tag" />
+        <attribute key="name" type="string" placement="tag" />
+        <attribute key="plural" type="string" placement="tag" />
+        <attribute key="description" type="string" />
+        <attribute key="weight" type="number" />
+        <attribute key="showCount" type="boolean" />
+        <attribute key="writeOnceItemId" type="number" />
+        <attribute key="marketCategory" type="number" />
+        <attribute key="ispokeball" type="number" />
+        <attribute key="isholder" type="number" />
+        <attribute key="forceAnimationPhase" type="boolean" />
+        <attribute key="forceserialize" type="boolean" />
+        <attribute key="forcesave" type="boolean" />
+    </category>
+    <category name="Type">
+        <attribute key="type" type="string"
+            values="container,key,magicfield,depot,trashholder,teleport,door" />
+    </category>
+    <category name="Equipment">
+        <!-- slotType values map to PokeMyth inventory slots only. -->
+        <attribute key="slotType" type="string"
+            values="feet,backpack,necklace,aux,order,info" />
+        <attribute key="effect" type="string"
+            values="redspark,bluebubble,poff,yellowspark,explosionarea,explosion,firearea,yellowbubble,greenbubble,blackspark,teleport,energy,blueshimmer,redshimmer,greenshimmer,fire,greenspark,mortarea,greennote,rednote,poison,yellownote,purplenote,bluenote,whitenote,bubbles,dice,giftwraps,yellowfirework,redfirework,bluefirework,stun,sleep,watercreature,groundshaker,hearts,fireattack,energyarea,smallclouds,holydamage,bigclouds,icearea,icetornado,iceattack,stones,smallplants,carniphila,purpleenergy,yellowenergy,holyarea,bigplants,cake,giantice,watersplash,plantattack,tutorialarrow,tutorialsquare,mirrorhorizontal,mirrorvertical,skullhorizontal,skullvertical,assassin,stepshorizontal,bloodysteps,stepsvertical,yalaharighost,bats,smoke,insects,dragonhead,orcshaman,orcshamanfire,thunder,ferumbras,confettihorizontal,confettivertical,blacksmoke,redsmoke,yellowsmoke,greensmoke,purplesmoke" />
+    </category>
+    <category name="Container">
+        <attribute key="containerSize" type="number" />
+        <attribute key="fluidSource" type="string"
+            values="water,blood,beer,slime,lemonade,milk,life,oil,urine,coconut,wine,mud,fruitjuice,lava,rum,swamp,tea,mead" />
+    </category>
+    <category name="Duration">
+        <attribute key="decayTo" type="number" />
+        <attribute key="duration" type="number" />
+        <attribute key="stopDuration" type="boolean" />
+        <attribute key="showDuration" type="boolean" />
+        <attribute key="charges" type="number" />
+        <attribute key="showCharges" type="boolean" />
+    </category>
+    <category name="Transform">
+        <attribute key="rotateTo" type="number" />
+        <attribute key="destroyTo" type="number" />
+        <attribute key="transformEquipTo" type="number" />
+        <attribute key="transformDeEquipTo" type="number" />
+    </category>
+    <category name="Text">
+        <attribute key="writeable" type="boolean" />
+        <attribute key="readable" type="boolean" />
+        <attribute key="maxTextLen" type="number" />
+        <attribute key="allowDistRead" type="boolean" />
+    </category>
+    <category name="Properties">
+        <attribute key="moveable" type="boolean" />
+        <attribute key="movable" type="boolean" />
+        <attribute key="blockProjectile" type="boolean" />
+        <attribute key="allowPickupable" type="boolean" />
+        <attribute key="pickupable" type="boolean" />
+        <attribute key="blocking" type="boolean" />
+        <attribute key="invisible" type="boolean" />
+        <attribute key="floorChange" type="string"
+            values="down,north,south,southalt,west,east,eastalt" />
+        <attribute key="corpseType" type="string"
+            values="none,fire,grass,normal,water,flying,poison,electric,ground,psychic,rock,ice,bug,dragon,ghost,dark,steel,fairy,fighting,stellar,crystal" />
+        <attribute key="levelDoor" type="number" />
+        <attribute key="replaceable" type="boolean" />
+        <attribute key="walkStack" type="boolean" />
+        <attribute key="field" type="data" values="fire,electric,poison,water,normal">
+            <attribute key="ticks" type="number" />
+            <attribute key="count" type="number" />
+            <attribute key="start" type="number" />
+            <attribute key="damage" type="number" />
+        </attribute>
+    </category>
+    <category name="Skills">
+        <attribute key="speed" type="number" />
+        <attribute key="healthGain" type="number" />
+        <attribute key="healthTicks" type="number" />
+    </category>
+    <category name="Suppress">
+        <attribute key="suppressDrunk" type="boolean" />
+        <attribute key="suppressEnergy" type="boolean" />
+        <attribute key="suppressFire" type="boolean" />
+        <attribute key="suppressPoison" type="boolean" />
+        <attribute key="suppressDrown" type="boolean" />
+        <attribute key="suppressPhysical" type="boolean" />
+        <attribute key="suppressFreeze" type="boolean" />
+        <attribute key="suppressDazzle" type="boolean" />
+        <attribute key="suppressCurse" type="boolean" />
+    </category>
+</attributes>

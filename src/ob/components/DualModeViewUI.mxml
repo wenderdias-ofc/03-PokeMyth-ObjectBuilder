@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ob:DualModeViewBase xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:ob="ob.components.*"
+    width="100%" height="100%">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <ob:layout>
+        <s:VerticalLayout gap="4" padding="4"/>
+    </ob:layout>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.events.Event;
+
+            import otlib.events.ThingListEvent;
+            import otlib.things.ThingData;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.ThingListItem;
+            import ob.settings.ObjectBuilderSettings;
+
+            public function get refPane():AssetBrowserPane { return referencePane; }
+            public function get destPane():AssetBrowserPane { return destinationPane; }
+
+            public function applySettings(settings:ObjectBuilderSettings):void
+            {
+                if (referencePane)
+                    referencePane.applySettings(settings);
+                if (destinationPane)
+                    destinationPane.applySettings(settings);
+            }
+
+            private function bubble(type:String):void
+            {
+                dispatchEvent(new Event(type));
+            }
+
+            private function bubbleThingList(event:ThingListEvent):void
+            {
+                dispatchEvent(new ThingListEvent(event.type, event.groupId));
+            }
+
+            private function onHideEmptyChanged(event:Event):void
+            {
+                var source:AssetBrowserPane = event.currentTarget as AssetBrowserPane;
+                if (!source)
+                    return;
+                var selected:Boolean = source.hideEmptySelected;
+                if (referencePane && referencePane != source)
+                    referencePane.hideEmptySelected = selected;
+                if (destinationPane && destinationPane != source)
+                    destinationPane.hideEmptySelected = selected;
+                dispatchEvent(new Event("hideEmptyChanged"));
+            }
+
+        ]]>
+    </fx:Script>
+
+    <s:HGroup width="100%" height="28" verticalAlign="middle" gap="8">
+        <s:Button id="migrateReplaceButton"
+            label="@Resource(key='migrateReplace', bundle='strings')"
+            height="26"
+            click="bubble('migrateReplace')"/>
+        <s:Button id="migrateNewButton"
+            label="@Resource(key='migrateNew', bundle='strings')"
+            height="26"
+            click="bubble('migrateNew')"/>
+        <s:Label width="100%"
+            text="@Resource(key='migrateHint', bundle='strings')"
+            color="0xAAAAAA"/>
+    </s:HGroup>
+
+    <s:HGroup width="100%" height="100%" gap="6">
+        <ob:AssetBrowserPane id="referencePane"
+            width="50%" height="100%"
+            sideLabel="@Resource(key='referenceFile', bundle='strings')"
+            referenceMode="true"
+            categoryChanged="bubble('refCategoryChanged')"
+            selectionChanged="bubble('refSelectionChanged')"
+            pageRequested="bubble('refPageRequested')"
+            migrateReplace="bubble('migrateReplace')"
+            migrateNew="bubble('migrateNew')"
+            hideEmptyChanged="onHideEmptyChanged(event)"
+            subCategoryChanged="bubble('refSubCategoryChanged')"/>
+
+        <ob:AssetBrowserPane id="destinationPane"
+            width="50%" height="100%"
+            sideLabel="@Resource(key='destinationFile', bundle='strings')"
+            referenceMode="false"
+            categoryChanged="bubble('destCategoryChanged')"
+            selectionChanged="bubble('destSelectionChanged')"
+            pageRequested="bubble('destPageRequested')"
+            hideEmptyChanged="onHideEmptyChanged(event)"
+            subCategoryChanged="bubble('destSubCategoryChanged')"
+            newObject="bubble('newObject')"
+            replace="bubbleThingList(event)"
+            export="bubbleThingList(event)"
+            edit="bubbleThingList(event)"
+            duplicate="bubbleThingList(event)"
+            bulkEdit="bubbleThingList(event)"
+            changeCategory="bubbleThingList(event)"
+            remove="bubbleThingList(event)"
+            copyObject="bubbleThingList(event)"
+            pasteObject="bubbleThingList(event)"
+            copyPatterns="bubbleThingList(event)"
+            pastePatterns="bubbleThingList(event)"
+            copyProperties="bubbleThingList(event)"
+            pasteProperties="bubbleThingList(event)"
+            copyAttributes="bubbleThingList(event)"
+            pasteAttributes="bubbleThingList(event)"
+            moveToSubcategory="bubbleThingList(event)"/>
+    </s:HGroup>
+</ob:DualModeViewBase>

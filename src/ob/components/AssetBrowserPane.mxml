@@ -1,0 +1,927 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:BorderContainer xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:nail="library://ns.nail.com/naillib"
+    xmlns:otlib="otlib.components.*"
+    xmlns:ob="ob.components.*"
+    width="100%" height="100%"
+    fontSize="11"
+    skinClass="nail.components.skins.BorderContainerSkin"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+        [Event(name="categoryChanged", type="flash.events.Event")]
+        [Event(name="selectionChanged", type="flash.events.Event")]
+        [Event(name="pageRequested", type="flash.events.Event")]
+        [Event(name="migrateReplace", type="flash.events.Event")]
+        [Event(name="migrateNew", type="flash.events.Event")]
+        [Event(name="hideEmptyChanged", type="flash.events.Event")]
+        [Event(name="subCategoryChanged", type="flash.events.Event")]
+        [Event(name="newObject", type="flash.events.Event")]
+        [Event(name="replace", type="otlib.events.ThingListEvent")]
+        [Event(name="export", type="otlib.events.ThingListEvent")]
+        [Event(name="edit", type="otlib.events.ThingListEvent")]
+        [Event(name="duplicate", type="otlib.events.ThingListEvent")]
+        [Event(name="bulkEdit", type="otlib.events.ThingListEvent")]
+        [Event(name="changeCategory", type="otlib.events.ThingListEvent")]
+        [Event(name="remove", type="otlib.events.ThingListEvent")]
+        [Event(name="copyObject", type="otlib.events.ThingListEvent")]
+        [Event(name="pasteObject", type="otlib.events.ThingListEvent")]
+        [Event(name="copyPatterns", type="otlib.events.ThingListEvent")]
+        [Event(name="pastePatterns", type="otlib.events.ThingListEvent")]
+        [Event(name="copyProperties", type="otlib.events.ThingListEvent")]
+        [Event(name="pasteProperties", type="otlib.events.ThingListEvent")]
+        [Event(name="copyAttributes", type="otlib.events.ThingListEvent")]
+        [Event(name="pasteAttributes", type="otlib.events.ThingListEvent")]
+        [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
+    </fx:Metadata>
+
+    <s:layout>
+        <s:HorizontalLayout gap="4" padding="4"/>
+    </s:layout>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+            import flash.filesystem.File;
+            import flash.utils.Timer;
+            import flash.events.TimerEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import com.mignari.utils.DialogDetail;
+
+            import nail.utils.StringUtil;
+
+            import otlib.assets.Assets;
+            import otlib.components.ThingList;
+            import otlib.core.ClientVersion;
+            import otlib.events.ThingListEvent;
+            import otlib.things.ThingCategory;
+            import otlib.things.ThingData;
+            import otlib.things.ItemSubCategory;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.ThingListItem;
+            import ob.components.ListViewPager;
+            import ob.components.ThingPreviewPanel;
+            import ob.settings.ObjectBuilderSettings;
+
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+
+            private var _sideLabel:String = "";
+            private var _referenceMode:Boolean = false;
+            private var _category:String = ThingCategory.ITEM;
+            private var _clientInfo:ClientInfo;
+            private var _thingData:ThingData;
+            private var _prevPageId:int = -1;
+            private var _nextPageId:int = -1;
+            private var _navFirstId:int = -1;
+            private var _navLastId:int = -1;
+            private var _pager:ListViewPager;
+            private var _applyInProgress:Boolean = false;
+            private var _suppressCategoryEvent:Boolean = false;
+            private var _listPageSize:uint = 100;
+            private var _pageRequestTimer:Timer;
+            private var _subCategoryDropIndex:int = 0;
+
+            [Bindable]
+            public function get sideLabel():String { return _sideLabel; }
+            public function set sideLabel(value:String):void
+            {
+                _sideLabel = value;
+                if (titleLabel)
+                    titleLabel.text = value;
+            }
+
+            public function get referenceMode():Boolean { return _referenceMode; }
+            public function set referenceMode(value:Boolean):void
+            {
+                _referenceMode = value;
+                if (thingList)
+                    thingList.referenceMode = value;
+                if (thingGridList)
+                    thingGridList.referenceMode = value;
+                updateActionToolbarVisibility();
+            }
+
+            public function get category():String { return _category; }
+
+            public function get selectedIds():Vector.<uint>
+            {
+                var list:ThingList = getActiveList();
+                return list ? list.selectedIds : new Vector.<uint>();
+            }
+
+            public function get selectedThings():Vector.<ThingListItem>
+            {
+                var list:ThingList = getActiveList();
+                if (!list || !list.selectedItems)
+                    return new Vector.<ThingListItem>();
+                var result:Vector.<ThingListItem> = new Vector.<ThingListItem>();
+                for each (var item:Object in list.selectedItems)
+                {
+                    if (item is ThingListItem)
+                        result.push(ThingListItem(item));
+                }
+                return result;
+            }
+
+            public function get thingData():ThingData { return _thingData; }
+
+            public function get clientInfo():ClientInfo { return _clientInfo; }
+
+            public function getActiveThingList():ThingList
+            {
+                return getActiveList();
+            }
+
+            // --------------------------------------------------------------------------
+            // PUBLIC
+            // --------------------------------------------------------------------------
+
+            public function setFilesInfo(info:ClientInfo):void
+            {
+                _clientInfo = info;
+                if (infoPanel)
+                    infoPanel.setFilesInfo(info);
+                refreshCategoryDropDown();
+                updateStepperBounds();
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+            }
+
+            /**
+             * Select category in the dropdown. When dispatchChange is false (default for
+             * worker-driven list updates), does not fire categoryChanged.
+             */
+            public function setCategory(category:String, dispatchChange:Boolean = false):void
+            {
+                if (!category || category == _category)
+                {
+                    if (!categoryDropDownList || !categoryDropDownList.dataProvider)
+                        return;
+                    // still ensure dropdown index is correct
+                }
+
+                if (!categoryDropDownList || !categoryDropDownList.dataProvider)
+                {
+                    _category = category;
+                    updateStepperBounds();
+                    if (dispatchChange)
+                        dispatchEvent(new Event("categoryChanged"));
+                    return;
+                }
+
+                var sidebar:String = ThingCategory.isItemFamily(category) ? ThingCategory.ITEM : category;
+                var dp:ArrayList = categoryDropDownList.dataProvider as ArrayList;
+                if (!dp)
+                {
+                    _category = category;
+                    updateStepperBounds();
+                    return;
+                }
+
+                var idx:int = -1;
+                for (var i:int = 0; i < dp.length; i++)
+                {
+                    var entry:Object = dp.getItemAt(i);
+                    if (entry && String(entry.data) == sidebar)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+                if (idx < 0)
+                    return;
+
+                _suppressCategoryEvent = !dispatchChange;
+                categoryDropDownList.selectedIndex = idx;
+                _category = category;
+                updateStepperBounds();
+                _suppressCategoryEvent = false;
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+
+                if (dispatchChange)
+                    dispatchEvent(new Event("categoryChanged"));
+            }
+
+            public function setThingList(selectedIds:Vector.<uint>,
+                    things:Vector.<ThingListItem>,
+                    forceUpdate:Boolean = false,
+                    prevPageId:int = -1,
+                    nextPageId:int = -1,
+                    navFirstId:int = -1,
+                    navLastId:int = -1):void
+            {
+                _prevPageId = prevPageId;
+                _nextPageId = nextPageId;
+                _navFirstId = navFirstId;
+                _navLastId = navLastId;
+
+                // Align UI category with worker list category (e.g. migrate New to Pokemon)
+                if (things && things.length > 0)
+                {
+                    var first:ThingListItem = things[0];
+                    if (first && first.thing && first.thing.category
+                            && first.thing.category != _category)
+                    {
+                        setCategory(first.thing.category, false);
+                    }
+                }
+
+                updateStepperBounds();
+
+                if (_pager)
+                    _pager.applyPage(selectedIds, things, forceUpdate);
+
+                if (selectedIds && selectedIds.length > 0 && idStepper)
+                    idStepper.value = selectedIds[0];
+            }
+
+            public function setThingData(data:ThingData):void
+            {
+                _thingData = data;
+                if (previewPanel)
+                    previewPanel.applyThingData(data);
+                updatePreviewGroupLabel();
+            }
+
+            public function clear():void
+            {
+                _clientInfo = null;
+                _thingData = null;
+                if (infoPanel)
+                    infoPanel.clear();
+                if (previewPanel)
+                    previewPanel.clear();
+                if (thingList)
+                    thingList.dataProvider = new ArrayList();
+                if (thingGridList)
+                    thingGridList.dataProvider = new ArrayList();
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+            }
+
+            public function applySettings(settings:ObjectBuilderSettings):void
+            {
+                if (!settings)
+                    return;
+                _applyInProgress = true;
+                _listPageSize = settings.objectsListAmount > 0 ? uint(settings.objectsListAmount) : 100;
+                if (hideEmptyObjectsCheckbox)
+                    hideEmptyObjectsCheckbox.selected = settings.hideEmptyObjects;
+                syncPageSizeDisplay();
+                _applyInProgress = false;
+            }
+
+            public function applyGridLayout(columns:uint, iconSize:uint):void
+            {
+                // Dual panes fill independently. Metrics are never copied between panes.
+            }
+
+            public function get requestPageSize():uint
+            {
+                if (objectsViewStack && objectsViewStack.selectedIndex == 1 && thingGridList)
+                    return thingGridList.viewportPageSize;
+                return 0;
+            }
+
+            public function get visualFilterMode():uint
+            {
+                return 0;
+            }
+
+            public function get visualFilterIds():Vector.<uint>
+            {
+                return null;
+            }
+
+            public function loadGroupsFromDat(datFile:File):void
+            {
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+            }
+
+            public function pruneGroups(minId:uint, maxId:uint):void
+            {
+                refreshSubCategoryDropDown();
+            }
+
+            public function selectVisualGroup(key:String):void
+            {
+                if (key)
+                    setCategory(key, true);
+            }
+
+            public function refreshVisualGroupsUI():void
+            {
+                refreshSubCategoryDropDown();
+            }
+
+            public function currentNamedGroupKey():String
+            {
+                return null;
+            }
+
+            public function get hideEmptySelected():Boolean
+            {
+                return hideEmptyObjectsCheckbox ? hideEmptyObjectsCheckbox.selected : false;
+            }
+
+            public function set hideEmptySelected(value:Boolean):void
+            {
+                if (hideEmptyObjectsCheckbox)
+                    hideEmptyObjectsCheckbox.selected = value;
+            }
+
+            public function get gridColumns():uint
+            {
+                if (thingGridList)
+                    return thingGridList.gridColumns;
+                return 4;
+            }
+
+            public function get gridIconSize():uint
+            {
+                if (thingGridList)
+                    return thingGridList.iconSize;
+                return 54;
+            }
+
+            public function setClipboardFlag(flag:String, value:Boolean):void
+            {
+                if (thingList)
+                    thingList[flag] = value;
+                if (thingGridList)
+                    thingGridList[flag] = value;
+            }
+
+            public function get requestedPageId():uint
+            {
+                return idStepper ? uint(idStepper.value) : 0;
+            }
+
+            // --------------------------------------------------------------------------
+            // PRIVATE
+            // --------------------------------------------------------------------------
+
+            private function creationCompleteHandler(event:FlexEvent):void
+            {
+                titleLabel.text = _sideLabel;
+                thingList.referenceMode = _referenceMode;
+                thingGridList.referenceMode = _referenceMode;
+                thingGridList.viewMode = ThingList.VIEW_MODE_GRID;
+                thingGridList.addEventListener(ThingList.EVENT_GRID_METRICS_CHANGED, gridMetricsChangedHandler);
+                _pager = new ListViewPager(thingList, thingGridList, getActiveList);
+                refreshCategoryDropDown();
+                updateActionToolbarVisibility();
+                if (thingList)
+                    thingList.subCategoryProvider = menuSubCategories;
+                if (thingGridList)
+                    thingGridList.subCategoryProvider = menuSubCategories;
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+                if (idStepper)
+                {
+                    idStepper.prevDisplayedIdCallback = getPrevDisplayedId;
+                    idStepper.nextDisplayedIdCallback = getNextDisplayedId;
+                    idStepper.firstDisplayedIdCallback = getFirstDisplayedId;
+                    idStepper.lastDisplayedIdCallback = getLastDisplayedId;
+                    idStepper.prevItemIdCallback = getPrevItemId;
+                    idStepper.nextItemIdCallback = getNextItemId;
+                }
+            }
+
+            private function updateActionToolbarVisibility():void
+            {
+                if (actionToolbar)
+                {
+                    actionToolbar.visible = !_referenceMode;
+                    actionToolbar.includeInLayout = !_referenceMode;
+                }
+            }
+
+            private function getActiveList():ThingList
+            {
+                return objectsViewStack.selectedIndex == 1 ? thingGridList : thingList;
+            }
+
+            private function syncPageSizeDisplay():void
+            {
+                var amount:uint = _listPageSize;
+                if (objectsViewStack && objectsViewStack.selectedIndex == 1 && thingGridList)
+                    amount = thingGridList.viewportPageSize;
+                if (amount < 1)
+                    amount = 1;
+                if (idStepper)
+                    idStepper.amount = amount;
+                if (pageSizeLabel)
+                    pageSizeLabel.text = resourceManager.getString("strings", "pageSize") + ": " + amount;
+            }
+
+            private function schedulePageRequest():void
+            {
+                if (_applyInProgress)
+                    return;
+                if (!_pageRequestTimer)
+                {
+                    _pageRequestTimer = new Timer(150, 1);
+                    _pageRequestTimer.addEventListener(TimerEvent.TIMER_COMPLETE, pageRequestTimerHandler);
+                }
+                _pageRequestTimer.reset();
+                _pageRequestTimer.start();
+            }
+
+            private function pageRequestTimerHandler(event:TimerEvent):void
+            {
+                dispatchEvent(new Event("pageRequested"));
+            }
+
+            private function gridMetricsChangedHandler(event:Event):void
+            {
+                if (_applyInProgress)
+                    return;
+                syncPageSizeDisplay();
+                if (objectsViewStack && objectsViewStack.selectedIndex == 1)
+                    schedulePageRequest();
+            }
+
+            private function refreshCategoryDropDown():void
+            {
+                if (!categoryDropDownList)
+                    return;
+
+                var previousCategory:String = _category;
+
+                var versionValue:uint = (_clientInfo && _clientInfo.clientVersion > 0)
+                    ? _clientInfo.clientVersion
+                    : ClientVersion.CURRENT;
+                var list:Vector.<String> = ThingCategory.getSidebarCategoriesForVersion(versionValue);
+                var cats:Array = [];
+                var restoreIndex:int = 0;
+                var restoredCategory:String = ThingCategory.ITEM;
+
+                for (var i:uint = 0; i < list.length; i++)
+                {
+                    var cat:String = list[i];
+                    var key:String = cat;
+                    if (cat == ThingCategory.VISUAL_EFFECT)
+                        key = "visualEffect";
+                    var label:String = resourceManager.getString("strings", key);
+                    if (!label || label == key)
+                        label = cat;
+                    cats.push({label: label, data: cat});
+
+                    if (previousCategory && cat == previousCategory)
+                    {
+                        restoreIndex = int(i);
+                        restoredCategory = cat;
+                    }
+                }
+
+                if (!previousCategory || restoreIndex < 0)
+                {
+                    restoreIndex = 0;
+                    restoredCategory = (cats.length > 0) ? String(cats[0].data) : ThingCategory.ITEM;
+                }
+
+                var found:Boolean = false;
+                for (var j:uint = 0; j < cats.length; j++)
+                {
+                    if (String(cats[j].data) == restoredCategory)
+                    {
+                        found = true;
+                        restoreIndex = int(j);
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    restoreIndex = 0;
+                    restoredCategory = (cats.length > 0) ? String(cats[0].data) : ThingCategory.ITEM;
+                }
+
+                _suppressCategoryEvent = true;
+                categoryDropDownList.dataProvider = new ArrayList(cats);
+                categoryDropDownList.selectedIndex = restoreIndex;
+                _category = restoredCategory;
+                _suppressCategoryEvent = false;
+            }
+
+            private function updateStepperBounds():void
+            {
+                if (!idStepper || !_clientInfo || !_clientInfo.loaded)
+                    return;
+
+                switch (_category)
+                {
+                    case ThingCategory.ITEM:
+                        idStepper.minimum = _clientInfo.minItemId;
+                        idStepper.maximum = _clientInfo.maxItemId;
+                        break;
+                    case ThingCategory.OUTFIT:
+                        idStepper.minimum = _clientInfo.minOutfitId;
+                        idStepper.maximum = _clientInfo.maxOutfitId;
+                        break;
+                    case ThingCategory.NPC:
+                        idStepper.minimum = _clientInfo.minNpcId;
+                        idStepper.maximum = _clientInfo.maxNpcId;
+                        break;
+                    case ThingCategory.POKEMON:
+                        idStepper.minimum = _clientInfo.minPokemonId;
+                        idStepper.maximum = _clientInfo.maxPokemonId;
+                        break;
+                    case ThingCategory.POKEMON_ADDON:
+                        idStepper.minimum = _clientInfo.minPokemonAddonId;
+                        idStepper.maximum = _clientInfo.maxPokemonAddonId;
+                        break;
+                    case ThingCategory.POKEMON_ABILITY:
+                        idStepper.minimum = _clientInfo.minPokemonAbilityId;
+                        idStepper.maximum = _clientInfo.maxPokemonAbilityId;
+                        break;
+                    case ThingCategory.EFFECT:
+                    case ThingCategory.VISUAL_EFFECT:
+                        idStepper.minimum = _clientInfo.minEffectId;
+                        idStepper.maximum = _clientInfo.maxEffectId;
+                        break;
+                    case ThingCategory.MISSILE:
+                        idStepper.minimum = _clientInfo.minMissileId;
+                        idStepper.maximum = _clientInfo.maxMissileId;
+                        break;
+                    default:
+                        if (ThingCategory.isItemFamilyLeaf(_category))
+                        {
+                            idStepper.minimum = 1;
+                            var leafMax:uint = 1;
+                            if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[_category] !== undefined)
+                                leafMax = uint(_clientInfo.categoryMaxIds[_category]);
+                            if (leafMax < 1)
+                                leafMax = 1;
+                            idStepper.maximum = leafMax;
+                        }
+                        break;
+                }
+            }
+
+            private function categoryChangeHandler(event:Event):void
+            {
+                if (_suppressCategoryEvent)
+                    return;
+                var item:Object = categoryDropDownList.selectedItem;
+                if (!item)
+                    return;
+                _category = String(item.data);
+                updateStepperBounds();
+                refreshSubCategoryDropDown();
+                updateSubCategoryVisibility();
+                dispatchEvent(new Event("categoryChanged"));
+            }
+
+            private function listChangeHandler(event:Event):void
+            {
+                dispatchEvent(new Event("selectionChanged"));
+            }
+
+            private function setObjectsView(index:int):void
+            {
+                objectsViewStack.selectedIndex = index;
+                listViewButton.selected = index == 0;
+                gridViewButton.selected = index == 1;
+                syncPageSizeDisplay();
+                dispatchEvent(new Event("pageRequested"));
+            }
+
+            private function idStepperChangeHandler(event:Event):void
+            {
+                var id:uint = idStepper ? uint(idStepper.value) : 0;
+                if (_pager && _pager.trySelect(id))
+                {
+                    dispatchEvent(new Event("selectionChanged"));
+                    return;
+                }
+                dispatchEvent(new Event("pageRequested"));
+            }
+
+            private function getPrevDisplayedId():int
+            {
+                return _prevPageId;
+            }
+
+            private function getNextDisplayedId():int
+            {
+                return _nextPageId;
+            }
+
+            private function getFirstDisplayedId():uint
+            {
+                return _navFirstId >= 0 ? uint(_navFirstId) : 0;
+            }
+
+            private function getLastDisplayedId():uint
+            {
+                return _navLastId >= 0 ? uint(_navLastId) : 0;
+            }
+
+            private function getPrevItemId():int
+            {
+                return neighborThingId(-1, _prevPageId);
+            }
+
+            private function getNextItemId():int
+            {
+                return neighborThingId(1, _nextPageId);
+            }
+
+            private function neighborThingId(delta:int, fallbackPageId:int):int
+            {
+                var list:ThingList = getActiveList();
+                if (!list || list.isEmpty)
+                    return fallbackPageId;
+                var currentId:uint = idStepper ? uint(idStepper.value) : list.selectedId;
+                var idx:int = list.getIndexById(currentId);
+                if (idx < 0)
+                    return fallbackPageId;
+                var next:int = idx + delta;
+                if (next >= 0 && next < int(list.dataProvider.length))
+                {
+                    var item:ThingListItem = list.dataProvider.getItemAt(next) as ThingListItem;
+                    if (item)
+                        return int(item.id);
+                }
+                return fallbackPageId;
+            }
+
+            private function hideEmptyChangeHandler(event:Event):void
+            {
+                if (_applyInProgress)
+                    return;
+                dispatchEvent(new Event("hideEmptyChanged"));
+            }
+
+            private function migrateReplaceHandler(event:ThingListEvent):void
+            {
+                dispatchEvent(new Event("migrateReplace"));
+            }
+
+            private function migrateNewHandler(event:ThingListEvent):void
+            {
+                dispatchEvent(new Event("migrateNew"));
+            }
+
+            private function redispatchThingListEvent(event:ThingListEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                // Parent handlers resolve selection via destPane / active list.
+                dispatchEvent(new ThingListEvent(event.type, event.groupId));
+            }
+
+            private function doubleClickHandler(event:MouseEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                dispatchEvent(new ThingListEvent(ThingListEvent.EDIT));
+            }
+
+            private function newButtonClickHandler(event:MouseEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                dispatchEvent(new Event("newObject"));
+            }
+
+            private function editButtonClickHandler(event:MouseEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                dispatchEvent(new ThingListEvent(ThingListEvent.EDIT));
+            }
+
+            private function duplicateButtonClickHandler(event:MouseEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                dispatchEvent(new ThingListEvent(ThingListEvent.DUPLICATE));
+            }
+
+            private function removeButtonClickHandler(event:MouseEvent):void
+            {
+                if (_referenceMode)
+                    return;
+                dispatchEvent(new ThingListEvent(ThingListEvent.REMOVE));
+            }
+
+            private function menuSubCategories():Array
+            {
+                return ItemSubCategory.moveMenuData();
+            }
+
+            private function updatePreviewGroupLabel():void
+            {
+                if (!previewPanel)
+                    return;
+                if (!_thingData || !_thingData.thing || !ThingCategory.isItemFamily(_category))
+                {
+                    previewPanel.setGroupLabel(null);
+                    return;
+                }
+                previewPanel.setGroupLabel(resourceManager.getString("strings", _category));
+            }
+
+            private function countOfSubCategory(key:String):uint
+            {
+                if (!_clientInfo)
+                    return 0;
+                if (ThingCategory.isItemFamilyLeaf(key))
+                {
+                    if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[key] !== undefined)
+                        return uint(_clientInfo.categoryMaxIds[key]);
+                    return 0;
+                }
+                if (key == ThingCategory.ITEM)
+                    return _clientInfo.maxItemId;
+                return 0;
+            }
+
+            private function refreshSubCategoryDropDown():void
+            {
+                if (!subCategoryDropDown)
+                    return;
+                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
+                subCategoryDropDown.dataProvider = new ArrayList(items);
+                var want:String = ThingCategory.isItemFamily(_category) ? _category : ThingCategory.ITEM;
+                var idx:int = 0;
+                for (var i:int = 0; i < items.length; i++)
+                {
+                    if (items[i].enabled && String(items[i].data) == want)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+                subCategoryDropDown.selectedIndex = idx;
+                _subCategoryDropIndex = idx;
+            }
+
+            private function updateSubCategoryVisibility():void
+            {
+                var show:Boolean = ThingCategory.isItemFamily(_category);
+                if (subCategoryRow)
+                {
+                    subCategoryRow.visible = show;
+                    subCategoryRow.includeInLayout = show;
+                }
+            }
+
+            private function subCategoryChangeHandler(event:Event):void
+            {
+                if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
+                    return;
+                var item:Object = subCategoryDropDown.selectedItem;
+                if (!item.enabled || !item.data)
+                {
+                    subCategoryDropDown.selectedIndex = _subCategoryDropIndex;
+                    return;
+                }
+                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
+                _category = String(item.data);
+                updateStepperBounds();
+                dispatchEvent(new Event("subCategoryChanged"));
+                dispatchEvent(new Event("categoryChanged"));
+                dispatchEvent(new Event("pageRequested"));
+            }
+        ]]>
+    </fx:Script>
+
+    <!-- Left: info + preview -->
+    <s:VGroup width="280" minWidth="220" height="100%" gap="4">
+        <s:Label id="titleLabel" width="100%" textAlign="center" fontWeight="bold" fontSize="12"/>
+        <otlib:FilesInfoPanel id="infoPanel" width="100%"/>
+        <s:DropDownList id="categoryDropDownList"
+            width="100%" height="22"
+            labelField="label"
+            change="categoryChangeHandler(event)"/>
+        <ob:ThingPreviewPanel id="previewPanel"
+            width="100%" height="100%"
+            showZoom="true"
+            showColorize="true"
+            minPreviewSize="160"/>
+    </s:VGroup>
+
+    <!-- Right: object list -->
+    <s:VGroup width="100%" height="100%" gap="3">
+        <s:HGroup width="100%" gap="4" verticalAlign="middle">
+            <s:ToggleButton id="listViewButton" label="@Resource(key='list', bundle='strings')"
+                width="50%" height="22" selected="true" click="setObjectsView(0)"/>
+            <s:ToggleButton id="gridViewButton" label="@Resource(key='grid', bundle='strings')"
+                width="50%" height="22" click="setObjectsView(1)"/>
+        </s:HGroup>
+
+        <s:HGroup width="100%" paddingLeft="5" verticalAlign="middle">
+            <s:CheckBox id="hideEmptyObjectsCheckbox"
+                label="@Resource(key='hideEmptyObjects', bundle='strings')"
+                selected="false"
+                change="hideEmptyChangeHandler(event)"/>
+            <s:Label id="pageSizeLabel"
+                fontSize="10" color="0xAAAAAA"
+                text="@Resource(key='pageSize', bundle='strings')"/>
+        </s:HGroup>
+
+        <s:HGroup id="subCategoryRow" width="100%" paddingLeft="5" paddingRight="5"
+            verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
+            <s:DropDownList id="subCategoryDropDown"
+                width="100%" height="22"
+                labelField="label"
+                change="subCategoryChangeHandler(event)"/>
+        </s:HGroup>
+
+        <mx:ViewStack id="objectsViewStack" width="100%" height="100%" selectedIndex="0" creationPolicy="all">
+            <s:NavigatorContent width="100%" height="100%">
+                <otlib:ThingList id="thingList"
+                    width="100%" height="100%"
+                    fontSize="11"
+                    borderAlpha="0"
+                    contentBackgroundColor="0x494949"
+                    horizontalScrollPolicy="off"
+                    allowMultipleSelection="true"
+                    requireSelection="true"
+                    doubleClickEnabled="true"
+                    change="listChangeHandler(event)"
+                    migrateReplace="migrateReplaceHandler(event)"
+                    migrateNew="migrateNewHandler(event)"
+                    replace="redispatchThingListEvent(event)"
+                    export="redispatchThingListEvent(event)"
+                    edit="redispatchThingListEvent(event)"
+                    duplicate="redispatchThingListEvent(event)"
+                    bulkEdit="redispatchThingListEvent(event)"
+                    changeCategory="redispatchThingListEvent(event)"
+                    remove="redispatchThingListEvent(event)"
+                    copyObject="redispatchThingListEvent(event)"
+                    pasteObject="redispatchThingListEvent(event)"
+                    copyPatterns="redispatchThingListEvent(event)"
+                    pastePatterns="redispatchThingListEvent(event)"
+                    copyProperties="redispatchThingListEvent(event)"
+                    pasteProperties="redispatchThingListEvent(event)"
+                    copyAttributes="redispatchThingListEvent(event)"
+                    pasteAttributes="redispatchThingListEvent(event)"
+                    moveToSubcategory="redispatchThingListEvent(event)"
+                    doubleClick="doubleClickHandler(event)"/>
+            </s:NavigatorContent>
+            <s:NavigatorContent width="100%" height="100%">
+                <otlib:ThingList id="thingGridList"
+                    width="100%" height="100%"
+                    fontSize="11"
+                    borderAlpha="0"
+                    contentBackgroundColor="0x494949"
+                    horizontalScrollPolicy="off"
+                    allowMultipleSelection="true"
+                    requireSelection="true"
+                    doubleClickEnabled="true"
+                    change="listChangeHandler(event)"
+                    migrateReplace="migrateReplaceHandler(event)"
+                    migrateNew="migrateNewHandler(event)"
+                    replace="redispatchThingListEvent(event)"
+                    export="redispatchThingListEvent(event)"
+                    edit="redispatchThingListEvent(event)"
+                    duplicate="redispatchThingListEvent(event)"
+                    bulkEdit="redispatchThingListEvent(event)"
+                    changeCategory="redispatchThingListEvent(event)"
+                    remove="redispatchThingListEvent(event)"
+                    copyObject="redispatchThingListEvent(event)"
+                    pasteObject="redispatchThingListEvent(event)"
+                    copyPatterns="redispatchThingListEvent(event)"
+                    pastePatterns="redispatchThingListEvent(event)"
+                    copyProperties="redispatchThingListEvent(event)"
+                    pasteProperties="redispatchThingListEvent(event)"
+                    copyAttributes="redispatchThingListEvent(event)"
+                    pasteAttributes="redispatchThingListEvent(event)"
+                    moveToSubcategory="redispatchThingListEvent(event)"
+                    doubleClick="doubleClickHandler(event)"/>
+            </s:NavigatorContent>
+        </mx:ViewStack>
+
+        <otlib:AmountNumericStepper id="idStepper"
+            width="100%"
+            change="idStepperChangeHandler(event)"/>
+
+        <!-- Destination-only action toolbar -->
+        <s:HGroup id="actionToolbar" width="100%" gap="2" verticalAlign="middle"
+            visible="false" includeInLayout="false">
+            <s:Button width="28" height="24" toolTip="@Resource(key='edit', bundle='strings')"
+                icon="{Assets.EDIT}" click="editButtonClickHandler(event)"/>
+            <s:Button width="28" height="24" toolTip="@Resource(key='duplicate', bundle='strings')"
+                icon="{Assets.DUPLICATE}" click="duplicateButtonClickHandler(event)"/>
+            <s:Button width="28" height="24" toolTip="@Resource(key='new', bundle='strings')"
+                icon="{Assets.NEW}" click="newButtonClickHandler(event)"/>
+            <s:Button width="28" height="24" toolTip="@Resource(key='remove', bundle='strings')"
+                icon="{Assets.DELETE}" click="removeButtonClickHandler(event)"/>
+        </s:HGroup>
+    </s:VGroup>
+</s:BorderContainer>

@@ -1,0 +1,601 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Item Editor page: OTB slots list + ServerItemPanel with items.lua defs.
+  Embedded in ObjectBuilder main ViewStack (no separate Window).
+-->
+<s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:otlib="otlib.components.*"
+    xmlns:nail="library://ns.nail.com/naillib"
+    width="100%"
+    height="100%"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [Event(name="serverItemAction", type="otlib.events.ServerItemPanelEvent")]
+        [Event(name="selectServerSlot", type="flash.events.Event")]
+        [Event(name="filterServerItems", type="flash.events.Event")]
+        [Event(name="removeServerItems", type="flash.events.Event")]
+        [Event(name="appendServerItems", type="flash.events.Event")]
+        [Event(name="fillServerIdGaps", type="flash.events.Event")]
+        [Event(name="duplicateServerItemById", type="flash.events.Event")]
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.display.DisplayObjectContainer;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+            import flash.ui.ContextMenu;
+            import flash.ui.ContextMenuItem;
+            import flash.events.ContextMenuEvent;
+            import flash.desktop.Clipboard;
+            import flash.desktop.ClipboardFormats;
+
+            import mx.events.FlexEvent;
+            import mx.resources.ResourceManager;
+
+            import spark.events.IndexChangeEvent;
+            import spark.events.TextOperationEvent;
+
+            import com.mignari.utils.DialogDetail;
+            import nail.components.controls.Alert;
+
+            import otlib.components.ServerItemPanel;
+            import otlib.components.QuantityPromptWindow;
+            import otlib.events.ServerItemPanelEvent;
+            import otlib.items.ServerItemData;
+            import otlib.things.ThingCategory;
+            import otlib.things.ThingData;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.ServerItemListItem;
+            import ob.settings.ObjectBuilderSettings;
+
+            public static const SELECT_SERVER_SLOT:String = "selectServerSlot";
+            public static const FILTER_SERVER_ITEMS:String = "filterServerItems";
+            public static const REMOVE_SERVER_ITEMS:String = "removeServerItems";
+            public static const APPEND_SERVER_ITEMS:String = "appendServerItems";
+            public static const FILL_SERVER_ID_GAPS:String = "fillServerIdGaps";
+            public static const DUPLICATE_SERVER_ITEM_BY_ID:String = "duplicateServerItemById";
+
+            private var _otbLoaded:Boolean;
+            private var _clientInfo:ClientInfo;
+            private var _thingData:ThingData;
+            private var _pendingServerId:uint;
+            private var _pendingClientId:uint;
+            private var _pendingCategory:String;
+            private var _previewClientId:uint;
+            private var _prevPageId:int = -1;
+            private var _nextPageId:int = -1;
+            private var _created:Boolean;
+            private var _filterText:String = "";
+            private var _pendingRemoveIds:Vector.<uint>;
+            private var _pendingCount:uint;
+            private var _pendingDuplicateServerId:uint;
+
+            [Bindable]
+            public function get otbLoaded():Boolean { return _otbLoaded; }
+            public function set otbLoaded(value:Boolean):void
+            {
+                _otbLoaded = value;
+                applyOtbLoadedState();
+            }
+
+            public function get clientInfo():ClientInfo { return _clientInfo; }
+            public function set clientInfo(value:ClientInfo):void
+            {
+                _clientInfo = value;
+                applyClientInfo();
+            }
+
+            public function get selectedServerId():uint
+            {
+                return (_created && serverItemList) ? serverItemList.selectedId : 0;
+            }
+
+            public function get selectedServerIds():Vector.<uint>
+            {
+                if (!_created || !serverItemList)
+                    return new Vector.<uint>();
+                return serverItemList.selectedIds;
+            }
+
+            public function get pendingServerId():uint { return _pendingServerId; }
+            public function get pendingClientId():uint { return _pendingClientId; }
+            public function get pendingCategory():String
+            {
+                return _pendingCategory && _pendingCategory.length > 0 ? _pendingCategory : ThingCategory.ITEM;
+            }
+            public function get previewClientId():uint { return _previewClientId; }
+            public function get filterText():String { return _filterText; }
+            public function get filterCategory():String
+            {
+                return "";
+            }
+            public function get pendingRemoveIds():Vector.<uint> { return _pendingRemoveIds; }
+            public function get pendingCount():uint { return _pendingCount; }
+            public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
+
+            public function set settings(value:ObjectBuilderSettings):void
+            {
+                if (_created && serverItemPanel)
+                    serverItemPanel.settings = value;
+            }
+
+            public function setThingData(data:ThingData):void
+            {
+                _thingData = data;
+                _previewClientId = 0;
+                if (_created && serverItemPanel)
+                    serverItemPanel.thingData = data;
+            }
+
+            /** Panel update for OTB rows with clientId 0 (no DAT thing). */
+            public function setServerItemDataOnly(data:ServerItemData):void
+            {
+                _previewClientId = 0;
+                if (data && data.hasEntry && _thingData
+                        && _thingData.serverItemData
+                        && _thingData.serverItemData.hasEntry
+                        && _thingData.serverItemData.id == data.id)
+                {
+                    // Keep DAT thing; panel merges OTB without clearing sprites.
+                }
+                else if (!(data && data.hasEntry && _thingData && _thingData.id == data.clientId))
+                {
+                    _thingData = null;
+                }
+                if (_created && serverItemPanel)
+                    serverItemPanel.setServerItemSlot(data);
+            }
+
+            public function hasServerIdInList(serverId:uint):Boolean
+            {
+                if (!_created || !serverItemList || serverId == 0)
+                    return false;
+                return serverItemList.getIndexById(serverId) != -1;
+            }
+
+            public function previewClientThing(data:ThingData):void
+            {
+                if (_created && serverItemPanel)
+                    serverItemPanel.previewClientThing(data);
+            }
+
+            public function clearPreviewClientId():void
+            {
+                _previewClientId = 0;
+            }
+
+            public function applyServerItemList(selectedIds:Vector.<uint>, items:Vector.<ServerItemListItem>,
+                    forceUpdate:Boolean = false, prevPageId:int = -1, nextPageId:int = -1):void
+            {
+                if (!_created || !serverItemList)
+                    return;
+
+                _prevPageId = prevPageId;
+                _nextPageId = nextPageId;
+
+                serverItemList.rememberScroll();
+                if (forceUpdate)
+                    serverItemList.forceNextUpdate();
+                serverItemList.setListObjects(items);
+                serverItemList.selectedIds = selectedIds;
+
+                if (selectedIds && selectedIds.length > 0)
+                {
+                    serverItemList.ensureIdIsVisible(selectedIds[0]);
+                    serverIdStepper.value = selectedIds[0];
+                    var item:ServerItemListItem = findListItem(selectedIds[0], items);
+                    if (item)
+                        requestSelectSlot(item.serverId, item.clientId, item.datCategory);
+                }
+                applyOtbLoadedState();
+            }
+
+            public function ensureListLoaded():void
+            {
+                if (!_otbLoaded || !_created)
+                    return;
+                if (serverItemList && serverItemList.isEmpty)
+                {
+                    var startId:uint = _clientInfo && _clientInfo.minServerId > 0 ? _clientInfo.minServerId : 100;
+                    _pendingServerId = startId;
+                    _pendingClientId = 0;
+                    _pendingCategory = ThingCategory.ITEM;
+                    dispatchEvent(new Event(SELECT_SERVER_SLOT));
+                }
+            }
+
+            private function applyOtbLoadedState():void
+            {
+                if (!_created)
+                    return;
+                if (serverItemPanel)
+                    serverItemPanel.otbLoaded = _otbLoaded;
+                if (serverIdStepper)
+                    serverIdStepper.enabled = _otbLoaded;
+                if (filterInput)
+                    filterInput.enabled = _otbLoaded;
+
+                var hasSelection:Boolean = _otbLoaded && selectedServerId > 0;
+                if (createListButton)
+                    createListButton.enabled = _otbLoaded;
+                if (duplicateListButton)
+                    duplicateListButton.enabled = hasSelection;
+                if (completeListButton)
+                    completeListButton.enabled = _otbLoaded;
+                if (removeListButton)
+                    removeListButton.enabled = hasSelection;
+            }
+
+            private function applyClientInfo():void
+            {
+                if (!_created || !serverIdStepper || !_clientInfo || !_clientInfo.otbLoaded)
+                    return;
+                serverIdStepper.minimum = _clientInfo.minServerId > 0 ? _clientInfo.minServerId : 100;
+                serverIdStepper.maximum = _clientInfo.maxServerId > 0 ? _clientInfo.maxServerId : serverIdStepper.maximum;
+            }
+
+            private function findListItem(serverId:uint, items:Vector.<ServerItemListItem>):ServerItemListItem
+            {
+                if (!items)
+                    return serverItemList ? serverItemList.selectedItem as ServerItemListItem : null;
+                for each (var item:ServerItemListItem in items)
+                {
+                    if (item.serverId == serverId)
+                        return item;
+                }
+                return serverItemList ? serverItemList.selectedItem as ServerItemListItem : null;
+            }
+
+            private function requestSelectSlot(serverId:uint, clientId:uint, category:String = null):void
+            {
+                _pendingServerId = serverId;
+                _pendingClientId = clientId;
+                _pendingCategory = category && category.length > 0 ? category : ThingCategory.ITEM;
+                dispatchEvent(new Event(SELECT_SERVER_SLOT));
+            }
+
+            private function setupContextMenu():void
+            {
+                var menu:ContextMenu = new ContextMenu();
+                menu.hideBuiltInItems();
+
+                var dup:ContextMenuItem = new ContextMenuItem("Duplicate");
+                dup.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextDuplicateHandler);
+                var rem:ContextMenuItem = new ContextMenuItem("Remove");
+                rem.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextRemoveHandler);
+                var rel:ContextMenuItem = new ContextMenuItem("Reload from DAT");
+                rel.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextReloadHandler);
+                var cSid:ContextMenuItem = new ContextMenuItem("Copy Server ID");
+                cSid.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextCopySidHandler);
+                var cCid:ContextMenuItem = new ContextMenuItem("Copy Client ID");
+                cCid.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextCopyCidHandler);
+                var cName:ContextMenuItem = new ContextMenuItem("Copy Name");
+                cName.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextCopyNameHandler);
+
+                menu.customItems.push(dup, rem, rel, cSid, cCid, cName);
+                serverItemList.contextMenu = menu;
+            }
+
+            private var _quantityPromptWin:QuantityPromptWindow;
+            private var _quantityPromptOnOk:Function;
+
+            private function showQuantityPrompt(titleKey:String, message:String, min:uint, max:uint, initial:uint,
+                    onOk:Function):void
+            {
+                if (max < min)
+                {
+                    Alert.show(message, ResourceManager.getInstance().getString("strings", "warning"));
+                    return;
+                }
+
+                _quantityPromptOnOk = onOk;
+                _quantityPromptWin = new QuantityPromptWindow();
+                _quantityPromptWin.configure(
+                        ResourceManager.getInstance().getString("strings", titleKey),
+                        message,
+                        min,
+                        max,
+                        initial);
+                // mg:TitleWindow dispatches flash.events.Event.CLOSE (same pattern as CreateTemplateWindow)
+                _quantityPromptWin.addEventListener(Event.CLOSE, quantityPromptCloseHandler);
+                _quantityPromptWin.open(systemManager.getSandboxRoot() as DisplayObjectContainer);
+            }
+
+            private function quantityPromptCloseHandler(event:Event):void
+            {
+                var win:QuantityPromptWindow = _quantityPromptWin;
+                if (win)
+                    win.removeEventListener(Event.CLOSE, quantityPromptCloseHandler);
+                _quantityPromptWin = null;
+
+                var onOk:Function = _quantityPromptOnOk;
+                _quantityPromptOnOk = null;
+
+                if (win && win.detail == DialogDetail.OK && onOk != null)
+                    onOk(win.quantity);
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                _created = true;
+                applyOtbLoadedState();
+                applyClientInfo();
+                if (_thingData)
+                    serverItemPanel.thingData = _thingData;
+
+                serverIdStepper.prevDisplayedIdCallback = getPrevPageId;
+                serverIdStepper.nextDisplayedIdCallback = getNextPageId;
+                serverIdStepper.firstDisplayedIdCallback = getFirstDisplayedId;
+                serverIdStepper.lastDisplayedIdCallback = getLastDisplayedId;
+                setupContextMenu();
+                ensureListLoaded();
+            }
+
+            protected function listChangeHandler(event:IndexChangeEvent):void
+            {
+                var item:ServerItemListItem = serverItemList.selectedItem as ServerItemListItem;
+                if (!item)
+                {
+                    applyOtbLoadedState();
+                    return;
+                }
+                serverIdStepper.value = item.serverId;
+                requestSelectSlot(item.serverId, item.clientId, item.datCategory);
+                applyOtbLoadedState();
+            }
+
+            protected function stepperChangeHandler(event:Event):void
+            {
+                if (!_otbLoaded)
+                    return;
+                var serverId:uint = serverIdStepper.value;
+                if (serverItemList.getIndexById(serverId) != -1)
+                {
+                    serverItemList.selectedId = serverId;
+                    var item:ServerItemListItem = serverItemList.selectedItem as ServerItemListItem;
+                    if (item)
+                        requestSelectSlot(item.serverId, item.clientId, item.datCategory);
+                }
+                else
+                {
+                    _pendingServerId = serverId;
+                    _pendingClientId = 0;
+                    _pendingCategory = ThingCategory.ITEM;
+                    dispatchEvent(new Event(SELECT_SERVER_SLOT));
+                }
+                applyOtbLoadedState();
+            }
+
+            protected function filterChangeHandler(event:TextOperationEvent):void
+            {
+                _filterText = filterInput.text || "";
+                dispatchEvent(new Event(FILTER_SERVER_ITEMS));
+            }
+
+            protected function panelActionHandler(event:ServerItemPanelEvent):void
+            {
+                if (!event)
+                    return;
+
+                if (event.action == ServerItemPanel.ACTION_PREVIEW_CLIENT_ID
+                        && event.serverItemData
+                        && event.serverItemData.clientId > 0)
+                {
+                    _previewClientId = event.serverItemData.clientId;
+                }
+
+                // Prefer SID-based duplicate on this page (shared placeholder CID is ambiguous).
+                if (event.action == ServerItemPanel.ACTION_DUPLICATE)
+                {
+                    triggerDuplicateSelected();
+                    return;
+                }
+
+                dispatchEvent(new ServerItemPanelEvent(event.action, event.serverItemData));
+            }
+
+            protected function createListButtonClickHandler(event:MouseEvent):void
+            {
+                if (!_otbLoaded)
+                    return;
+
+                var afterSid:uint = _clientInfo && _clientInfo.maxServerId > 0 ? _clientInfo.maxServerId : 0;
+                if (afterSid == 0 && serverItemList && !serverItemList.isEmpty)
+                    afterSid = serverItemList.maxId;
+                if (afterSid == 0)
+                    afterSid = 99;
+
+                var msg:String = ResourceManager.getInstance().getString(
+                        "strings", "listCreateAfterSid", [afterSid]);
+                showQuantityPrompt("listCreateTitle", msg, 1, 1000, 1, function(qty:uint):void
+                {
+                    _pendingCount = qty;
+                    if (_pendingCount > 0)
+                        dispatchEvent(new Event(APPEND_SERVER_ITEMS));
+                });
+            }
+
+            protected function completeListButtonClickHandler(event:MouseEvent):void
+            {
+                if (!_otbLoaded || !_clientInfo || !_clientInfo.otbLoaded)
+                    return;
+
+                var minSid:uint = _clientInfo.minServerId > 0 ? _clientInfo.minServerId : 100;
+                var maxSid:uint = _clientInfo.maxServerId > 0 ? _clientInfo.maxServerId : minSid;
+                var itemCount:uint = _clientInfo.otbItemsCount;
+                var span:uint = maxSid >= minSid ? (maxSid - minSid + 1) : 0;
+                var gapCount:uint = span > itemCount ? (span - itemCount) : 0;
+
+                if (gapCount == 0)
+                {
+                    Alert.show(
+                            ResourceManager.getInstance().getString("strings", "listCompleteNoGaps"),
+                            ResourceManager.getInstance().getString("strings", "listCompleteTitle"));
+                    return;
+                }
+
+                var msg:String = ResourceManager.getInstance().getString(
+                        "strings", "listCompleteInfo", [gapCount, minSid, maxSid]);
+                var initial:uint = gapCount > 1 ? 1 : gapCount;
+                showQuantityPrompt("listCompleteTitle", msg, 1, gapCount, initial, function(qty:uint):void
+                {
+                    _pendingCount = qty;
+                    if (_pendingCount > 0)
+                        dispatchEvent(new Event(FILL_SERVER_ID_GAPS));
+                });
+            }
+
+            protected function duplicateListButtonClickHandler(event:MouseEvent):void
+            {
+                triggerDuplicateSelected();
+            }
+
+            private function triggerDuplicateSelected():void
+            {
+                _pendingDuplicateServerId = selectedServerId;
+                if (_pendingDuplicateServerId == 0)
+                    return;
+                dispatchEvent(new Event(DUPLICATE_SERVER_ITEM_BY_ID));
+            }
+
+            protected function removeListButtonClickHandler(event:MouseEvent):void
+            {
+                _pendingRemoveIds = selectedServerIds;
+                if (!_pendingRemoveIds || _pendingRemoveIds.length == 0)
+                    return;
+                dispatchEvent(new Event(REMOVE_SERVER_ITEMS));
+            }
+
+            private function contextDuplicateHandler(event:ContextMenuEvent):void
+            {
+                triggerDuplicateSelected();
+            }
+
+            private function contextRemoveHandler(event:ContextMenuEvent):void
+            {
+                _pendingRemoveIds = selectedServerIds;
+                if (!_pendingRemoveIds || _pendingRemoveIds.length == 0)
+                    return;
+                dispatchEvent(new Event(REMOVE_SERVER_ITEMS));
+            }
+
+            private function contextReloadHandler(event:ContextMenuEvent):void
+            {
+                dispatchEvent(new ServerItemPanelEvent(ServerItemPanel.ACTION_RELOAD, null));
+            }
+
+            private function contextCopySidHandler(event:ContextMenuEvent):void
+            {
+                var item:ServerItemListItem = serverItemList.selectedItem as ServerItemListItem;
+                if (item)
+                    Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, String(item.serverId));
+            }
+
+            private function contextCopyCidHandler(event:ContextMenuEvent):void
+            {
+                var item:ServerItemListItem = serverItemList.selectedItem as ServerItemListItem;
+                if (item)
+                    Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, String(item.clientId));
+            }
+
+            private function contextCopyNameHandler(event:ContextMenuEvent):void
+            {
+                var item:ServerItemListItem = serverItemList.selectedItem as ServerItemListItem;
+                if (item)
+                    Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, item.name || "");
+            }
+
+            private function getPrevPageId():int { return _prevPageId; }
+            private function getNextPageId():int { return _nextPageId; }
+            private function getFirstDisplayedId():uint
+            {
+                return serverIdStepper.minimum;
+            }
+            private function getLastDisplayedId():uint
+            {
+                return serverIdStepper.maximum;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:layout>
+        <s:VerticalLayout gap="0" padding="0"/>
+    </s:layout>
+
+    <s:Rect left="0" right="0" top="0" bottom="0">
+        <s:fill>
+            <s:SolidColor color="0x494949"/>
+        </s:fill>
+    </s:Rect>
+
+    <!-- Toolbar: title only -->
+    <s:HGroup width="100%" height="36" verticalAlign="middle" paddingLeft="8" paddingRight="8" gap="6">
+        <s:Label text="@Resource(key='itemEditorWindow', bundle='strings')"
+            fontWeight="bold" fontSize="13"/>
+    </s:HGroup>
+
+    <s:HGroup width="100%" height="100%" gap="8" paddingLeft="8" paddingRight="8" paddingBottom="8">
+        <!-- Left: OTB slots by Server ID -->
+        <s:VGroup width="340" height="100%" gap="6">
+            <s:HGroup width="100%" verticalAlign="middle" gap="4">
+                <s:Label text="Filter:" color="0xDFDFDF"/>
+                <s:TextInput id="filterInput"
+                    width="100%"
+                    prompt="SID / CID / name"
+                    enabled="false"
+                    change="filterChangeHandler(event)"/>
+            </s:HGroup>
+            <nail:GroupBox width="100%" height="100%"
+                label="@Resource(key='otbSlots', bundle='strings')">
+                <otlib:ServerItemList id="serverItemList"
+                    width="100%"
+                    height="100%"
+                    fontSize="11"
+                    borderAlpha="0"
+                    contentBackgroundColor="0x494949"
+                    horizontalScrollPolicy="off"
+                    allowMultipleSelection="true"
+                    requireSelection="true"
+                    change="listChangeHandler(event)"/>
+            </nail:GroupBox>
+            <otlib:AmountNumericStepper id="serverIdStepper"
+                width="100%"
+                enabled="false"
+                change="stepperChangeHandler(event)"/>
+            <s:HGroup width="100%" gap="4">
+                <s:Button id="createListButton"
+                    label="@Resource(key='listCreate', bundle='strings')"
+                    width="100%" height="26" enabled="false"
+                    click="createListButtonClickHandler(event)"/>
+                <s:Button id="duplicateListButton"
+                    label="@Resource(key='listDuplicate', bundle='strings')"
+                    width="100%" height="26" enabled="false"
+                    click="duplicateListButtonClickHandler(event)"/>
+            </s:HGroup>
+            <s:HGroup width="100%" gap="4">
+                <s:Button id="completeListButton"
+                    label="@Resource(key='listComplete', bundle='strings')"
+                    width="100%" height="26" enabled="false"
+                    click="completeListButtonClickHandler(event)"/>
+                <s:Button id="removeListButton"
+                    label="@Resource(key='listRemove', bundle='strings')"
+                    width="100%" height="26" enabled="false"
+                    click="removeListButtonClickHandler(event)"/>
+            </s:HGroup>
+        </s:VGroup>
+
+        <!-- Right: Server Item editor -->
+        <nail:GroupBox width="100%" height="100%"
+            label="@Resource(key='serverItem', bundle='strings')">
+            <otlib:ServerItemPanel id="serverItemPanel"
+                width="100%"
+                height="100%"
+                serverItemAction="panelActionHandler(event)"/>
+        </nail:GroupBox>
+    </s:HGroup>
+</s:Group>

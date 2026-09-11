@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+
+<nail:GroupBox xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:nail="library://ns.nail.com/naillib"
+    label="@Resource(key='info', bundle='strings')"
+    fontSize="11"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Script>
+        <![CDATA[
+            import mx.core.FlexGlobals;
+            import mx.events.FlexEvent;
+            
+            import nail.errors.NullArgumentError;
+            
+            import ob.core.IObjectBuilder;
+            
+            import otlib.core.IVersionStorage;
+            import otlib.core.PokeMythContract;
+            import otlib.core.Version;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.SpriteExtent;
+            import otlib.items.ItemAttributeStorage;
+            import otlib.things.CategoryRegistry;
+            import otlib.things.DatProfile;
+            
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+            
+            private var m_versions:IVersionStorage;
+            
+            // --------------------------------------------------------------------------
+            // METHODS
+            // --------------------------------------------------------------------------
+            
+            // --------------------------------------
+            // Public
+            // --------------------------------------
+            
+            public function setFilesInfo(info:ClientInfo):void
+            {
+                if (!info)
+                    throw new NullArgumentError("info");
+            
+                var version:Version = m_versions.getBySignatures(info.datSignature, info.sprSignature);
+            
+                spriteDimensionLabel.text = SpriteExtent.DEFAULT_VALUE;
+                if (version)
+                {
+                    if (versionTitleLabel)
+                    {
+                        versionTitleLabel.text = resourceManager.getString("strings",
+                            version.isNew ? "newVersion" : "legacyVersion") + ":";
+                    }
+                    filesVersionLabel.text = version.toString();
+                    datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                    itemsCountLabel.text = info.maxItemId.toString() + (info.otbLoaded ? " (OTB " + info.otbItemsCount.toString() + ")" : "");
+                    outfitsCountLabel.text = info.maxOutfitId.toString();
+                    npcsCountLabel.text = info.maxNpcId.toString();
+                    pokemonsCountLabel.text = info.maxPokemonId.toString();
+                    pokemonAddonsCountLabel.text = info.maxPokemonAddonId.toString();
+                    pokemonAbilitiesCountLabel.text = info.maxPokemonAbilityId.toString();
+                    effectsCountLabel.text = info.maxEffectId.toString();
+                    missilesCountLabel.text = info.maxMissileId.toString();
+                    datSectionsValueLabel.text = String(datSectionCount(info));
+                    itemFamilyLeavesValueLabel.text = formatItemFamilyCounts(info);
+                    var showLeaves:Boolean = PokeMythContract.isCurrent(info.clientVersion);
+                    datSectionsLabel.visible = datSectionsLabel.includeInLayout = true;
+                    datSectionsValueLabel.visible = datSectionsValueLabel.includeInLayout = true;
+                    itemFamilyLeavesLabel.visible = itemFamilyLeavesLabel.includeInLayout = showLeaves;
+                    itemFamilyLeavesValueLabel.visible = itemFamilyLeavesValueLabel.includeInLayout = showLeaves;
+                    sprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
+                    spritesCountLabel.text = info.maxSpriteId.toString();
+                    extendedValueLabel.text = resourceManager.getString("strings", info.extended ? "yes" : "no");
+                    transparencyValueLabel.text = resourceManager.getString("strings", info.transparency ? "yes" : "no");
+                    improvedAnimationsValueLabel.text = resourceManager.getString("strings", info.improvedAnimations ? "yes" : "no");
+                    frameGroupsValueLabel.text = resourceManager.getString("strings", info.frameGroups ? "yes" : "no");
+            
+                    metadataControllerValueLabel.text = info.metadataController;
+            
+                    var serverName:String = info.attributeServer;
+                    if (serverName && serverName.length > 0)
+                    {
+                        serverName = PokeMythContract.normalizeAttributeServer(serverName);
+                        var servers:Array = ItemAttributeStorage.getInstance().getAvailableServers();
+                        for each (var s:Object in servers)
+                        {
+                            if (s.server == serverName)
+                            {
+                                serverName = s.displayName;
+                                break;
+                            }
+                        }
+                    }
+                    attributeServerValueLabel.text = serverName;
+            
+                    var hasAttr:Boolean = version.isNew && (serverName != null && serverName.length > 0);
+                    attributeServerLabel.visible = attributeServerLabel.includeInLayout = hasAttr;
+                    attributeServerValueLabel.visible = attributeServerValueLabel.includeInLayout = hasAttr;
+            
+                    var otbText:String = info.otbLoaded ? info.otbMajorVersion + "." + info.otbMinorVersion : (hasAttr ? info.loadedFileName : "");
+                    otbVersionLabel.text = otbText;
+            
+                    var hasOtb:Boolean = (otbText != null && otbText.length > 0);
+                    otbVersionTitleLabel.visible = otbVersionTitleLabel.includeInLayout = hasOtb;
+                    otbVersionLabel.visible = otbVersionLabel.includeInLayout = hasOtb;
+                }
+                else
+                    this.clear();
+            }
+            
+            public function clear():void
+            {
+                if (versionTitleLabel)
+                    versionTitleLabel.text = resourceManager.getString("strings", "version") + ":";
+                filesVersionLabel.text = null;
+                spriteDimensionLabel.text = null;
+                datSignatureLabel.text = null;
+                itemsCountLabel.text = null;
+                outfitsCountLabel.text = null;
+                npcsCountLabel.text = null;
+                pokemonsCountLabel.text = null;
+                pokemonAddonsCountLabel.text = null;
+                pokemonAbilitiesCountLabel.text = null;
+                effectsCountLabel.text = null;
+                missilesCountLabel.text = null;
+                datSectionsValueLabel.text = null;
+                itemFamilyLeavesValueLabel.text = null;
+                if (itemFamilyLeavesLabel)
+                {
+                    itemFamilyLeavesLabel.visible = itemFamilyLeavesLabel.includeInLayout = false;
+                    itemFamilyLeavesValueLabel.visible = itemFamilyLeavesValueLabel.includeInLayout = false;
+                }
+                sprSignatureLabel.text = null;
+                spritesCountLabel.text = null;
+                extendedValueLabel.text = null;
+                transparencyValueLabel.text = null;
+                improvedAnimationsValueLabel.text = null;
+                frameGroupsValueLabel.text = null;
+            
+                metadataControllerValueLabel.text = null;
+                attributeServerValueLabel.text = null;
+                if (attributeServerLabel)
+                    attributeServerLabel.visible = attributeServerLabel.includeInLayout = false;
+                if (attributeServerValueLabel)
+                    attributeServerValueLabel.visible = attributeServerValueLabel.includeInLayout = false;
+                otbVersionLabel.text = null;
+                if (otbVersionTitleLabel)
+                    otbVersionTitleLabel.visible = otbVersionTitleLabel.includeInLayout = false;
+                if (otbVersionLabel)
+                    otbVersionLabel.visible = otbVersionLabel.includeInLayout = false;
+            }
+            
+            // --------------------------------------
+            // Event Handlers
+            // --------------------------------------
+            
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                m_versions = IObjectBuilder(FlexGlobals.topLevelApplication).versionStorage;
+            }
+
+            private function datSectionCount(info:ClientInfo):uint
+            {
+                if (!PokeMythContract.isCurrent(info.clientVersion))
+                    return PokeMythContract.CLASSIC_DAT_SECTION_COUNT;
+                if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V0 && !info.upgradedFrom333v0)
+                    return PokeMythContract.DAT_SECTION_COUNT_V0;
+                return PokeMythContract.DAT_SECTION_COUNT;
+            }
+
+            private function formatItemFamilyCounts(info:ClientInfo):String
+            {
+                var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
+                var parts:Array = [];
+                for (var i:uint = 0; i < leaves.length; i++)
+                {
+                    var key:String = leaves[i];
+                    var n:uint = 0;
+                    if (info.categoryMaxIds && info.categoryMaxIds[key] !== undefined)
+                        n = uint(info.categoryMaxIds[key]);
+                    parts.push(key + " " + n);
+                }
+                return parts.join(", ");
+            }
+        ]]>
+    </fx:Script>
+
+    <s:Group width="100%"
+        height="100%">
+
+        <s:layout>
+            <s:TileLayout verticalGap="3"
+                horizontalGap="10"
+                requestedColumnCount="2"
+                paddingLeft="5"
+                paddingRight="5"
+                paddingTop="10"
+                paddingBottom="10"/>
+        </s:layout>
+
+        <s:Label id="versionTitleLabel"
+            text="{resourceManager.getString('strings', 'version') + ':'}"
+            textAlign="right"/>
+        <s:Label id="filesVersionLabel"
+            color="0x9AC9F8"/>
+
+        <s:Label id="otbVersionTitleLabel"
+            text="{resourceManager.getString('strings', 'otbVersion') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="otbVersionLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label id="attributeServerLabel"
+            text="{resourceManager.getString('strings', 'attributeServer')}"
+            textAlign="right"/>
+        <s:RichEditableText id="attributeServerValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'spriteDimension') + ':'}"
+            textAlign="right"/>
+        <s:Label id="spriteDimensionLabel"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'dat') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="datSignatureLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'items') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="itemsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="outfitsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'npcs') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="npcsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'pokemons') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="pokemonsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="pokemonAddonsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="pokemonAbilitiesCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="effectsCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="missilesCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label id="datSectionsLabel"
+            text="{resourceManager.getString('strings', 'datSections') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="datSectionsValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label id="itemFamilyLeavesLabel"
+            text="{resourceManager.getString('strings', 'itemFamilyLeaves') + ':'}"
+            textAlign="right"
+            visible="false" includeInLayout="false"/>
+        <s:RichEditableText id="itemFamilyLeavesValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="26"
+            color="0x9AC9F8"
+            visible="false" includeInLayout="false"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'spr') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="sprSignatureLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="spritesCountLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'extended') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="extendedValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'transparency') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="transparencyValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'improvAnim') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="improvedAnimationsValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'frameGroups') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="frameGroupsValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+
+        <s:Label text="{resourceManager.getString('strings', 'metadataController') + ':'}"
+            textAlign="right"/>
+        <s:RichEditableText id="metadataControllerValueLabel"
+            editable="false"
+            focusEnabled="false"
+            height="13"
+            color="0x9AC9F8"/>
+    </s:Group>
+</nail:GroupBox>

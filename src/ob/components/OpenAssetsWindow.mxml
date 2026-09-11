@@ -1,0 +1,1434 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+-->
+
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    xmlns:otlib="otlib.components.*"
+    height="640"
+    width="780"
+    fontSize="11"
+    title="@Resource(key='openAssetFiles', bundle='strings')"
+    creationComplete="windowCreationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.ErrorEvent;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+            import flash.filesystem.File;
+            import flash.filesystem.FileMode;
+            import flash.filesystem.FileStream;
+            import flash.system.Capabilities;
+            import flash.utils.Endian;
+
+            import mx.collections.ArrayCollection;
+            import mx.events.FlexEvent;
+
+            import nail.utils.FileUtil;
+            import nail.utils.isNullOrEmpty;
+
+            import otlib.assets.Assets;
+            import otlib.core.ClientFeatures;
+            import otlib.core.ClientVersion;
+            import otlib.core.LegacyVersionMigration;
+            import otlib.core.PokeMythContract;
+            import otlib.core.SpriteDimension;
+            import otlib.core.SpriteDimensionStorage;
+            import otlib.core.Version;
+            import otlib.core.VersionStorage;
+            import otlib.events.FileTextInputEvent;
+            import otlib.items.ItemAttributeStorage;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.ClientInfoLoader;
+            import otlib.utils.OTFormat;
+
+            private static const SINGLE_WIDTH:Number = 780;
+            private static const SINGLE_HEIGHT:Number = 640;
+            private static const DUAL_WIDTH:Number = 860;
+            private static const DUAL_HEIGHT:Number = 760;
+
+            private var m_clientDirectory:File;
+            private var m_clientDirectoryChanged:Boolean;
+            private var m_sprFile:File;
+            private var m_datFile:File;
+            private var m_version:Version;
+            private var m_loadVersion:Version;
+            private var m_extended:Boolean;
+            private var m_extendedChanged:Boolean;
+            private var m_transparency:Boolean;
+            private var m_transparencyChanged:Boolean;
+            private var m_improvedAnimations:Boolean;
+            private var m_improvedAnimationsChanged:Boolean;
+            private var m_frameGroups:Boolean;
+            private var m_frameGroupsChanged:Boolean;
+            private var m_featuresFromAssets:Boolean;
+            private var m_detail:uint;
+            private var m_spriteDimension:SpriteDimension;
+            private var m_spriteDimensionChanged:Boolean;
+            private var m_serverItemsDirectory:File;
+            private var m_serverItemsDirectoryChanged:Boolean;
+            private var m_attributeServer:String = null;
+            private var m_refSpriteSize:uint;
+
+            private var m_destDirectory:File;
+            private var m_destDirectoryChanged:Boolean;
+            private var m_destDatFile:File;
+            private var m_destSprFile:File;
+            private var m_destVersion:Version;
+            private var m_destLoadVersion:Version;
+            private var m_destFeatures:ClientFeatures;
+            private var m_destExtended:Boolean;
+            private var m_destTransparency:Boolean;
+            private var m_destImprovedAnimations:Boolean;
+            private var m_destFrameGroups:Boolean;
+            private var m_destFeaturesFromAssets:Boolean;
+            private var m_destSpriteSize:uint;
+            private var m_ignoreDestFileChange:Boolean;
+            private var m_layoutIsDual:Boolean = false;
+
+            public function get sprFile():File { return m_sprFile; }
+            public function get datFile():File { return m_datFile; }
+            public function get version():Version { return m_version; }
+            public function get loadVersion():Version { return m_loadVersion ? m_loadVersion : m_version; }
+
+            public function get isDual():Boolean
+            {
+                return m_destDatFile != null && m_destSprFile != null && m_destVersion != null
+                    && m_datFile != null && m_sprFile != null && m_version != null;
+            }
+
+            public function get refDatFile():File { return m_datFile; }
+            public function get refSprFile():File { return m_sprFile; }
+            public function get refLoadVersion():Version { return loadVersion; }
+            public function get refFeatures():ClientFeatures
+            {
+                var result:ClientFeatures = new ClientFeatures();
+                result.extended = m_extended;
+                result.transparency = m_transparency;
+                result.improvedAnimations = m_improvedAnimations;
+                result.frameGroups = m_frameGroups;
+                return result;
+            }
+
+            public function get destDatFile():File { return m_destDatFile; }
+            public function get destSprFile():File { return m_destSprFile; }
+            public function get destLoadVersion():Version { return m_destLoadVersion ? m_destLoadVersion : m_destVersion; }
+            public function get destFeatures():ClientFeatures
+            {
+                var result:ClientFeatures = m_destFeatures ? m_destFeatures.clone() : new ClientFeatures();
+                result.extended = m_destExtended;
+                result.transparency = m_destTransparency;
+                result.improvedAnimations = m_destImprovedAnimations;
+                result.frameGroups = m_destFrameGroups;
+                return result;
+            }
+
+            public function get clientDirectory():File { return m_clientDirectory; }
+            public function set clientDirectory(value:File):void
+            {
+                if (m_clientDirectory == value)
+                    return;
+                if (m_clientDirectory && value && FileUtil.equals(m_clientDirectory, value))
+                    return;
+                m_clientDirectory = value;
+                m_clientDirectoryChanged = true;
+                invalidateProperties();
+            }
+
+            public function get destDirectory():File { return m_destDirectory; }
+            public function set destDirectory(value:File):void
+            {
+                if (m_destDirectory == value)
+                    return;
+                if (m_destDirectory && value && FileUtil.equals(m_destDirectory, value))
+                    return;
+                m_destDirectory = value;
+                m_destDirectoryChanged = true;
+                invalidateProperties();
+            }
+
+            public function get extended():Boolean { return m_extended; }
+            public function set extended(value:Boolean):void
+            {
+                if (value != m_extended)
+                {
+                    m_extended = value;
+                    m_extendedChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get transparency():Boolean { return m_transparency; }
+            public function set transparency(value:Boolean):void
+            {
+                if (value != m_transparency)
+                {
+                    m_transparency = value;
+                    m_transparencyChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get improvedAnimations():Boolean { return m_improvedAnimations; }
+            public function set improvedAnimations(value:Boolean):void
+            {
+                if (value != m_improvedAnimations)
+                {
+                    m_improvedAnimations = value;
+                    m_improvedAnimationsChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get frameGroups():Boolean { return m_frameGroups; }
+            public function set frameGroups(value:Boolean):void
+            {
+                if (value != m_frameGroups)
+                {
+                    m_frameGroups = value;
+                    m_frameGroupsChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get detail():uint { return m_detail; }
+
+            public function get spriteDimension():SpriteDimension { return m_spriteDimension; }
+            public function set spriteDimension(value:SpriteDimension):void
+            {
+                if (value != m_spriteDimension)
+                {
+                    m_spriteDimension = value;
+                    m_spriteDimensionChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get attributeServer():String
+            {
+                if (hasDestFolder() || !m_version || !m_version.isNew)
+                    return null;
+                return PokeMythContract.normalizeAttributeServer(m_attributeServer);
+            }
+            public function set attributeServer(value:String):void
+            {
+                if (value)
+                    m_attributeServer = PokeMythContract.normalizeAttributeServer(value);
+            }
+
+            public function get serverItemsDirectory():File
+            {
+                if (hasDestFolder() || !m_version || !m_version.isNew)
+                    return null;
+                return m_serverItemsDirectory;
+            }
+            public function set serverItemsDirectory(value:File):void
+            {
+                if (!FileUtil.equals(m_serverItemsDirectory, value))
+                {
+                    m_serverItemsDirectory = value;
+                    m_serverItemsDirectoryChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            override protected function commitProperties():void
+            {
+                super.commitProperties();
+
+                if (m_clientDirectoryChanged)
+                {
+                    setClient1Directory(m_clientDirectory);
+                    m_clientDirectoryChanged = false;
+                }
+
+                if (m_destDirectoryChanged)
+                {
+                    setClient2Directory(m_destDirectory);
+                    m_destDirectoryChanged = false;
+                }
+
+                if (m_extendedChanged)
+                {
+                    setClient1Directory(m_clientDirectory);
+                    m_extendedChanged = false;
+                }
+
+                if (m_transparencyChanged || m_improvedAnimationsChanged || m_frameGroupsChanged)
+                {
+                    updateProperties();
+                    m_transparencyChanged = false;
+                    m_improvedAnimationsChanged = false;
+                    m_frameGroupsChanged = false;
+                }
+
+                if (m_spriteDimensionChanged)
+                {
+                    syncSpriteDimensionDropdowns();
+                    m_spriteDimensionChanged = false;
+                }
+
+                if (m_serverItemsDirectoryChanged)
+                {
+                    if (m_serverItemsDirectory && m_serverItemsDirectory.exists && serverDirectoryTextInput)
+                    {
+                        serverDirectoryTextInput.file = m_serverItemsDirectory;
+                        updateServerItemsInfo();
+                    }
+                    m_serverItemsDirectoryChanged = false;
+                }
+            }
+
+            private function hasDestFolder():Boolean
+            {
+                return m_destDirectory != null;
+            }
+
+            private function foldersAreSame():Boolean
+            {
+                if (!m_clientDirectory || !m_destDirectory)
+                    return false;
+                if (FileUtil.equals(m_clientDirectory, m_destDirectory))
+                    return true;
+                try
+                {
+                    return m_clientDirectory.nativePath.toLowerCase() == m_destDirectory.nativePath.toLowerCase();
+                }
+                catch (error:Error)
+                {
+                    return false;
+                }
+                return false;
+            }
+
+            private function findDatSpr(directory:File):Object
+            {
+                var result:Object = { dat: null, spr: null };
+                if (!directory || !directory.exists)
+                    return result;
+
+                var file:File = directory.resolvePath("PokeMyth.dat");
+                if (file.exists)
+                    result.dat = file;
+                file = directory.resolvePath("PokeMyth.spr");
+                if (file.exists)
+                    result.spr = file;
+
+                if (!result.spr || !result.dat)
+                {
+                    var list:Array = directory.getDirectoryListing();
+                    for (var i:uint = 0; i < list.length; i++)
+                    {
+                        file = list[i];
+                        if (!result.spr && file.extension == OTFormat.SPR)
+                            result.spr = file;
+                        if (!result.dat && file.extension == OTFormat.DAT)
+                            result.dat = file;
+                        if (result.spr && result.dat)
+                            break;
+                    }
+                }
+                return result;
+            }
+
+            private function setClient1Directory(directory:File):void
+            {
+                resetClient1Info();
+                updateLoadState();
+
+                if (!directory)
+                {
+                    setErrorText(resourceManager.getString("strings", "selectAClientFolder"));
+                    updateProperties();
+                    return;
+                }
+
+                if (!directory.exists)
+                {
+                    setErrorText(resourceManager.getString("strings", "folderNotExistOrCannotBeRead"));
+                    updateProperties();
+                    return;
+                }
+
+                clientDirectoryTextInput.file = directory;
+
+                var found:Object = findDatSpr(directory);
+                if (found.dat && found.spr)
+                    loadClient1Files(found.dat, found.spr);
+                else if (found.spr && !hasDestFolder())
+                    loadSprOnly(found.spr);
+                else
+                {
+                    setErrorText(resourceManager.getString("strings", "clientFilesNotFound"));
+                    updateProperties();
+                }
+            }
+
+            private function setClient2Directory(directory:File):void
+            {
+                resetClient2Info();
+                applyLayout();
+                updateLoadState();
+
+                if (!directory)
+                {
+                    updateProperties();
+                    return;
+                }
+
+                if (!directory.exists)
+                {
+                    setErrorText(resourceManager.getString("strings", "folderNotExistOrCannotBeRead"));
+                    updateProperties();
+                    return;
+                }
+
+                destDirectoryTextInput.file = directory;
+
+                if (foldersAreSame())
+                {
+                    setErrorText(resourceManager.getString("strings", "sameClientFolder"));
+                    updateProperties();
+                    return;
+                }
+
+                var found:Object = findDatSpr(directory);
+                if (found.dat && found.spr)
+                {
+                    updateLoadState();
+                    loadClient2Files(found.dat, found.spr);
+                }
+                else
+                {
+                    setErrorText(resourceManager.getString("strings", "clientFilesNotFound"));
+                    updateProperties();
+                }
+            }
+
+            private function loadClient1Files(dat:File, spr:File):void
+            {
+                var loader:ClientInfoLoader = new ClientInfoLoader();
+                loader.addEventListener(Event.COMPLETE, completeHandler);
+                loader.addEventListener(ErrorEvent.ERROR, errorHandler);
+                loader.load(dat, spr, this.extended);
+
+                function completeHandler(event:Event):void
+                {
+                    var info:ClientInfo = loader.clientInfo;
+                    applyClient1Info(dat, spr, info);
+                }
+
+                function errorHandler(event:ErrorEvent):void
+                {
+                    m_datFile = null;
+                    m_sprFile = null;
+                    m_version = null;
+                    m_loadVersion = null;
+                    setErrorText(event.text);
+                    updateProperties();
+                }
+            }
+
+            private function loadClient2Files(dat:File, spr:File):void
+            {
+                var loader:ClientInfoLoader = new ClientInfoLoader();
+                loader.addEventListener(Event.COMPLETE, completeHandler);
+                loader.addEventListener(ErrorEvent.ERROR, errorHandler);
+                loader.load(dat, spr, m_destExtended || this.extended);
+
+                function completeHandler(event:Event):void
+                {
+                    applyClient2Info(dat, spr, loader.clientInfo);
+                }
+
+                function errorHandler(event:ErrorEvent):void
+                {
+                    resetClient2Info();
+                    setErrorText(event.text);
+                    updateProperties();
+                }
+            }
+
+            private function applyClient1Info(dat:File, spr:File, info:ClientInfo):void
+            {
+                if (!info)
+                {
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    updateProperties();
+                    return;
+                }
+
+                extended = info.extended;
+                transparency = info.transparency;
+                improvedAnimations = info.improvedAnimations;
+                frameGroups = info.frameGroups;
+                m_featuresFromAssets = true;
+
+                fillDatSprLabels(info, false);
+                fillDatSprLabels(info, true);
+
+                m_datFile = dat;
+                m_sprFile = spr;
+                m_refSpriteSize = info.spriteSize;
+
+                var resolved:Version = VersionStorage.getInstance().getBySignatures(info.datSignature, info.sprSignature);
+                m_version = resolved ? resolved : getOfficialVersion();
+                m_loadVersion = m_version;
+                clientVersionLabel.text = m_version.valueStr;
+                refVersionLabel.text = m_version.valueStr;
+                applyVersionGroupTitle(versionGroupBox, m_version);
+                applyVersionGroupTitle(refVersionGroupBox, m_version);
+
+                var loadSpriteDimension:SpriteDimension = SpriteDimensionStorage.getInstance().getFromClientInfo(info);
+                if (loadSpriteDimension && !hasDestFolder())
+                    spriteDimension = loadSpriteDimension;
+
+                if (info.features && info.features.attributeServer)
+                {
+                    attributeServer = info.features.attributeServer;
+                    syncAttributeServerDropdown();
+                }
+
+                setErrorText(null);
+                updateProperties();
+            }
+
+            private function applyClient2Info(dat:File, spr:File, info:ClientInfo):void
+            {
+                if (!info || info.maxItemId == 0)
+                {
+                    resetClient2Info();
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    updateProperties();
+                    return;
+                }
+
+                var resolved:Version = VersionStorage.getInstance().getBySignatures(info.datSignature, info.sprSignature);
+                if (!resolved)
+                {
+                    resetClient2Info();
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    updateProperties();
+                    return;
+                }
+
+                m_destDatFile = dat;
+                m_destSprFile = spr;
+                m_destVersion = resolved;
+                m_destLoadVersion = resolved;
+                m_destFeatures = info.features ? info.features.clone() : new ClientFeatures();
+                m_destExtended = m_destFeatures.extended;
+                m_destTransparency = m_destFeatures.transparency;
+                m_destImprovedAnimations = m_destFeatures.improvedAnimations;
+                m_destFrameGroups = m_destFeatures.frameGroups;
+                m_destFeaturesFromAssets = true;
+                m_destSpriteSize = info.spriteSize > 0 ? info.spriteSize : 0;
+
+                var dim:SpriteDimension = SpriteDimensionStorage.getInstance().getFromClientInfo(info);
+                if (dim)
+                {
+                    spriteDimension = dim;
+                    m_destSpriteSize = dim.size;
+                }
+
+                destVersionLabel.text = resolved.valueStr;
+                applyVersionGroupTitle(destVersionGroupBox, resolved);
+                fillDestDatSprLabels(info);
+                destExtendedCheck.selected = m_destExtended;
+                destTransparencyCheck.selected = m_destTransparency;
+                destImprovedCheck.selected = m_destImprovedAnimations;
+                destFrameGroupsCheck.selected = m_destFrameGroups;
+
+                setErrorText(null);
+                updateProperties();
+            }
+
+            private function fillDatSprLabels(info:ClientInfo, refColumn:Boolean):void
+            {
+                var extra:Boolean = ClientVersion.isPokeMythDatSignature(info.datSignature) ||
+                    info.maxNpcId > 0 || info.maxPokemonId > 0 ||
+                    info.maxPokemonAddonId > 0 || info.maxPokemonAbilityId > 0;
+
+                if (!refColumn)
+                {
+                    datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                    itemsCountLabel.text = info.maxItemId.toString();
+                    outfitsCountLabel.text = info.maxOutfitId.toString();
+                    npcsCountLabel.text = info.maxNpcId.toString();
+                    pokemonsCountLabel.text = info.maxPokemonId.toString();
+                    pokemonAddonsCountLabel.text = info.maxPokemonAddonId.toString();
+                    pokemonAbilitiesCountLabel.text = info.maxPokemonAbilityId.toString();
+                    effectsCountLabel.text = info.maxEffectId.toString();
+                    missilesCountLabel.text = info.maxMissileId.toString();
+                    sprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
+                    spritesCountLabel.text = info.maxSpriteId.toString();
+                    setExtraVisible(npcsCountCaption, npcsCountLabel, extra);
+                    setExtraVisible(pokemonsCountCaption, pokemonsCountLabel, extra);
+                    setExtraVisible(pokemonAddonsCountCaption, pokemonAddonsCountLabel, extra);
+                    setExtraVisible(pokemonAbilitiesCountCaption, pokemonAbilitiesCountLabel, extra);
+                }
+                else
+                {
+                    refDatSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                    refItemsLabel.text = info.maxItemId.toString();
+                    refOutfitsLabel.text = info.maxOutfitId.toString();
+                    refNpcsLabel.text = info.maxNpcId.toString();
+                    refPokemonsLabel.text = info.maxPokemonId.toString();
+                    refAddonsLabel.text = info.maxPokemonAddonId.toString();
+                    refAbilitiesLabel.text = info.maxPokemonAbilityId.toString();
+                    refEffectsLabel.text = info.maxEffectId.toString();
+                    refMissilesLabel.text = info.maxMissileId.toString();
+                    refSprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
+                    refSpritesLabel.text = info.maxSpriteId.toString();
+                    setExtraVisible(refNpcsCaption, refNpcsLabel, extra);
+                    setExtraVisible(refPokemonsCaption, refPokemonsLabel, extra);
+                    setExtraVisible(refAddonsCaption, refAddonsLabel, extra);
+                    setExtraVisible(refAbilitiesCaption, refAbilitiesLabel, extra);
+                }
+            }
+
+            private function fillDestDatSprLabels(info:ClientInfo):void
+            {
+                var extra:Boolean = ClientVersion.isPokeMythDatSignature(info.datSignature) ||
+                    info.maxNpcId > 0 || info.maxPokemonId > 0 ||
+                    info.maxPokemonAddonId > 0 || info.maxPokemonAbilityId > 0;
+
+                destDatSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                destItemsLabel.text = info.maxItemId.toString();
+                destOutfitsLabel.text = info.maxOutfitId.toString();
+                destNpcsLabel.text = info.maxNpcId.toString();
+                destPokemonsLabel.text = info.maxPokemonId.toString();
+                destAddonsLabel.text = info.maxPokemonAddonId.toString();
+                destAbilitiesLabel.text = info.maxPokemonAbilityId.toString();
+                destEffectsLabel.text = info.maxEffectId.toString();
+                destMissilesLabel.text = info.maxMissileId.toString();
+                destSprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
+                destSpritesLabel.text = info.maxSpriteId.toString();
+                setExtraVisible(destNpcsCaption, destNpcsLabel, extra);
+                setExtraVisible(destPokemonsCaption, destPokemonsLabel, extra);
+                setExtraVisible(destAddonsCaption, destAddonsLabel, extra);
+                setExtraVisible(destAbilitiesCaption, destAbilitiesLabel, extra);
+            }
+
+            private function setExtraVisible(caption:Object, valueLabel:Object, show:Boolean):void
+            {
+                if (caption)
+                {
+                    caption.visible = show;
+                    caption.includeInLayout = show;
+                }
+                if (valueLabel)
+                {
+                    valueLabel.visible = show;
+                    valueLabel.includeInLayout = show;
+                }
+            }
+
+            private function loadSprOnly(spr:File):void
+            {
+                var stream:FileStream = new FileStream();
+                var sprSignature:uint;
+                var spritesCount:uint;
+                try
+                {
+                    stream.open(spr, FileMode.READ);
+                    stream.endian = Endian.LITTLE_ENDIAN;
+                    sprSignature = stream.readUnsignedInt();
+
+                    var version:Version = VersionStorage.getInstance().getBySprSignature(sprSignature);
+                    if (!version && sprSignature == ClientVersion.SPR_SIGNATURE)
+                        version = getOfficialVersion();
+                    if (!version)
+                    {
+                        stream.close();
+                        setErrorText(resourceManager.getString("strings", "unknownSprSignature", [sprSignature.toString(16).toUpperCase()]));
+                        updateProperties();
+                        return;
+                    }
+
+                    spritesCount = stream.readUnsignedInt();
+                    stream.close();
+                }
+                catch (error:Error)
+                {
+                    try { stream.close(); } catch (e:Error) {}
+                    setErrorText(resourceManager.getString("strings", "failedToReadSpr", [error.message]));
+                    updateProperties();
+                    return;
+                }
+
+                m_sprFile = spr;
+                m_datFile = null;
+                m_version = getOfficialVersion();
+                m_loadVersion = m_version;
+
+                sprSignatureLabel.text = sprSignature.toString(16).toUpperCase();
+                spritesCountLabel.text = spritesCount.toString();
+                clientVersionLabel.text = m_version.toString();
+                applyVersionGroupTitle(versionGroupBox, m_version);
+                datSignatureLabel.text = "N/A";
+                itemsCountLabel.text = "N/A";
+                outfitsCountLabel.text = "N/A";
+                effectsCountLabel.text = "N/A";
+                missilesCountLabel.text = "N/A";
+                hideClient1ExtraSections();
+
+                errorIcon.visible = true;
+                errorLabel.visible = true;
+                errorLabel.text = resourceManager.getString("strings", "noDatSpritesOnly");
+                updateProperties();
+            }
+
+            private function getOfficialVersion():Version
+            {
+                var list:Vector.<Version> = VersionStorage.getInstance().getByValue(ClientVersion.CURRENT);
+                if (list && list.length > 0)
+                    return list[0];
+                return ClientVersion.createVersion();
+            }
+
+            private function resetClient1Info():void
+            {
+                var empty:String = "";
+                clientVersionLabel.text = empty;
+                refVersionLabel.text = empty;
+                applyVersionGroupTitle(versionGroupBox, null);
+                applyVersionGroupTitle(refVersionGroupBox, null);
+                sprSignatureLabel.text = empty;
+                spritesCountLabel.text = empty;
+                datSignatureLabel.text = empty;
+                itemsCountLabel.text = empty;
+                outfitsCountLabel.text = empty;
+                npcsCountLabel.text = empty;
+                pokemonsCountLabel.text = empty;
+                pokemonAddonsCountLabel.text = empty;
+                pokemonAbilitiesCountLabel.text = empty;
+                effectsCountLabel.text = empty;
+                missilesCountLabel.text = empty;
+                refDatSignatureLabel.text = empty;
+                refItemsLabel.text = empty;
+                refOutfitsLabel.text = empty;
+                refNpcsLabel.text = empty;
+                refPokemonsLabel.text = empty;
+                refAddonsLabel.text = empty;
+                refAbilitiesLabel.text = empty;
+                refEffectsLabel.text = empty;
+                refMissilesLabel.text = empty;
+                refSprSignatureLabel.text = empty;
+                refSpritesLabel.text = empty;
+                hideClient1ExtraSections();
+                m_sprFile = null;
+                m_datFile = null;
+                m_version = null;
+                m_loadVersion = null;
+                m_featuresFromAssets = false;
+                m_refSpriteSize = 0;
+                setErrorText(null);
+            }
+
+            private function resetClient2Info():void
+            {
+                var empty:String = "";
+                m_destDatFile = null;
+                m_destSprFile = null;
+                m_destVersion = null;
+                m_destLoadVersion = null;
+                m_destFeatures = null;
+                m_destSpriteSize = 0;
+                m_destFeaturesFromAssets = false;
+                destVersionLabel.text = empty;
+                applyVersionGroupTitle(destVersionGroupBox, null);
+                destDatSignatureLabel.text = empty;
+                destItemsLabel.text = empty;
+                destOutfitsLabel.text = empty;
+                destNpcsLabel.text = empty;
+                destPokemonsLabel.text = empty;
+                destAddonsLabel.text = empty;
+                destAbilitiesLabel.text = empty;
+                destEffectsLabel.text = empty;
+                destMissilesLabel.text = empty;
+                destSprSignatureLabel.text = empty;
+                destSpritesLabel.text = empty;
+                hideClient2ExtraSections();
+            }
+
+            private function hideClient1ExtraSections():void
+            {
+                setExtraVisible(npcsCountCaption, npcsCountLabel, false);
+                setExtraVisible(pokemonsCountCaption, pokemonsCountLabel, false);
+                setExtraVisible(pokemonAddonsCountCaption, pokemonAddonsCountLabel, false);
+                setExtraVisible(pokemonAbilitiesCountCaption, pokemonAbilitiesCountLabel, false);
+                setExtraVisible(refNpcsCaption, refNpcsLabel, false);
+                setExtraVisible(refPokemonsCaption, refPokemonsLabel, false);
+                setExtraVisible(refAddonsCaption, refAddonsLabel, false);
+                setExtraVisible(refAbilitiesCaption, refAbilitiesLabel, false);
+            }
+
+            private function hideClient2ExtraSections():void
+            {
+                setExtraVisible(destNpcsCaption, destNpcsLabel, false);
+                setExtraVisible(destPokemonsCaption, destPokemonsLabel, false);
+                setExtraVisible(destAddonsCaption, destAddonsLabel, false);
+                setExtraVisible(destAbilitiesCaption, destAbilitiesLabel, false);
+            }
+
+            private function setErrorText(text:String):void
+            {
+                var hasError:Boolean = !isNullOrEmpty(text);
+                errorIcon.visible = hasError;
+                errorLabel.visible = hasError;
+                errorLabel.text = text ? text : "";
+
+                if (hasError && focusManager && focusManager.getFocus() === loadButton)
+                {
+                    focusManager.setFocus(cancelButton);
+                    focusManager.showFocus();
+                }
+            }
+
+            private function applyLayout():void
+            {
+                var dual:Boolean = hasDestFolder();
+                if (singlePreviewGroup)
+                {
+                    singlePreviewGroup.visible = !dual;
+                    singlePreviewGroup.includeInLayout = !dual;
+                }
+                if (dualPreviewGroup)
+                {
+                    dualPreviewGroup.visible = dual;
+                    dualPreviewGroup.includeInLayout = dual;
+                }
+                if (client2Card)
+                    client2Card.alpha = dual ? 1 : 0.55;
+                if (clearDestButton)
+                    clearDestButton.visible = dual;
+                if (client1SubtitleLabel)
+                    client1SubtitleLabel.text = resourceManager.getString("strings", dual ? "referenceFile" : "workingClient");
+                if (client2SubtitleLabel)
+                    client2SubtitleLabel.text = resourceManager.getString("strings", dual ? "destinationFile" : "optionalClient");
+
+                if (dual != m_layoutIsDual)
+                {
+                    m_layoutIsDual = dual;
+                    this.width = dual ? DUAL_WIDTH : SINGLE_WIDTH;
+                    this.height = dual ? DUAL_HEIGHT : SINGLE_HEIGHT;
+                    centerOnParent();
+                }
+                updateServerItemsVisibility();
+            }
+
+            private function centerOnParent():void
+            {
+                var hostWidth:Number = Capabilities.screenResolutionX;
+                var hostHeight:Number = Capabilities.screenResolutionY;
+                if (systemManager && systemManager.stage)
+                {
+                    hostWidth = systemManager.stage.stageWidth;
+                    hostHeight = systemManager.stage.stageHeight;
+                }
+                this.x = Math.round((hostWidth - this.width) / 2);
+                this.y = Math.round((hostHeight - this.height) / 2);
+            }
+
+            private function applyOptionFlags(isNew:Boolean, fromAssets:Boolean, versionValue:uint,
+                    extBox:Object, transBox:Object, animBox:Object, groupBox:Object,
+                    applyToDest:Boolean):void
+            {
+                if (isNew)
+                {
+                    var current:ClientFeatures = LegacyVersionMigration.featuresForCurrent();
+                    if (applyToDest)
+                    {
+                        m_destExtended = current.extended;
+                        m_destImprovedAnimations = current.improvedAnimations;
+                        m_destFrameGroups = current.frameGroups;
+                        m_destTransparency = current.transparency;
+                    }
+                    else
+                    {
+                        m_extended = current.extended;
+                        m_improvedAnimations = current.improvedAnimations;
+                        m_frameGroups = current.frameGroups;
+                        m_transparency = current.transparency;
+                    }
+                    extBox.enabled = false;
+                    transBox.enabled = false;
+                    animBox.enabled = false;
+                    groupBox.enabled = false;
+                }
+                else
+                {
+                    if (!fromAssets)
+                    {
+                        var legacy:ClientFeatures = LegacyVersionMigration.featuresForLegacy(versionValue);
+                        if (applyToDest)
+                        {
+                            m_destExtended = legacy.extended;
+                            m_destImprovedAnimations = legacy.improvedAnimations;
+                            m_destFrameGroups = legacy.frameGroups;
+                        }
+                        else
+                        {
+                            m_extended = legacy.extended;
+                            m_improvedAnimations = legacy.improvedAnimations;
+                            m_frameGroups = legacy.frameGroups;
+                        }
+                    }
+                    extBox.enabled = true;
+                    transBox.enabled = true;
+                    animBox.enabled = true;
+                    groupBox.enabled = true;
+                }
+            }
+
+            private function updateProperties():void
+            {
+                applyLayout();
+
+                var client1Ready:Boolean = (m_sprFile != null && m_version != null);
+                if (client1Ready)
+                {
+                    applyOptionFlags(ClientVersion.isCurrent(m_version.value), m_featuresFromAssets, m_version.value,
+                            extendedCheckBox, transparencyCheckBox, improvedAnimationsCheckBox, frameGroupsCheckBox, false);
+                    if (refExtendedCheck)
+                        applyOptionFlags(ClientVersion.isCurrent(m_version.value), m_featuresFromAssets, m_version.value,
+                                refExtendedCheck, refTransparencyCheck, refImprovedCheck, refFrameGroupsCheck, false);
+                }
+                else
+                {
+                    extendedCheckBox.enabled = false;
+                    transparencyCheckBox.enabled = false;
+                    improvedAnimationsCheckBox.enabled = false;
+                    frameGroupsCheckBox.enabled = false;
+                }
+
+                extendedCheckBox.selected = m_extended;
+                transparencyCheckBox.selected = m_transparency;
+                improvedAnimationsCheckBox.selected = m_improvedAnimations;
+                frameGroupsCheckBox.selected = m_frameGroups;
+                if (refExtendedCheck)
+                {
+                    refExtendedCheck.selected = m_extended;
+                    refTransparencyCheck.selected = m_transparency;
+                    refImprovedCheck.selected = m_improvedAnimations;
+                    refFrameGroupsCheck.selected = m_frameGroups;
+                }
+
+                if (hasDestFolder() && m_destVersion)
+                {
+                    applyOptionFlags(ClientVersion.isCurrent(m_destVersion.value), m_destFeaturesFromAssets, m_destVersion.value,
+                            destExtendedCheck, destTransparencyCheck, destImprovedCheck, destFrameGroupsCheck, true);
+                    destExtendedCheck.selected = m_destExtended;
+                    destTransparencyCheck.selected = m_destTransparency;
+                    destImprovedCheck.selected = m_destImprovedAnimations;
+                    destFrameGroupsCheck.selected = m_destFrameGroups;
+                }
+
+                syncSpriteDimensionDropdowns();
+                updateLoadState();
+            }
+
+            private function updateLoadState():void
+            {
+                var client1Ready:Boolean = m_sprFile != null && m_version != null;
+                if (!hasDestFolder())
+                {
+                    loadButton.enabled = client1Ready;
+                    return;
+                }
+
+                if (foldersAreSame())
+                {
+                    setErrorText(resourceManager.getString("strings", "sameClientFolder"));
+                    loadButton.enabled = false;
+                    return;
+                }
+
+                var dualReady:Boolean = isDual;
+                if (dualReady && m_refSpriteSize > 0 && m_destSpriteSize > 0 && m_refSpriteSize != m_destSpriteSize)
+                {
+                    setErrorText(resourceManager.getString("strings", "spriteDimensionMismatch"));
+                    loadButton.enabled = false;
+                    return;
+                }
+
+                if (dualReady)
+                    setErrorText(null);
+                loadButton.enabled = dualReady;
+            }
+
+            private function applyVersionGroupTitle(box:Object, version:Version):void
+            {
+                if (!box)
+                    return;
+                if (!version)
+                    box.label = resourceManager.getString("strings", "version");
+                else if (version.isNew)
+                    box.label = resourceManager.getString("strings", "newVersion");
+                else
+                    box.label = resourceManager.getString("strings", "legacyVersion");
+            }
+
+            private function updateServerItemsVisibility():void
+            {
+                var show:Boolean = !hasDestFolder() && m_version && m_version.isNew;
+                if (serverItemsGroup)
+                {
+                    serverItemsGroup.visible = show;
+                    serverItemsGroup.includeInLayout = show;
+                }
+                if (attributeServerGroup)
+                {
+                    attributeServerGroup.visible = show;
+                    attributeServerGroup.includeInLayout = show;
+                }
+                if (show && m_attributeServer)
+                    m_attributeServer = PokeMythContract.normalizeAttributeServer(m_attributeServer);
+            }
+
+            private function syncSpriteDimensionDropdowns():void
+            {
+                if (spriteDimensionsDropDownList)
+                    spriteDimensionsDropDownList.selectedItem = spriteDimension;
+                if (destSpriteDimensionsDropDownList)
+                    destSpriteDimensionsDropDownList.selectedItem = spriteDimension;
+            }
+
+            private function syncAttributeServerDropdown():void
+            {
+                if (!attributeServerDropDownList || !attributeServerDropDownList.dataProvider)
+                    return;
+                var servers:Array = ArrayCollection(attributeServerDropDownList.dataProvider).source;
+                for (var i:int = 0; i < servers.length; i++)
+                {
+                    if (servers[i].server == m_attributeServer)
+                    {
+                        attributeServerDropDownList.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            private function windowCreationCompleteHandler(event:FlexEvent):void
+            {
+                var dims:ArrayCollection = new ArrayCollection(SpriteDimensionStorage.getInstance().getList());
+                spriteDimensionsDropDownList.dataProvider = dims;
+                destSpriteDimensionsDropDownList.dataProvider = dims;
+                if (!spriteDimension && dims.length > 0)
+                    spriteDimension = dims[0];
+
+                var servers:Array = ItemAttributeStorage.getInstance().getAvailableServers();
+                attributeServerDropDownList.dataProvider = new ArrayCollection(servers);
+                attributeServerDropDownList.labelField = "displayName";
+                if (m_attributeServer)
+                    m_attributeServer = PokeMythContract.normalizeAttributeServer(m_attributeServer);
+                syncAttributeServerDropdown();
+                if (attributeServerDropDownList.selectedIndex < 0 && m_attributeServer)
+                    attributeServerDropDownList.selectedIndex = 0;
+
+                applyVersionGroupTitle(versionGroupBox, null);
+                applyLayout();
+                updateProperties();
+            }
+
+            private function browseClient1(event:MouseEvent):void
+            {
+                var path:String = m_clientDirectory ? m_clientDirectory.nativePath : File.documentsDirectory.nativePath;
+                var directory:File = new File(path);
+                directory.addEventListener(Event.SELECT, function(e:Event):void { clientDirectory = directory; });
+                directory.browseForDirectory(resourceManager.getString("strings", "selectFolder"));
+            }
+
+            private function browseClient2(event:MouseEvent):void
+            {
+                var path:String = m_destDirectory ? m_destDirectory.nativePath :
+                    (m_clientDirectory ? m_clientDirectory.nativePath : File.documentsDirectory.nativePath);
+                var directory:File = new File(path);
+                directory.addEventListener(Event.SELECT, function(e:Event):void { destDirectory = directory; });
+                directory.browseForDirectory(resourceManager.getString("strings", "selectFolder"));
+            }
+
+            private function clearDestClickHandler(event:MouseEvent):void
+            {
+                m_ignoreDestFileChange = true;
+                m_destDirectory = null;
+                destDirectoryTextInput.file = null;
+                m_ignoreDestFileChange = false;
+                resetClient2Info();
+                setErrorText(null);
+                applyLayout();
+                updateProperties();
+            }
+
+            private function spriteDimensionsDropDownListChangeHandler(event:Event):void
+            {
+                var selected:SpriteDimension = spriteDimensionsDropDownList.selectedItem as SpriteDimension;
+                if (selected)
+                    spriteDimension = selected;
+            }
+
+            private function destSpriteDimensionsDropDownListChangeHandler(event:Event):void
+            {
+                var selected:SpriteDimension = destSpriteDimensionsDropDownList.selectedItem as SpriteDimension;
+                if (selected)
+                    spriteDimension = selected;
+            }
+
+            private function attributeServerChangeHandler(event:Event):void
+            {
+                var selected:Object = attributeServerDropDownList.selectedItem;
+                if (selected && selected.server)
+                    m_attributeServer = selected.server;
+            }
+
+            private function clientDirectoryChangeHandler(event:FileTextInputEvent):void
+            {
+                clientDirectory = event.file;
+            }
+
+            private function destDirectoryChangeHandler(event:FileTextInputEvent):void
+            {
+                if (m_ignoreDestFileChange)
+                    return;
+                destDirectory = event.file;
+            }
+
+            private function extendedCheckBoxChangeHandler(event:Event):void { extended = extendedCheckBox.selected; }
+            private function transparencyCheckBoxChangeHandler(event:Event):void { transparency = transparencyCheckBox.selected; }
+            private function improvedAnimationsCheckBoxChangeHandler(event:Event):void { improvedAnimations = improvedAnimationsCheckBox.selected; }
+            private function frameGroupsCheckBoxChangeHandler(event:Event):void { frameGroups = frameGroupsCheckBox.selected; }
+
+            private function refExtendedChangeHandler(event:Event):void { extended = refExtendedCheck.selected; }
+            private function refTransparencyChangeHandler(event:Event):void { transparency = refTransparencyCheck.selected; }
+            private function refImprovedChangeHandler(event:Event):void { improvedAnimations = refImprovedCheck.selected; }
+            private function refFrameGroupsChangeHandler(event:Event):void { frameGroups = refFrameGroupsCheck.selected; }
+
+            private function destExtendedChangeHandler(event:Event):void { m_destExtended = destExtendedCheck.selected; }
+            private function destTransparencyChangeHandler(event:Event):void { m_destTransparency = destTransparencyCheck.selected; }
+            private function destImprovedChangeHandler(event:Event):void { m_destImprovedAnimations = destImprovedCheck.selected; }
+            private function destFrameGroupsChangeHandler(event:Event):void { m_destFrameGroups = destFrameGroupsCheck.selected; }
+
+            private function loadButtonClickHandler(event:MouseEvent):void
+            {
+                if (hasDestFolder())
+                {
+                    if (!isDual)
+                        return;
+                }
+                else if (!m_sprFile || !m_version)
+                {
+                    return;
+                }
+
+                m_detail = DialogDetail.OK;
+                close();
+            }
+
+            private function cancelButtonClickHandler(event:MouseEvent):void
+            {
+                m_detail = DialogDetail.CANCEL;
+                close();
+            }
+
+            private function serverBrowseButtonClickHandler(event:MouseEvent):void
+            {
+                var path:String = m_serverItemsDirectory ? m_serverItemsDirectory.nativePath :
+                    (m_clientDirectory ? m_clientDirectory.nativePath : File.documentsDirectory.nativePath);
+                var directory:File = new File(path);
+                directory.addEventListener(Event.SELECT, function(e:Event):void
+                {
+                    m_serverItemsDirectory = directory;
+                    serverDirectoryTextInput.file = directory;
+                    updateServerItemsInfo();
+                });
+                directory.browseForDirectory(resourceManager.getString("strings", "selectServerItemsFolder"));
+            }
+
+            private function serverDirectoryChangeHandler(event:FileTextInputEvent):void
+            {
+                m_serverItemsDirectory = event.file;
+                updateServerItemsInfo();
+            }
+
+            private function updateServerItemsInfo():void
+            {
+                if (m_serverItemsDirectory && m_serverItemsDirectory.exists)
+                {
+                    var otbFile:File = m_serverItemsDirectory.resolvePath("items.otb");
+                    var luaFile:File = m_serverItemsDirectory.resolvePath("items.lua");
+                    var status:String = "";
+                    status += otbFile.exists ? "items.otb [OK] " : "items.otb [X] ";
+                    status += luaFile.exists ? "items.lua [OK]" : "items.lua [X]";
+                    serverItemsStatusLabel.text = status;
+                    attributeServerDropDownList.enabled = (m_version && m_version.isNew);
+                    syncAttributeServerDropdown();
+                }
+                else
+                {
+                    serverItemsStatusLabel.text = resourceManager.getString("strings", "noFolderSelected");
+                    attributeServerDropDownList.enabled = false;
+                }
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout gap="0"/>
+    </mg:layout>
+
+    <s:Scroller width="100%" height="100%" minHeight="0">
+        <s:VGroup width="100%" gap="8" padding="10">
+
+            <s:HGroup width="100%" gap="10">
+                <s:BorderContainer id="client1Card" width="50%" backgroundColor="0x3A3A3A"
+                    backgroundAlpha="1" borderVisible="false">
+                    <s:layout>
+                        <s:VerticalLayout gap="4" padding="8"/>
+                    </s:layout>
+                    <s:Label id="client1Title" fontWeight="bold" color="0xDFDFDF"
+                        text="{resourceManager.getString('strings', 'client1Folder')}"/>
+                    <s:Label id="client1SubtitleLabel" fontSize="10" color="0x9AC9F8"
+                        text="@Resource(key='workingClient', bundle='strings')"/>
+                    <s:HGroup width="100%">
+                        <otlib:FileTextInput id="clientDirectoryTextInput" width="100%"
+                            fileChange="clientDirectoryChangeHandler(event)"/>
+                        <s:Button id="clientBrowseButton"
+                            label="@Resource(key='browse', bundle='strings')"
+                            minWidth="70" height="21"
+                            click="browseClient1(event)"/>
+                    </s:HGroup>
+                </s:BorderContainer>
+
+                <s:BorderContainer id="client2Card" width="50%" backgroundColor="0x323232"
+                    backgroundAlpha="1" borderVisible="false" alpha="0.55">
+                    <s:layout>
+                        <s:VerticalLayout gap="4" padding="8"/>
+                    </s:layout>
+                    <s:Label fontWeight="bold" color="0xDFDFDF"
+                        text="{resourceManager.getString('strings', 'client2Folder')}"/>
+                    <s:Label id="client2SubtitleLabel" fontSize="10" color="0x888888"
+                        text="@Resource(key='optionalClient', bundle='strings')"/>
+                    <s:HGroup width="100%">
+                        <otlib:FileTextInput id="destDirectoryTextInput" width="100%"
+                            fileChange="destDirectoryChangeHandler(event)"/>
+                        <s:Button label="×" width="24" height="21" id="clearDestButton"
+                            toolTip="Clear" visible="false"
+                            click="clearDestClickHandler(event)"/>
+                        <s:Button label="@Resource(key='browse', bundle='strings')"
+                            minWidth="70" height="21"
+                            click="browseClient2(event)"/>
+                    </s:HGroup>
+                </s:BorderContainer>
+            </s:HGroup>
+
+            <s:Label id="openModeHintLabel" fontSize="10" color="0x888888"
+                text="@Resource(key='leaveClient2Empty', bundle='strings')"/>
+
+            <s:VGroup id="serverItemsGroup" width="100%" gap="2" visible="false" includeInLayout="false">
+                <s:Label text="@Resource(key='serverItemsFolderOptional', bundle='strings')"
+                    fontSize="11" color="0xDFDFDF"/>
+                <s:HGroup width="100%" verticalAlign="middle">
+                    <otlib:FileTextInput id="serverDirectoryTextInput" width="100%"
+                        fileChange="serverDirectoryChangeHandler(event)"/>
+                    <s:Button id="serverBrowseButton"
+                        label="@Resource(key='browse', bundle='strings')"
+                        minWidth="70" height="21"
+                        click="serverBrowseButtonClickHandler(event)"/>
+                </s:HGroup>
+                <s:Label id="serverItemsStatusLabel"
+                    text="@Resource(key='noFolderSelected', bundle='strings')"
+                    fontSize="10" color="0x9AC9F8"/>
+            </s:VGroup>
+
+            <s:VGroup id="singlePreviewGroup" width="100%" gap="8">
+                <mg:GroupBox id="versionGroupBox" width="100%"
+                    label="@Resource(key='version', bundle='strings')">
+                    <mg:layout>
+                        <s:HorizontalLayout gap="5" verticalAlign="middle" padding="10"/>
+                    </mg:layout>
+                    <s:Label id="clientVersionLabel" color="0x9AC9F8"/>
+                </mg:GroupBox>
+
+                <mg:GroupBox width="100%" label="@Resource(key='settings', bundle='strings')">
+                    <mg:layout>
+                        <s:TileLayout requestedColumnCount="2" horizontalGap="20" verticalGap="10" padding="10" columnAlign="justifyUsingWidth"/>
+                    </mg:layout>
+                    <s:VGroup gap="2" width="100%">
+                        <s:Label text="@Resource(key='spriteDimension', bundle='strings')"/>
+                        <s:DropDownList id="spriteDimensionsDropDownList" width="100%" height="21"
+                            change="spriteDimensionsDropDownListChangeHandler(event)"/>
+                    </s:VGroup>
+                    <s:VGroup id="attributeServerGroup" gap="2" width="100%" visible="false" includeInLayout="false">
+                        <s:Label text="@Resource(key='attributeServer', bundle='strings')"/>
+                        <s:DropDownList id="attributeServerDropDownList" width="100%" height="21"
+                            enabled="false" change="attributeServerChangeHandler(event)"/>
+                    </s:VGroup>
+                </mg:GroupBox>
+
+                <mg:GroupBox width="100%" label="@Resource(key='options', bundle='strings')">
+                    <mg:layout>
+                        <s:TileLayout requestedColumnCount="2" horizontalGap="10" verticalGap="5" padding="10"/>
+                    </mg:layout>
+                    <s:CheckBox id="extendedCheckBox" label="@Resource(key='extended', bundle='strings')"
+                        enabled="false" change="extendedCheckBoxChangeHandler(event)"/>
+                    <s:CheckBox id="transparencyCheckBox" label="@Resource(key='transparency', bundle='strings')"
+                        change="transparencyCheckBoxChangeHandler(event)"/>
+                    <s:CheckBox id="improvedAnimationsCheckBox" label="@Resource(key='improvedAnimations', bundle='strings')"
+                        change="improvedAnimationsCheckBoxChangeHandler(event)"/>
+                    <s:CheckBox id="frameGroupsCheckBox" label="@Resource(key='frameGroups', bundle='strings')"
+                        change="frameGroupsCheckBoxChangeHandler(event)"/>
+                </mg:GroupBox>
+
+                <mg:GroupBox width="100%" label="@Resource(key='dat', bundle='strings')">
+                    <mg:layout>
+                        <s:TileLayout requestedColumnCount="2" padding="10" horizontalGap="10"/>
+                    </mg:layout>
+                    <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                    <s:RichEditableText id="datSignatureLabel" height="12" editable="false" focusEnabled="false" color="0x9AC9F8"/>
+                    <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
+                    <s:Label id="itemsCountLabel" color="0x9AC9F8"/>
+                    <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
+                    <s:Label id="outfitsCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="npcsCountCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                    <s:Label id="npcsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonsCountCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAddonsCountCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAddonsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAbilitiesCountCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAbilitiesCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
+                    <s:Label id="effectsCountLabel" color="0x9AC9F8"/>
+                    <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
+                    <s:Label id="missilesCountLabel" color="0x9AC9F8"/>
+                </mg:GroupBox>
+
+                <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
+                    <mg:layout>
+                        <s:TileLayout requestedColumnCount="2" padding="10" horizontalGap="10"/>
+                    </mg:layout>
+                    <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                    <s:RichEditableText id="sprSignatureLabel" height="12" editable="false" focusEnabled="false" color="0x9AC9F8"/>
+                    <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
+                    <s:Label id="spritesCountLabel" color="0x9AC9F8"/>
+                </mg:GroupBox>
+            </s:VGroup>
+
+            <s:HGroup id="dualPreviewGroup" width="100%" gap="10" visible="false" includeInLayout="false">
+                <s:VGroup width="50%" gap="6">
+                    <mg:GroupBox id="refVersionGroupBox" width="100%" label="@Resource(key='version', bundle='strings')">
+                        <mg:layout><s:HorizontalLayout padding="8"/></mg:layout>
+                        <s:Label id="refVersionLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='options', bundle='strings')">
+                        <mg:layout><s:VerticalLayout gap="3" padding="8"/></mg:layout>
+                        <s:CheckBox id="refExtendedCheck" label="@Resource(key='extended', bundle='strings')" change="refExtendedChangeHandler(event)"/>
+                        <s:CheckBox id="refTransparencyCheck" label="@Resource(key='transparency', bundle='strings')" change="refTransparencyChangeHandler(event)"/>
+                        <s:CheckBox id="refImprovedCheck" label="@Resource(key='improvedAnimations', bundle='strings')" change="refImprovedChangeHandler(event)"/>
+                        <s:CheckBox id="refFrameGroupsCheck" label="@Resource(key='frameGroups', bundle='strings')" change="refFrameGroupsChangeHandler(event)"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='dat', bundle='strings')">
+                        <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
+                        <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                        <s:Label id="refDatSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
+                        <s:Label id="refItemsLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
+                        <s:Label id="refOutfitsLabel" color="0x9AC9F8"/>
+                        <s:Label id="refNpcsCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="refNpcsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refPokemonsCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="refPokemonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAddonsCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAddonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAbilitiesCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAbilitiesLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
+                        <s:Label id="refEffectsLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
+                        <s:Label id="refMissilesLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
+                        <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
+                        <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                        <s:Label id="refSprSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
+                        <s:Label id="refSpritesLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                </s:VGroup>
+
+                <s:VGroup width="50%" gap="6">
+                    <mg:GroupBox id="destVersionGroupBox" width="100%" label="@Resource(key='version', bundle='strings')">
+                        <mg:layout><s:HorizontalLayout padding="8"/></mg:layout>
+                        <s:Label id="destVersionLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='settings', bundle='strings')">
+                        <mg:layout><s:VerticalLayout gap="4" padding="8"/></mg:layout>
+                        <s:Label text="@Resource(key='spriteDimension', bundle='strings')"/>
+                        <s:DropDownList id="destSpriteDimensionsDropDownList" width="100%" height="21"
+                            change="destSpriteDimensionsDropDownListChangeHandler(event)"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='options', bundle='strings')">
+                        <mg:layout><s:VerticalLayout gap="3" padding="8"/></mg:layout>
+                        <s:CheckBox id="destExtendedCheck" label="@Resource(key='extended', bundle='strings')" change="destExtendedChangeHandler(event)"/>
+                        <s:CheckBox id="destTransparencyCheck" label="@Resource(key='transparency', bundle='strings')" change="destTransparencyChangeHandler(event)"/>
+                        <s:CheckBox id="destImprovedCheck" label="@Resource(key='improvedAnimations', bundle='strings')" change="destImprovedChangeHandler(event)"/>
+                        <s:CheckBox id="destFrameGroupsCheck" label="@Resource(key='frameGroups', bundle='strings')" change="destFrameGroupsChangeHandler(event)"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='dat', bundle='strings')">
+                        <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
+                        <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                        <s:Label id="destDatSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
+                        <s:Label id="destItemsLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
+                        <s:Label id="destOutfitsLabel" color="0x9AC9F8"/>
+                        <s:Label id="destNpcsCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="destNpcsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destPokemonsCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="destPokemonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAddonsCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAddonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAbilitiesCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAbilitiesLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
+                        <s:Label id="destEffectsLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
+                        <s:Label id="destMissilesLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                    <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
+                        <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
+                        <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
+                        <s:Label id="destSprSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
+                        <s:Label id="destSpritesLabel" color="0x9AC9F8"/>
+                    </mg:GroupBox>
+                </s:VGroup>
+            </s:HGroup>
+        </s:VGroup>
+    </s:Scroller>
+
+    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle"/>
+        </s:layout>
+        <s:Image id="errorIcon" visible="false" source="{Assets.ERROR}"/>
+        <s:Label id="errorLabel" visible="false" color="0xffffff" width="100%"/>
+        <s:Spacer width="100%"/>
+        <s:Button id="loadButton" label="@Resource(key='load', bundle='strings')"
+            minWidth="70" enabled="false" click="loadButtonClickHandler(event)"/>
+        <s:Button id="cancelButton" label="@Resource(key='cancel', bundle='strings')"
+            minWidth="70" click="cancelButtonClickHandler(event)"/>
+    </s:BorderContainer>
+</mg:TitleWindow>

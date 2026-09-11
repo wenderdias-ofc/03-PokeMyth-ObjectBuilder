@@ -1,0 +1,90 @@
+@echo off
+setlocal EnableExtensions
+
+title Object Builder - Rebuild
+
+set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot"
+set "SDK_PATH=C:\PokeTibiaProject\SDKs\apache-flex-4.16.1-air-51.2"
+set "NODE_PATH=C:\PokeTibiaProject\SDKs\node-v20.18.1-win-x64"
+set "ANT_PATH=C:\PokeTibiaProject\SDKs\apache-ant-1.10.14\bin"
+set "CERT_PASSWORD=objectbuilder"
+
+set "PATH=%NODE_PATH%;%ANT_PATH%;%PATH%"
+
+cd /d "%~dp0"
+
+echo.
+echo ========================================
+echo   Object Builder - Rebuild (Release)
+echo ========================================
+echo.
+
+if not exist "%JAVA_HOME%\bin\java.exe" (
+    echo [ERRO] JDK nao encontrado em:
+    echo %JAVA_HOME%
+    echo.
+    pause
+    exit /b 1
+)
+
+if not exist "%SDK_PATH%\bin\adt.bat" (
+    echo [ERRO] SDK nao encontrado em:
+    echo %SDK_PATH%
+    echo.
+    pause
+    exit /b 1
+)
+
+if not exist "%NODE_PATH%\node.exe" (
+    echo [ERRO] Node.js nao encontrado em:
+    echo %NODE_PATH%
+    echo.
+    pause
+    exit /b 1
+)
+
+where asconfigc >nul 2>&1
+if errorlevel 1 (
+    echo [ERRO] asconfigc nao encontrado no PATH.
+    echo Instale com: npm install -g asconfigc
+    echo.
+    pause
+    exit /b 1
+)
+
+echo Encerrando ObjectBuilder.exe (se estiver em execucao)...
+taskkill /F /IM ObjectBuilder.exe >nul 2>&1
+if errorlevel 1 (
+    echo   Nenhum processo ObjectBuilder.exe em execucao.
+) else (
+    echo   ObjectBuilder.exe encerrado.
+    timeout /t 1 /nobreak >nul
+)
+echo.
+
+echo Compilando...
+echo.
+
+asconfigc --sdk "%SDK_PATH%" --debug=false --air bundle --storepass %CERT_PASSWORD%
+set "BUILD_EXIT=%ERRORLEVEL%"
+
+echo.
+
+if %BUILD_EXIT% neq 0 (
+    echo ========================================
+    echo   BUILD FALHOU (codigo %BUILD_EXIT%)
+    echo ========================================
+    echo.
+    pause
+    exit /b %BUILD_EXIT%
+)
+
+echo ========================================
+echo   BUILD CONCLUIDO COM SUCESSO
+echo ========================================
+echo.
+echo Saida: %~dp0bin\ObjectBuilder.exe
+echo.
+
+endlocal
+exit /b 0

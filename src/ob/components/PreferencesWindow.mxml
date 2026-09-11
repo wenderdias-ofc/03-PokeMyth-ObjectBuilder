@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="550"
+    height="500"
+    fontSize="11"
+    title="@Resource(key='menu.preferences', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Declarations>
+        <s:RadioButtonGroup id="savePropertiesRadioButtonGroup"
+            selectedIndex="0"/>
+    </fx:Declarations>
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.skins.PixeledBorderContainerSkin;
+            import com.mignari.utils.DialogDetail;
+            
+            import mx.collections.ArrayCollection;
+            import mx.events.FlexEvent;
+            
+            import nail.errors.NullArgumentError;
+            
+            import ob.settings.ObjectBuilderSettings;
+            import ob.core.ClipboardAction;
+            
+            import otlib.assets.Assets;
+            
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+            
+            private var _settings:ObjectBuilderSettings;
+            private var _settingsChanged:Boolean;
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _clipboardActions:ArrayCollection;
+            
+            [Bindable]
+            public var otbLoaded:Boolean = false;
+            
+            // --------------------------------------
+            // Getters / Setters
+            // --------------------------------------
+            
+            public function get settings():ObjectBuilderSettings
+            {
+                return _settings;
+            }
+            public function set settings(value:ObjectBuilderSettings):void
+            {
+                if (!value)
+                    throw new NullArgumentError("settings");
+            
+                if (_settings != value)
+                {
+                    _settings = value;
+                    _settingsChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get detail():uint
+            {
+                return _detail;
+            }
+            
+            // --------------------------------------------------------------------------
+            // METHODS
+            // --------------------------------------------------------------------------
+            
+            // --------------------------------------
+            // Protected
+            // --------------------------------------
+            
+            override protected function commitProperties():void
+            {
+                super.commitProperties();
+            
+                if (_settingsChanged)
+                {
+                    if (initialized)
+                        setSettings(_settings);
+            
+                    _settingsChanged = false;
+                }
+            }
+            
+            // --------------------------------------
+            // Private
+            // --------------------------------------
+            
+            private function setSettings(settings:ObjectBuilderSettings):void
+            {
+                confirmButton.enabled = (settings != null);
+                autosaveChangesCheckBox.selected = settings.autosaveThingChanges;
+                extendedCheckBox.selected = settings.extended;
+                transparencyCheckBox.selected = settings.transparency;
+                setSavePropertiesValue(settings.savingSpriteSheet);
+                objectsAmountSlider.value = settings.objectsListAmount;
+                spritesAmountSlider.value = Math.min(spritesAmountSlider.maximum,
+                        Math.max(spritesAmountSlider.minimum, settings.spritesListAmount));
+                itemsDurationNumericStepper.value = settings.itemsDuration;
+                outfitsDurationNumericStepper.value = settings.outfitsDuration;
+                effectsDurationNumericStepper.value = settings.effectsDuration;
+                npcsDurationNumericStepper.value = settings.npcsDuration;
+                pokemonsDurationNumericStepper.value = settings.pokemonsDuration;
+                clipboardActionDropDown.selectedIndex = settings.thingListClipboardAction;
+                deleteAfterPasteCheckBox.selected = settings.deleteAfterPaste;
+                syncOtbOnAddCheckBox.selected = settings.syncOtbOnAdd;
+                duplicateCopiesServerItemCheckBox.selected = settings.duplicateCopiesServerItem;
+                largerWindowsFor4KCheckBox.selected = settings.largerWindowsFor4K;
+            }
+            
+            private function getSavePropertiesValue():Number
+            {
+                if (savePropertiesGroupCheckBox.selected)
+                {
+                    if (onlyPatternsRadioButton.selected)
+                        return 1;
+                    else if (allPropertiesRadioButton.selected)
+                        return 2;
+                }
+                return 0;
+            }
+            
+            private function setSavePropertiesValue(value:Number):void
+            {
+                savePropertiesGroupCheckBox.selected = (value != 0);
+                if (value == 2)
+                    allPropertiesRadioButton.selected = true;
+                else
+                    onlyPatternsRadioButton.selected = true;
+            }
+            
+            // --------------------------------------
+            // Event Handlers
+            // --------------------------------------
+            
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                _clipboardActions = new ArrayCollection([
+                            {label: resourceManager.getString('strings', 'clipboardObject')},
+                            {label: resourceManager.getString('strings', 'clipboardPatterns')},
+                            {label: resourceManager.getString('strings', 'clipboardProperties')}
+                        ]);
+            
+                clipboardActionDropDown.dataProvider = _clipboardActions;
+            
+                focusManager.setFocus(cancelButton);
+                focusManager.showFocus();
+            
+                setSettings(_settings);
+            }
+            
+            protected function confirmButtonClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.OK;
+                _settings.language = "en_US";
+                _settings.autosaveThingChanges = autosaveChangesCheckBox.selected;
+                _settings.extended = extendedCheckBox.selected;
+                _settings.transparency = transparencyCheckBox.selected;
+                _settings.savingSpriteSheet = getSavePropertiesValue();
+                _settings.objectsListAmount = objectsAmountSlider.value;
+                _settings.spritesListAmount = spritesAmountSlider.value;
+                _settings.itemsDuration = itemsDurationNumericStepper.value;
+                _settings.outfitsDuration = outfitsDurationNumericStepper.value;
+                _settings.effectsDuration = effectsDurationNumericStepper.value;
+                _settings.npcsDuration = npcsDurationNumericStepper.value;
+                _settings.pokemonsDuration = pokemonsDurationNumericStepper.value;
+                _settings.thingListClipboardAction = clipboardActionDropDown.selectedIndex;
+                _settings.deleteAfterPaste = deleteAfterPasteCheckBox.selected;
+                _settings.syncOtbOnAdd = syncOtbOnAddCheckBox.selected;
+                _settings.duplicateCopiesServerItem = duplicateCopiesServerItemCheckBox.selected;
+                _settings.largerWindowsFor4K = largerWindowsFor4KCheckBox.selected;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout/>
+    </mg:layout>
+
+    <s:TabBar width="100%" dataProvider="{viewStack}"
+        skinClass="com.mignari.skins.TabBarSkin"/>
+
+    <mx:ViewStack id="viewStack" width="100%" height="100%" focusEnabled="false" creationPolicy="all">
+        <s:NavigatorContent label="@Resource(key='general', bundle='strings')"
+            width="100%" height="100%">
+            <s:layout>
+                <s:VerticalLayout padding="10" paddingTop="20"/>
+            </s:layout>
+            <mg:GroupBox width="100%"
+                label="@Resource(key='edition', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="10" padding="10"/>
+                </mg:layout>
+                <s:CheckBox id="autosaveChangesCheckBox"
+                    label="@Resource(key='autosaveChanges', bundle='strings')"/>
+            </mg:GroupBox>
+
+            <mg:GroupBox width="100%" label="@Resource(key='display', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="10" padding="10"/>
+                </mg:layout>
+                <s:CheckBox id="largerWindowsFor4KCheckBox"
+                    label="@Resource(key='largerWindowsFor4K', bundle='strings')"/>
+            </mg:GroupBox>
+
+            <mg:GroupBox width="100%"
+                label="{resourceManager.getString('strings', 'clipboardAction')}">
+                <mg:layout>
+                    <s:VerticalLayout gap="10" padding="10"/>
+                </mg:layout>
+                <s:DropDownList id="clipboardActionDropDown"
+                    width="100%"
+                    requireSelection="true"/>
+                <s:CheckBox id="deleteAfterPasteCheckBox"
+                    label="{resourceManager.getString('strings', 'deleteAfterPaste')}"/>
+            </mg:GroupBox>
+            <mg:GroupBox width="100%" label="@Resource(key='listAmount', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="8" padding="10"/>
+                </mg:layout>
+
+                <s:Label width="100%" color="0xAAAAAA" maxDisplayedLines="3"
+                    text="@Resource(key='listAmountHint', bundle='strings')"/>
+
+                <s:HGroup width="100%" verticalAlign="middle" gap="8">
+                    <s:HSlider id="objectsAmountSlider"
+                        width="100%"
+                        minimum="100"
+                        maximum="5000"
+                        stepSize="50"/>
+                    <s:Label width="40" text="{objectsAmountSlider.value}"
+                        textAlign="center"/>
+                    <s:Label width="70" text="@Resource(key='objects', bundle='strings')"
+                        textAlign="left"/>
+                </s:HGroup>
+
+                <s:HGroup width="100%" verticalAlign="middle" gap="8">
+                    <s:HSlider id="spritesAmountSlider"
+                        width="100%"
+                        minimum="100"
+                        maximum="500"
+                        stepSize="50"/>
+                    <s:Label width="40" text="{spritesAmountSlider.value}"
+                        textAlign="center"/>
+                    <s:Label width="70" text="@Resource(key='sprites', bundle='strings')"
+                        textAlign="left"/>
+                </s:HGroup>
+            </mg:GroupBox>
+        </s:NavigatorContent>
+
+        <s:NavigatorContent label="@Resource(key='customClient', bundle='strings')"
+            width="100%"
+            height="100%">
+            <s:layout>
+                <s:VerticalLayout padding="10" paddingTop="20"/>
+            </s:layout>
+            <mg:GroupBox width="100%" label="@Resource(key='openNew', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="8" padding="10"/>
+                </mg:layout>
+
+                <s:CheckBox id="extendedCheckBox"
+                    label="@Resource(key='extendedAlwaysSelected', bundle='strings')"/>
+
+                <s:CheckBox id="transparencyCheckBox"
+                    label="@Resource(key='transparencyAlwaysSelected', bundle='strings')"/>
+            </mg:GroupBox>
+        </s:NavigatorContent>
+
+        <s:NavigatorContent label="@Resource(key='spriteSheet', bundle='strings')"
+            width="100%" height="100%">
+            <s:layout>
+                <s:VerticalLayout padding="10" paddingTop="20"/>
+            </s:layout>
+            <mg:GroupCheckBox id="savePropertiesGroupCheckBox"
+                width="100%"
+                label="@Resource(key='saveObjectProperties', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="8" padding="10"/>
+                </mg:layout>
+
+                <s:RadioButton id="onlyPatternsRadioButton"
+                    label="@Resource(key='onlyPatterns', bundle='strings')"
+                    groupName="savePropertiesRadioButtonGroup"
+                    enabled="{savePropertiesGroupCheckBox.selected}"/>
+
+                <s:RadioButton id="allPropertiesRadioButton"
+                    groupName="savePropertiesRadioButtonGroup"
+                    label="@Resource(key='allProperties', bundle='strings')"
+                    enabled="{savePropertiesGroupCheckBox.selected}"/>
+            </mg:GroupCheckBox>
+        </s:NavigatorContent>
+
+        <s:NavigatorContent label="@Resource(key='things', bundle='strings')"
+            width="100%" height="100%">
+            <s:layout>
+                <s:VerticalLayout padding="10" paddingTop="20"/>
+            </s:layout>
+
+            <mg:GroupBox width="100%"
+                label="@Resource(key='animationDuration', bundle='strings')">
+                <mg:layout>
+                    <s:TileLayout requestedColumnCount="2" padding="10"/>
+                </mg:layout>
+
+                <s:NumericStepper id="itemsDurationNumericStepper" width="100" minimum="0" maximum="1000"/>
+                <s:Label text="{resourceManager.getString('strings', 'items')}" paddingTop="5"/>
+
+                <s:NumericStepper id="outfitsDurationNumericStepper" width="100" minimum="0" maximum="1000"/>
+                <s:Label text="{resourceManager.getString('strings', 'outfits')}" paddingTop="5"/>
+
+                <s:NumericStepper id="effectsDurationNumericStepper" width="100" minimum="0" maximum="1000"/>
+                <s:Label text="{resourceManager.getString('strings', 'effects')}" paddingTop="5"/>
+
+                <s:NumericStepper id="npcsDurationNumericStepper" width="100" minimum="0" maximum="1000"/>
+                <s:Label text="{resourceManager.getString('strings', 'npcs')}" paddingTop="5"/>
+
+                <s:NumericStepper id="pokemonsDurationNumericStepper" width="100" minimum="0" maximum="1000"/>
+                <s:Label text="{resourceManager.getString('strings', 'pokemons')}" paddingTop="5"/>
+
+            </mg:GroupBox>
+
+        </s:NavigatorContent>
+
+        <s:NavigatorContent label="@Resource(key='items', bundle='strings')"
+            width="100%" height="100%"
+            enabled="{otbLoaded}">
+            <s:layout>
+                <s:VerticalLayout padding="10" paddingTop="20"/>
+            </s:layout>
+            <mg:GroupBox width="100%" label="@Resource(key='general', bundle='strings')">
+                <mg:layout>
+                    <s:VerticalLayout gap="8" padding="10"/>
+                </mg:layout>
+
+                <s:CheckBox id="syncOtbOnAddCheckBox"
+                    label="@Resource(key='autoCreateMissingServerItems', bundle='strings')"/>
+                <s:CheckBox id="duplicateCopiesServerItemCheckBox"
+                    label="@Resource(key='duplicateCopiesServerItem', bundle='strings')"/>
+            </mg:GroupBox>
+        </s:NavigatorContent>
+    </mx:ViewStack>
+
+    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
+        </s:layout>
+
+        <s:Button id="infoButton"
+            width="25"
+            height="25"
+            icon="{Assets.INFO}"
+            focusEnabled="false"
+            toolTip="@Resource(key='needToRestart', bundle='strings')"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+
+        <s:Spacer width="100%"/>
+
+        <s:Button id="confirmButton"
+            label="@Resource(key='confirm', bundle='strings')"
+            minWidth="70"
+            click="confirmButtonClickHandler(event)"/>
+
+        <s:Button id="cancelButton"
+            label="@Resource(key='cancel', bundle='strings')"
+            minWidth="70"
+            click="close()"/>
+    </s:BorderContainer>
+</mg:TitleWindow>

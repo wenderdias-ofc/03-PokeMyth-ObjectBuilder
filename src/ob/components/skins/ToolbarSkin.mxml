@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+-->
+
+<s:Skin xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:nail="library://ns.nail.com/naillib"
+    alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("ob.components.Toolbar")]
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import otlib.assets.Assets;
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="disabled"/>
+    </s:states>
+
+    <s:Rect left="-1" right="-1" top="1" bottom="0">
+        <s:stroke>
+            <s:SolidColorStroke color="0x636363"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:Rect left="-1" right="-1" top="0" bottom="0">
+        <s:stroke>
+            <s:SolidColorStroke color="0x272727"/>
+        </s:stroke>
+    </s:Rect>
+
+    <!-- Left: file / log actions -->
+    <s:Group id="contentGroup"
+        left="0" top="0" bottom="0"
+        minWidth="0" minHeight="0">
+
+        <s:layout>
+            <s:HorizontalLayout paddingLeft="10" paddingRight="10" verticalAlign="middle"/>
+        </s:layout>
+
+        <s:Button id="newButton"
+            width="25"
+            height="25"
+            toolTip="{resourceManager.getString('strings', 'menu.new')}"
+            icon="{Assets.NEW_FILE}"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+
+        <s:Button id="openButton"
+            width="25"
+            height="25"
+            toolTip="{resourceManager.getString('strings', 'menu.open')}"
+            icon="{Assets.OPEN}"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+
+        <s:Button id="compileButton"
+            width="25"
+            height="25"
+            toolTip="{resourceManager.getString('strings', 'menu.compile')}"
+            icon="{Assets.SAVE}"
+            enabled="false"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+
+        <s:Button id="compileAsButton"
+            width="25"
+            height="25"
+            enabled="false"
+            toolTip="{resourceManager.getString('strings', 'menu.compileAs')}"
+            icon="{Assets.SAVE_AS}"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+
+        <nail:ShadowLine height="20"/>
+
+        <s:Button id="openLogWindowButton"
+            width="25"
+            height="25"
+            toolTip="{resourceManager.getString('strings', 'menu.logWindow')}"
+            icon="{Assets.LOG}"
+            skinClass="nail.components.skins.IconButtonSkin"/>
+    </s:Group>
+
+    <!-- Center: page navigation tabs -->
+    <s:HGroup id="pageTabsGroup"
+        horizontalCenter="0" verticalCenter="0"
+        gap="4" verticalAlign="middle">
+
+        <s:ToggleButton id="objectBuilderPageButton"
+            label="{resourceManager.getString('strings', 'objectBuilder')}"
+            height="26"
+            selected="true"
+            fontSize="11"/>
+
+        <s:Label text="|"
+            fontSize="14"
+            color="0x888888"
+            verticalCenter="0"/>
+
+        <s:ToggleButton id="itemEditorPageButton"
+            label="{resourceManager.getString('strings', 'itemEditor')}"
+            height="26"
+            selected="false"
+            fontSize="11"
+            enabled="false"/>
+    </s:HGroup>
+</s:Skin>

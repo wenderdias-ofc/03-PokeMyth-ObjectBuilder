@@ -1,0 +1,1068 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:otlib="otlib.components.*"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="100%" height="100%"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [Event(name="serverItemAction", type="otlib.events.ServerItemPanelEvent")]
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.display.BitmapData;
+            import flash.display.DisplayObject;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.events.FlexEvent;
+
+            import spark.components.CheckBox;
+            import spark.components.DropDownList;
+            import spark.components.Label;
+            import spark.components.List;
+            import spark.components.NumericStepper;
+            import spark.components.Scroller;
+            import spark.components.TextArea;
+
+            import otlib.animation.FrameGroup;
+            import otlib.things.FrameGroupType;
+            import otlib.items.ServerItemData;
+            import otlib.items.ServerItemType;
+            import otlib.events.ServerItemPanelEvent;
+            import otlib.things.ThingData;
+            import otlib.things.ThingType;
+            import otlib.things.ThingCategory;
+            import otlib.things.ItemSubCategory;
+            import flash.utils.Dictionary;
+            import mx.collections.ArrayList;
+            import ob.settings.ObjectBuilderSettings;
+
+            public static const ACTION_CREATE:String = "create";
+            public static const ACTION_RELOAD:String = "reload";
+            public static const ACTION_DUPLICATE:String = "duplicate";
+            public static const ACTION_UPDATE:String = "update";
+            public static const ACTION_REMOVE:String = "remove";
+            public static const ACTION_FIND_CANDIDATES:String = "findCandidates";
+            public static const ACTION_PREVIEW_CLIENT_ID:String = "previewClientId";
+            public static const VIEW_CHANGED:String = "viewChanged";
+
+            private static const LUA_SECTIONS:Array = [
+                "fields", "pokemon", "corpses", "containers", "equipment",
+                "structures", "consumables", "loot", "ambient", "misc"
+            ];
+
+            private var _serverItemData:ServerItemData;
+            private var _thingData:ThingData;
+            private var _otbLoaded:Boolean;
+            private var _editing:ServerItemData;
+            private var _suppressDefsSync:Boolean;
+            private var _currentSprite:BitmapData;
+            private var _committedClientId:uint;
+            private var _suppressClientIdChange:Boolean;
+            private var _previewSpriteHashMatch:Boolean = true;
+            private var _hasPreviewSpriteHash:Boolean;
+            private var _settings:ObjectBuilderSettings;
+            private var _autoAnimSid:uint;
+
+            public function set settings(value:ObjectBuilderSettings):void
+            {
+                _settings = value;
+                if (attributesEditor)
+                    attributesEditor.settings = value;
+            }
+
+            public function get serverItemData():ServerItemData { return _serverItemData; }
+            public function set serverItemData(value:ServerItemData):void
+            {
+                _serverItemData = value;
+                _editing = cloneData(value);
+                refreshBindings();
+            }
+
+            public function get thingData():ThingData { return _thingData; }
+            public function set thingData(value:ThingData):void
+            {
+                // Preserve in-progress Client ID edit when OTB data still has the old CID (preview race).
+                if (value
+                        && value.serverItemData
+                        && value.serverItemData.hasEntry
+                        && _editing
+                        && _editing.hasEntry
+                        && value.serverItemData.id == _editing.id
+                        && clientIdStepper
+                        && !_suppressClientIdChange
+                        && uint(clientIdStepper.value) > 0
+                        && uint(clientIdStepper.value) != value.serverItemData.clientId)
+                {
+                    _thingData = value;
+                    refreshCurrentSpriteFrom(value);
+                    if (attributesEditor)
+                        attributesEditor.thingData = value;
+                    return;
+                }
+
+                var incomingHasEntry:Boolean = value
+                        && value.serverItemData
+                        && value.serverItemData.hasEntry;
+                // DAT look without OTB (Object Builder minId, missing leaf) must not wipe this SID.
+                if (!incomingHasEntry && _editing && _editing.hasEntry)
+                {
+                    if (value && value.id > 0
+                            && (value.id == _editing.clientId
+                                || (clientIdStepper && uint(clientIdStepper.value) == value.id)))
+                    {
+                        _thingData = value;
+                        refreshCurrentSpriteFrom(value);
+                        if (attributesEditor)
+                            attributesEditor.thingData = value;
+                    }
+                    return;
+                }
+
+                _thingData = value;
+                serverItemData = value ? value.serverItemData : null;
+                if (attributesEditor)
+                    attributesEditor.thingData = value;
+            }
+
+            /**
+             * OTB + items.lua panel for slots without a DAT client thing (clientId 0).
+             * Avoids getBitmap/GetThing on empty client IDs.
+             */
+            public function setServerItemSlot(data:ServerItemData):void
+            {
+                // Keep DAT sprites if GetThing already loaded this SID.
+                if (_thingData
+                        && data
+                        && data.hasEntry
+                        && _editing
+                        && _editing.hasEntry
+                        && _editing.id == data.id)
+                {
+                    serverItemData = data;
+                    if (attributesEditor)
+                        attributesEditor.thingData = _thingData;
+                    return;
+                }
+
+                _thingData = null;
+                serverItemData = data;
+                if (attributesEditor)
+                    attributesEditor.thingData = buildAttributesStub(data);
+            }
+
+            private function buildAttributesStub(data:ServerItemData):ThingData
+            {
+                if (!data || !data.hasEntry)
+                    return null;
+
+                var thing:ThingType = new ThingType();
+                thing.category = data.datCategory ? data.datCategory : ThingCategory.ITEM;
+                thing.id = data.clientId;
+
+                var stub:ThingData = new ThingData();
+                stub.thing = thing;
+                stub.serverItemData = data;
+                stub.xmlAttributes = data.xmlAttributes;
+                return stub;
+            }
+
+            [Bindable("viewChanged")]
+            public function get otbLoaded():Boolean { return _otbLoaded; }
+            public function set otbLoaded(value:Boolean):void
+            {
+                if (_otbLoaded != value)
+                {
+                    _otbLoaded = value;
+                    notifyViewChanged();
+                }
+            }
+
+            [Bindable("viewChanged")]
+            public function get hasEntry():Boolean
+            {
+                return _editing != null && _editing.hasEntry;
+            }
+
+            [Bindable("viewChanged")]
+            public function get statusText():String
+            {
+                if (!_otbLoaded)
+                    return resourceManager.getString("strings", "serverItemOtbNotLoaded");
+                if (!hasEntry)
+                    return resourceManager.getString("strings", "serverItemNoEntry");
+                if (_editing.outOfSync)
+                    return resourceManager.getString("strings", "serverItemOutOfSync");
+                return resourceManager.getString("strings", "serverItemInSync");
+            }
+
+            [Bindable("viewChanged")]
+            public function get statusColor():uint
+            {
+                if (!_otbLoaded || !hasEntry)
+                    return 0xFFAA00;
+                if (_editing && _editing.outOfSync)
+                    return 0xFF6666;
+                return 0x66CC66;
+            }
+
+            [Bindable("viewChanged")]
+            public function get spriteHashStatusText():String
+            {
+                if (!hasEntry)
+                    return "";
+                if (spriteHashMatches)
+                    return resourceManager.getString("strings", "serverItemSpriteHashMatch");
+                return resourceManager.getString("strings", "serverItemSpriteHashMismatch");
+            }
+
+            [Bindable("viewChanged")]
+            public function get spriteHashStatusColor():uint
+            {
+                if (!hasEntry)
+                    return 0xDFDFDF;
+                return spriteHashMatches ? 0x66CC66 : 0xFF6666;
+            }
+
+            private function get spriteHashMatches():Boolean
+            {
+                if (_hasPreviewSpriteHash)
+                    return _previewSpriteHashMatch;
+                return _editing && _editing.spriteHashMatch;
+            }
+
+            [Bindable("viewChanged")]
+            public function get createButtonTooltip():String
+            {
+                if (!_otbLoaded)
+                    return resourceManager.getString("strings", "serverItemOtbNotLoaded");
+                if (hasEntry)
+                    return resourceManager.getString("strings", "serverItemCreateDisabledTip");
+                return resourceManager.getString("strings", "serverItemCreate");
+            }
+
+            private function notifyViewChanged():void
+            {
+                dispatchEvent(new Event(VIEW_CHANGED));
+            }
+
+            private function cloneData(source:ServerItemData):ServerItemData
+            {
+                if (!source)
+                    return ServerItemData.fromServerItem(null);
+                return source.clone();
+            }
+
+            /**
+             * Updates only the Current Sprite preview for a Client ID change,
+             * without resetting the OTB attribute form being edited.
+             */
+            public function previewClientThing(data:ThingData):void
+            {
+                if (!data)
+                    return;
+
+                refreshCurrentSpriteFrom(data);
+
+                if (data.serverItemData)
+                {
+                    _hasPreviewSpriteHash = true;
+                    _previewSpriteHashMatch = data.serverItemData.spriteHashMatch;
+                    applyMismatchStylesFrom(data.serverItemData.mismatchFields);
+                }
+
+                notifyViewChanged();
+            }
+
+            private function refreshBindings():void
+            {
+                if (!_editing)
+                    _editing = ServerItemData.fromServerItem(null);
+
+                _hasPreviewSpriteHash = false;
+                _committedClientId = _editing.hasEntry ? _editing.clientId : 0;
+
+                serverIdLabel.text = _editing.hasEntry ? String(_editing.id) : "-";
+                _suppressClientIdChange = true;
+                clientIdStepper.value = _editing.hasEntry ? _editing.clientId : (_thingData ? _thingData.id : 0);
+                _suppressClientIdChange = false;
+                clientIdStepper.enabled = _editing.hasEntry;
+                if (datCategoryDropDown)
+                    datCategoryDropDown.enabled = _editing.hasEntry;
+                syncClientIdMinimum();
+                syncDatCategoryDropDown();
+
+                refreshCurrentSpriteFrom(_thingData);
+
+                nameInput.text = _editing.name || "";
+                // items.lua definition basics — suppress so programmatic fill does not loop into attributes
+                _suppressDefsSync = true;
+                if (displayNameInput)
+                    displayNameInput.text = _editing.nameXml || "";
+                if (pluralInput)
+                    pluralInput.text = _editing.plural || "";
+                if (articleDropDown)
+                {
+                    var art:String = _editing.article || "";
+                    if (art == "a")
+                        articleDropDown.selectedIndex = 1;
+                    else if (art == "an")
+                        articleDropDown.selectedIndex = 2;
+                    else if (art == "the")
+                        articleDropDown.selectedIndex = 3;
+                    else
+                        articleDropDown.selectedIndex = 0;
+                }
+                if (descriptionInput)
+                {
+                    var desc:String = "";
+                    if (_editing.xmlAttributes && _editing.xmlAttributes["description"] != null)
+                        desc = String(_editing.xmlAttributes["description"]);
+                    descriptionInput.text = desc;
+                }
+                _suppressDefsSync = false;
+                if (sectionDropDown)
+                {
+                    var sec:String = _editing.luaSection || "misc";
+                    var secIdx:int = LUA_SECTIONS.indexOf(sec);
+                    sectionDropDown.selectedIndex = secIdx >= 0 ? secIdx : LUA_SECTIONS.indexOf("misc");
+                }
+                tradeAsStepper.value = _editing.tradeAs;
+                groundSpeedStepper.value = _editing.groundSpeed;
+                lightLevelStepper.value = _editing.lightLevel;
+                lightColorStepper.value = _editing.lightColor;
+                minimapColorStepper.value = _editing.minimapColor;
+                maxReadCharsStepper.value = _editing.maxReadChars;
+                maxReadWriteCharsStepper.value = _editing.maxReadWriteChars;
+                stackOrderDropDown.selectedIndex = Math.min(_editing.stackOrder, 3);
+                typeDropDown.selectedIndex = Math.min(_editing.type, ServerItemType.DEPRECATED);
+
+                unpassableCheckBox.selected = _editing.unpassable;
+                blockMissilesCheckBox.selected = _editing.blockMissiles;
+                blockPathfinderCheckBox.selected = _editing.blockPathfinder;
+                hasElevationCheckBox.selected = _editing.hasElevation;
+                forceUseCheckBox.selected = _editing.forceUse;
+                multiUseCheckBox.selected = _editing.multiUse;
+                stackableCheckBox.selected = _editing.stackable;
+                pickupableCheckBox.selected = _editing.pickupable;
+                movableCheckBox.selected = _editing.movable;
+                readableCheckBox.selected = _editing.readable;
+                rotatableCheckBox.selected = _editing.rotatable;
+                hangableCheckBox.selected = _editing.hangable;
+                hookSouthCheckBox.selected = _editing.hookSouth;
+                hookEastCheckBox.selected = _editing.hookEast;
+                ignoreLookCheckBox.selected = _editing.ignoreLook;
+                fullGroundCheckBox.selected = _editing.fullGround;
+                isAnimationCheckBox.selected = _editing.isAnimation;
+                if (_editing.hasEntry && _editing.id != _autoAnimSid)
+                {
+                    _autoAnimSid = _editing.id;
+                    if (datHasAnimationFrames())
+                    {
+                        _editing.isAnimation = true;
+                        isAnimationCheckBox.selected = true;
+                    }
+                }
+
+                applyMismatchStyles();
+
+                if (!_editing.hasEntry)
+                    clearFields();
+                else
+                    pushTopDefsToAttributes();
+
+                notifyViewChanged();
+            }
+
+            private function clearFields():void
+            {
+                nameInput.text = "";
+                if (displayNameInput)
+                    displayNameInput.text = "";
+                if (pluralInput)
+                    pluralInput.text = "";
+                if (articleDropDown)
+                    articleDropDown.selectedIndex = 0;
+                if (descriptionInput)
+                    descriptionInput.text = "";
+                tradeAsStepper.value = 0;
+                groundSpeedStepper.value = 0;
+                lightLevelStepper.value = 0;
+                lightColorStepper.value = 0;
+                minimapColorStepper.value = 0;
+                maxReadCharsStepper.value = 0;
+                maxReadWriteCharsStepper.value = 0;
+                stackOrderDropDown.selectedIndex = 0;
+                typeDropDown.selectedIndex = 0;
+                currentSpriteImage.source = null;
+                _suppressClientIdChange = true;
+                if (_thingData)
+                    clientIdStepper.value = _thingData.id;
+                else
+                    clientIdStepper.value = 0;
+                _suppressClientIdChange = false;
+            }
+
+            private function refreshCurrentSpriteFrom(data:ThingData):void
+            {
+                if (_currentSprite)
+                {
+                    _currentSprite.dispose();
+                    _currentSprite = null;
+                }
+
+                if (data)
+                {
+                    var previewGroup:FrameGroup = null;
+                    if (data.thing)
+                        previewGroup = data.thing.getFrameGroup(FrameGroupType.DEFAULT);
+                    if (!previewGroup)
+                        previewGroup = new FrameGroup();
+                    _currentSprite = data.getBitmap(previewGroup);
+                    currentSpriteImage.source = _currentSprite;
+                }
+                else
+                {
+                    currentSpriteImage.source = null;
+                }
+            }
+
+            private function applyMismatchStyles():void
+            {
+                applyMismatchStylesFrom(_editing ? _editing.mismatchFields : null);
+            }
+
+            private function applyMismatchStylesFrom(mismatchFields:Object):void
+            {
+                styleCheckBox(unpassableCheckBox, "unpassable", mismatchFields);
+                styleCheckBox(blockMissilesCheckBox, "blockMissiles", mismatchFields);
+                styleCheckBox(blockPathfinderCheckBox, "blockPathfinder", mismatchFields);
+                styleCheckBox(hasElevationCheckBox, "hasElevation", mismatchFields);
+                styleCheckBox(forceUseCheckBox, "forceUse", mismatchFields);
+                styleCheckBox(multiUseCheckBox, "multiUse", mismatchFields);
+                styleCheckBox(stackableCheckBox, "stackable", mismatchFields);
+                styleCheckBox(pickupableCheckBox, "pickupable", mismatchFields);
+                styleCheckBox(movableCheckBox, "movable", mismatchFields);
+                styleCheckBox(readableCheckBox, "readable", mismatchFields);
+                styleCheckBox(rotatableCheckBox, "rotatable", mismatchFields);
+                styleCheckBox(hangableCheckBox, "hangable", mismatchFields);
+                styleCheckBox(hookSouthCheckBox, "hookSouth", mismatchFields);
+                styleCheckBox(hookEastCheckBox, "hookEast", mismatchFields);
+                styleCheckBox(ignoreLookCheckBox, "ignoreLook", mismatchFields);
+                styleCheckBox(fullGroundCheckBox, "fullGround", mismatchFields);
+                styleCheckBox(isAnimationCheckBox, "isAnimation", mismatchFields);
+                styleLabel(tradeAsLabel, "tradeAs", mismatchFields);
+                styleLabel(groundSpeedLabel, "groundSpeed", mismatchFields);
+                styleLabel(lightLevelLabel, "lightLevel", mismatchFields);
+                styleLabel(lightColorLabel, "lightColor", mismatchFields);
+                styleLabel(minimapColorLabel, "minimapColor", mismatchFields);
+                styleLabel(maxReadCharsLabel, "maxReadChars", mismatchFields);
+                styleLabel(maxReadWriteCharsLabel, "maxReadWriteChars", mismatchFields);
+                styleLabel(stackOrderLabel, "stackOrder", mismatchFields);
+                styleLabel(typeLabel, "type", mismatchFields);
+            }
+
+            private function styleCheckBox(box:CheckBox, field:String, mismatchFields:Object = null):void
+            {
+                box.setStyle("color", mismatchColor(field, mismatchFields));
+            }
+
+            private function styleLabel(label:Label, field:String, mismatchFields:Object = null):void
+            {
+                label.setStyle("color", mismatchColor(field, mismatchFields));
+            }
+
+            private function mismatchColor(field:String, mismatchFields:Object = null):uint
+            {
+                var m:Object = mismatchFields;
+                if (!m)
+                    m = _editing ? _editing.mismatchFields : null;
+                if (m && m[field])
+                    return 0xFF6666;
+                return 0xDFDFDF;
+            }
+
+            private function applyEditsToModel():void
+            {
+                if (!_editing || !_editing.hasEntry)
+                    return;
+
+                var newClientId:uint = uint(clientIdStepper.value);
+                _editing.clientId = newClientId;
+                if (datCategoryDropDown && datCategoryDropDown.selectedItem)
+                    _editing.datCategory = String(datCategoryDropDown.selectedItem.data);
+                _editing.name = nameInput.text;
+
+                var topName:String = displayNameInput ? (displayNameInput.text || "") : "";
+                var topPlural:String = pluralInput ? (pluralInput.text || "") : "";
+                var topArticle:String = "";
+                if (articleDropDown)
+                {
+                    var artSel:String = articleDropDown.selectedItem as String;
+                    topArticle = (artSel && artSel != "(none)") ? artSel : "";
+                }
+                var topDescription:String = descriptionInput ? (descriptionInput.text || "") : "";
+
+                if (sectionDropDown && sectionDropDown.selectedItem)
+                    _editing.luaSection = String(sectionDropDown.selectedItem);
+                else
+                    _editing.luaSection = "misc";
+
+                // Push top defs into AttributesEditor first so collect uses updated name/article/plural/description,
+                // then keep top as authoritative after collect (fixes Apply overwriting top with stale basics).
+                if (attributesEditor)
+                {
+                    attributesEditor.setBasicInfo(topName, topArticle, topPlural, topDescription);
+                    var collected:Dictionary = attributesEditor.collectedAttributes;
+                    if (collected)
+                        _editing.xmlAttributes = ServerItemData.dictionaryToObject(collected);
+                    else if (!_editing.xmlAttributes)
+                        _editing.xmlAttributes = {};
+                }
+
+                _editing.nameXml = topName;
+                _editing.article = topArticle;
+                _editing.plural = topPlural;
+
+                if (!_editing.xmlAttributes)
+                    _editing.xmlAttributes = {};
+                if (topName.length > 0)
+                    _editing.xmlAttributes["name"] = topName;
+                else
+                    delete _editing.xmlAttributes["name"];
+                if (topArticle.length > 0)
+                    _editing.xmlAttributes["article"] = topArticle;
+                else
+                    delete _editing.xmlAttributes["article"];
+                if (topPlural.length > 0)
+                    _editing.xmlAttributes["plural"] = topPlural;
+                else
+                    delete _editing.xmlAttributes["plural"];
+                if (topDescription.length > 0)
+                    _editing.xmlAttributes["description"] = topDescription;
+                else
+                    delete _editing.xmlAttributes["description"];
+
+                _editing.tradeAs = tradeAsStepper.value;
+                _editing.groundSpeed = groundSpeedStepper.value;
+                _editing.lightLevel = lightLevelStepper.value;
+                _editing.lightColor = lightColorStepper.value;
+                _editing.minimapColor = minimapColorStepper.value;
+                _editing.maxReadChars = maxReadCharsStepper.value;
+                _editing.maxReadWriteChars = maxReadWriteCharsStepper.value;
+                _editing.stackOrder = stackOrderDropDown.selectedIndex;
+                _editing.type = typeDropDown.selectedIndex;
+
+                _editing.unpassable = unpassableCheckBox.selected;
+                _editing.blockMissiles = blockMissilesCheckBox.selected;
+                _editing.blockPathfinder = blockPathfinderCheckBox.selected;
+                _editing.hasElevation = hasElevationCheckBox.selected;
+                _editing.forceUse = forceUseCheckBox.selected;
+                _editing.multiUse = multiUseCheckBox.selected;
+                _editing.stackable = stackableCheckBox.selected;
+                _editing.pickupable = pickupableCheckBox.selected;
+                _editing.movable = movableCheckBox.selected;
+                _editing.readable = readableCheckBox.selected;
+                _editing.rotatable = rotatableCheckBox.selected;
+                _editing.hangable = hangableCheckBox.selected;
+                _editing.hookSouth = hookSouthCheckBox.selected;
+                _editing.hookEast = hookEastCheckBox.selected;
+                _editing.ignoreLook = ignoreLookCheckBox.selected;
+                _editing.fullGround = fullGroundCheckBox.selected;
+                _editing.isAnimation = isAnimationCheckBox.selected;
+            }
+
+            private function datHasAnimationFrames():Boolean
+            {
+                if (!_thingData || !_thingData.thing)
+                    return false;
+                var frameGroup:FrameGroup = _thingData.thing.getFrameGroup(FrameGroupType.DEFAULT);
+                return frameGroup && frameGroup.frames > 1;
+            }
+
+            private function pushTopDefsToAttributes():void
+            {
+                if (_suppressDefsSync || !attributesEditor)
+                    return;
+                var topName:String = displayNameInput ? (displayNameInput.text || "") : "";
+                var topPlural:String = pluralInput ? (pluralInput.text || "") : "";
+                var topArticle:String = "";
+                if (articleDropDown)
+                {
+                    var artSel:String = articleDropDown.selectedItem as String;
+                    topArticle = (artSel && artSel != "(none)") ? artSel : "";
+                }
+                var topDescription:String = descriptionInput ? (descriptionInput.text || "") : "";
+                attributesEditor.setBasicInfo(topName, topArticle, topPlural, topDescription);
+            }
+
+            protected function topDefsChangeHandler(event:Event):void
+            {
+                pushTopDefsToAttributes();
+            }
+
+            protected function attributesEditorChangeHandler(event:Event):void
+            {
+                if (_suppressDefsSync || !attributesEditor)
+                    return;
+                // Only reverse-sync description when basics are owned by the editor.
+                // With top-level defs, still pick up description/templates from dict.
+                var basic:Object = attributesEditor.getBasicInfo();
+                if (!basic)
+                    return;
+                _suppressDefsSync = true;
+                if (attributesEditor.showBasicInfo)
+                {
+                    if (displayNameInput)
+                        displayNameInput.text = basic.name != null ? String(basic.name) : "";
+                    if (pluralInput)
+                        pluralInput.text = basic.plural != null ? String(basic.plural) : "";
+                    if (articleDropDown)
+                    {
+                        var art:String = basic.article != null ? String(basic.article) : "";
+                        if (art == "a")
+                            articleDropDown.selectedIndex = 1;
+                        else if (art == "an")
+                            articleDropDown.selectedIndex = 2;
+                        else if (art == "the")
+                            articleDropDown.selectedIndex = 3;
+                        else
+                            articleDropDown.selectedIndex = 0;
+                    }
+                }
+                if (descriptionInput && basic.description != null)
+                    descriptionInput.text = String(basic.description);
+                _suppressDefsSync = false;
+            }
+
+            private function dispatchAction(action:String):void
+            {
+                var payload:ServerItemData = null;
+                if (action == ACTION_UPDATE)
+                    payload = getEditedServerItemData();
+                else if (action == ACTION_PREVIEW_CLIENT_ID || action == ACTION_FIND_CANDIDATES)
+                    payload = _editing;
+
+                dispatchEvent(new ServerItemPanelEvent(action, payload));
+            }
+
+            protected function createButtonClickHandler(event:MouseEvent):void
+            {
+                dispatchAction(ACTION_CREATE);
+            }
+
+            protected function reloadButtonClickHandler(event:MouseEvent):void
+            {
+                dispatchAction(ACTION_RELOAD);
+            }
+
+            protected function duplicateButtonClickHandler(event:MouseEvent):void
+            {
+                dispatchAction(ACTION_DUPLICATE);
+            }
+
+            protected function applyButtonClickHandler(event:MouseEvent):void
+            {
+                applyEditsToModel();
+                dispatchAction(ACTION_UPDATE);
+            }
+
+            protected function findCandidatesButtonClickHandler(event:MouseEvent):void
+            {
+                dispatchAction(ACTION_FIND_CANDIDATES);
+            }
+
+            protected function datCategoryChangeHandler(event:Event):void
+            {
+                if (!_editing || !_editing.hasEntry)
+                    return;
+                if (datCategoryDropDown && datCategoryDropDown.selectedItem)
+                    _editing.datCategory = String(datCategoryDropDown.selectedItem.data);
+
+                var cat:String = _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
+                var minId:uint = ThingCategory.getMinId(cat);
+
+                _suppressClientIdChange = true;
+                syncClientIdMinimum();
+                if (clientIdStepper)
+                    clientIdStepper.value = minId;
+                _suppressClientIdChange = false;
+
+                _editing.clientId = minId;
+                dispatchAction(ACTION_PREVIEW_CLIENT_ID);
+            }
+
+            private function syncClientIdMinimum():void
+            {
+                if (!clientIdStepper)
+                    return;
+                var cat:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
+                clientIdStepper.minimum = ThingCategory.getMinId(cat);
+            }
+
+            private function syncDatCategoryDropDown():void
+            {
+                if (!datCategoryDropDown)
+                    return;
+                if (!datCategoryDropDown.dataProvider)
+                    datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.moveMenuData());
+                var want:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
+                var dp:ArrayList = datCategoryDropDown.dataProvider as ArrayList;
+                if (!dp)
+                    return;
+                for (var i:int = 0; i < dp.length; i++)
+                {
+                    var row:Object = dp.getItemAt(i);
+                    if (row && String(row.data) == want)
+                    {
+                        datCategoryDropDown.selectedIndex = i;
+                        return;
+                    }
+                }
+                datCategoryDropDown.selectedIndex = 0;
+            }
+
+            protected function clientIdChangeHandler(event:Event):void
+            {
+                if (_suppressClientIdChange || !_editing || !_editing.hasEntry)
+                    return;
+
+                var newClientId:uint = uint(clientIdStepper.value);
+                if (newClientId == 0 || newClientId == _editing.clientId)
+                    return;
+
+                _editing.clientId = newClientId;
+                dispatchAction(ACTION_PREVIEW_CLIENT_ID);
+            }
+
+            public function getEditedServerItemData():ServerItemData
+            {
+                applyEditsToModel();
+                return _editing;
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                // Capture phase: stop Spark Scroller default wheel before it page-jumps.
+                if (serverItemScroller)
+                {
+                    serverItemScroller.addEventListener(
+                            MouseEvent.MOUSE_WHEEL,
+                            onServerItemMouseWheel,
+                            true,  // useCapture
+                            50,
+                            true);
+                }
+            }
+
+            /**
+             * Let NumericStepper / TextArea / List / DropDownList keep their own wheel handling.
+             */
+            private function allowChildScroll(target:DisplayObject, stopContainer:DisplayObject):Boolean
+            {
+                while (target != null && target != stopContainer)
+                {
+                    if (target is NumericStepper ||
+                            target is TextArea ||
+                            target is List ||
+                            target is DropDownList)
+                    {
+                        return true;
+                    }
+                    target = target.parent;
+                }
+                return false;
+            }
+
+            /**
+             * Capture-phase wheel for outer panel scroller. Kills default jump-to-end behavior.
+             */
+            protected function onServerItemMouseWheel(event:MouseEvent):void
+            {
+                if (!serverItemScroller || !serverItemScroller.viewport)
+                    return;
+
+                // Only claim events that target the outer scroller subtree.
+                var t:DisplayObject = event.target as DisplayObject;
+                var inside:Boolean = false;
+                while (t != null)
+                {
+                    if (t == serverItemScroller)
+                    {
+                        inside = true;
+                        break;
+                    }
+                    t = t.parent;
+                }
+                if (!inside)
+                    return;
+
+                // Value spinning / text area scroll stays native for those controls only.
+                if (allowChildScroll(event.target as DisplayObject, serverItemScroller))
+                    return;
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                performManualScroll(event, serverItemScroller);
+            }
+
+            private function performManualScroll(event:MouseEvent, scroller:Scroller):void
+            {
+                if (!scroller.viewport)
+                    return;
+
+                // Normalize delta: positive delta means scroll content up (position decreases in Flex).
+                var d:Number = event.delta;
+                if (d > 3)
+                    d = 3;
+                if (d < -3)
+                    d = -3;
+                if (d == 0)
+                    d = (event.delta < 0) ? -1 : 1;
+
+                var step:Number = 40;
+                var vpHeight:Number = scroller.viewport.height;
+                if (isNaN(vpHeight) || vpHeight <= 0)
+                    vpHeight = scroller.height;
+                if (isNaN(vpHeight) || vpHeight <= 0)
+                    vpHeight = 1;
+
+                var contentH:Number = scroller.viewport.contentHeight;
+                if (isNaN(contentH) || contentH < 0)
+                    contentH = 0;
+
+                var maxY:Number = contentH - vpHeight;
+                if (isNaN(maxY) || maxY < 0)
+                    maxY = 0;
+
+                var cur:Number = scroller.viewport.verticalScrollPosition;
+                if (isNaN(cur) || cur < 0)
+                    cur = 0;
+
+                var newY:Number = cur - (d * step);
+                if (isNaN(newY))
+                    newY = 0;
+                newY = Math.max(0, Math.min(newY, maxY));
+                scroller.viewport.verticalScrollPosition = newY;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:layout>
+        <s:VerticalLayout padding="8" gap="8"/>
+    </s:layout>
+
+    <s:Label id="statusLabel" text="{statusText}" color="{statusColor}" fontWeight="bold"/>
+
+    <s:HGroup width="100%" verticalAlign="middle" gap="10">
+        <s:Label text="@Resource(key='serverItemId', bundle='strings')" fontWeight="bold"/>
+        <s:Label id="serverIdLabel" minWidth="60"/>
+        <s:Label text="@Resource(key='clientId', bundle='strings')" fontWeight="bold"/>
+        <s:NumericStepper id="clientIdStepper" minimum="1" maximum="65535" width="90" enabled="false"
+            change="clientIdChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:HGroup width="100%" verticalAlign="middle" gap="10">
+        <s:Label text="@Resource(key='datCategory', bundle='strings')" fontWeight="bold"/>
+        <s:DropDownList id="datCategoryDropDown" width="240" height="22"
+            labelField="label"
+            change="datCategoryChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:HGroup width="100%" gap="8">
+        <s:Button id="createButton"
+            label="@Resource(key='serverItemCreate', bundle='strings')"
+            toolTip="{createButtonTooltip}"
+            click="createButtonClickHandler(event)"
+            enabled="{otbLoaded &amp;&amp; !hasEntry}"/>
+        <s:Button id="reloadButton"
+            label="@Resource(key='serverItemReload', bundle='strings')"
+            click="reloadButtonClickHandler(event)"
+            enabled="{hasEntry}"/>
+        <s:Button id="duplicateButton"
+            label="@Resource(key='serverItemDuplicate', bundle='strings')"
+            click="duplicateButtonClickHandler(event)"
+            enabled="{hasEntry}"/>
+        <s:Button id="findCandidatesButton"
+            label="@Resource(key='serverItemFindCandidates', bundle='strings')"
+            click="findCandidatesButtonClickHandler(event)"
+            enabled="{hasEntry}"/>
+    </s:HGroup>
+
+    <s:Scroller id="serverItemScroller"
+        width="100%" height="100%"
+        enabled="{hasEntry}">
+        <s:VGroup width="100%" gap="12" padding="4">
+            <s:HGroup gap="24" verticalAlign="top">
+                <s:VGroup gap="6" horizontalAlign="center">
+                    <s:Label text="@Resource(key='serverItemCurrentSprite', bundle='strings')" fontWeight="bold"/>
+                    <s:BorderContainer width="112" height="112" backgroundColor="0x636363" borderColor="0x272727">
+                        <s:BitmapImage id="currentSpriteImage" width="96" height="96"
+                            horizontalCenter="0" verticalCenter="0" smooth="true"/>
+                    </s:BorderContainer>
+                </s:VGroup>
+
+                <s:VGroup gap="6" verticalAlign="middle" paddingTop="28">
+                    <s:Label text="{spriteHashStatusText}" color="{spriteHashStatusColor}" fontWeight="bold"/>
+                </s:VGroup>
+            </s:HGroup>
+
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label text="Name (OTB)" width="140"/>
+                <s:TextInput id="nameInput" width="100%"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label text="Display name (items.lua)" width="140"/>
+                <s:TextInput id="displayNameInput" width="100%"
+                    change="topDefsChangeHandler(event)"
+                    focusOut="topDefsChangeHandler(event)"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label text="Article" width="140"/>
+                <s:DropDownList id="articleDropDown" width="120" requireSelection="true"
+                    change="topDefsChangeHandler(event)">
+                    <s:dataProvider>
+                        <s:ArrayList>
+                            <fx:String>(none)</fx:String>
+                            <fx:String>a</fx:String>
+                            <fx:String>an</fx:String>
+                            <fx:String>the</fx:String>
+                        </s:ArrayList>
+                    </s:dataProvider>
+                </s:DropDownList>
+                <s:Label text="Plural" width="60"/>
+                <s:TextInput id="pluralInput" width="100%"
+                    change="topDefsChangeHandler(event)"
+                    focusOut="topDefsChangeHandler(event)"/>
+            </s:HGroup>
+            <s:VGroup width="100%" gap="2">
+                <s:Label text="Description"/>
+                <s:TextArea id="descriptionInput" width="100%" height="64"
+                    change="topDefsChangeHandler(event)"
+                    focusOut="topDefsChangeHandler(event)"/>
+            </s:VGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label text="Lua section" width="140"/>
+                <s:DropDownList id="sectionDropDown" width="180" requireSelection="true">
+                    <s:dataProvider>
+                        <s:ArrayList>
+                            <fx:String>fields</fx:String>
+                            <fx:String>pokemon</fx:String>
+                            <fx:String>corpses</fx:String>
+                            <fx:String>containers</fx:String>
+                            <fx:String>equipment</fx:String>
+                            <fx:String>structures</fx:String>
+                            <fx:String>consumables</fx:String>
+                            <fx:String>loot</fx:String>
+                            <fx:String>ambient</fx:String>
+                            <fx:String>misc</fx:String>
+                        </s:ArrayList>
+                    </s:dataProvider>
+                </s:DropDownList>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="tradeAsLabel" text="@Resource(key='wareId', bundle='strings')" width="140"/>
+                <s:NumericStepper id="tradeAsStepper" minimum="0" maximum="65535"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="groundSpeedLabel" text="@Resource(key='groundSpeed', bundle='strings')" width="140"/>
+                <s:NumericStepper id="groundSpeedStepper" minimum="0" maximum="65535"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="lightLevelLabel" text="@Resource(key='lightLevel', bundle='strings')" width="140"/>
+                <s:NumericStepper id="lightLevelStepper" minimum="0" maximum="255"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="lightColorLabel" text="@Resource(key='lightColor', bundle='strings')" width="140"/>
+                <s:NumericStepper id="lightColorStepper" minimum="0" maximum="255"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="minimapColorLabel" text="@Resource(key='minimapColor', bundle='strings')" width="140"/>
+                <s:NumericStepper id="minimapColorStepper" minimum="0" maximum="255"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="maxReadCharsLabel" text="@Resource(key='maxReadChars', bundle='strings')" width="140"/>
+                <s:NumericStepper id="maxReadCharsStepper" minimum="0" maximum="65535"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="maxReadWriteCharsLabel" text="@Resource(key='maxReadWriteChars', bundle='strings')" width="140"/>
+                <s:NumericStepper id="maxReadWriteCharsStepper" minimum="0" maximum="65535"/>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="stackOrderLabel" text="@Resource(key='stackOrder', bundle='strings')" width="140"/>
+                <s:DropDownList id="stackOrderDropDown" width="180" requireSelection="true">
+                    <s:dataProvider>
+                        <s:ArrayList>
+                            <fx:String>{resourceManager.getString('strings', 'stackOrderNone')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'stackOrderBorder')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'stackOrderBottom')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'stackOrderTop')}</fx:String>
+                        </s:ArrayList>
+                    </s:dataProvider>
+                </s:DropDownList>
+            </s:HGroup>
+            <s:HGroup width="100%" verticalAlign="middle">
+                <s:Label id="typeLabel" text="@Resource(key='type', bundle='strings')" width="140"/>
+                <s:DropDownList id="typeDropDown" width="180" requireSelection="true">
+                    <s:dataProvider>
+                        <s:ArrayList>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeNone')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeGround')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeContainer')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeSplash')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeFluid')}</fx:String>
+                            <fx:String>{resourceManager.getString('strings', 'serverItemTypeDeprecated')}</fx:String>
+                        </s:ArrayList>
+                    </s:dataProvider>
+                </s:DropDownList>
+            </s:HGroup>
+
+            <mg:GroupBox label="@Resource(key='flags', bundle='strings')" width="100%">
+                <s:HGroup width="100%" gap="24" padding="8">
+                    <s:VGroup gap="4" width="50%">
+                        <s:CheckBox id="unpassableCheckBox" label="@Resource(key='unpassable', bundle='strings')"/>
+                        <s:CheckBox id="movableCheckBox" label="@Resource(key='movable', bundle='strings')"/>
+                        <s:CheckBox id="blockMissilesCheckBox" label="@Resource(key='blockMissile', bundle='strings')"/>
+                        <s:CheckBox id="blockPathfinderCheckBox" label="@Resource(key='blockPathfinder', bundle='strings')"/>
+                        <s:CheckBox id="forceUseCheckBox" label="@Resource(key='forceUse', bundle='strings')"/>
+                        <s:CheckBox id="multiUseCheckBox" label="@Resource(key='multiUse', bundle='strings')"/>
+                        <s:CheckBox id="pickupableCheckBox" label="@Resource(key='pickupable', bundle='strings')"/>
+                        <s:CheckBox id="stackableCheckBox" label="@Resource(key='stackable', bundle='strings')"/>
+                    </s:VGroup>
+                    <s:VGroup gap="4" width="50%">
+                        <s:CheckBox id="readableCheckBox" label="@Resource(key='readable', bundle='strings')"/>
+                        <s:CheckBox id="rotatableCheckBox" label="@Resource(key='rotatable', bundle='strings')"/>
+                        <s:CheckBox id="hangableCheckBox" label="@Resource(key='hangable', bundle='strings')"/>
+                        <s:CheckBox id="hookSouthCheckBox" label="@Resource(key='hookSouth', bundle='strings')"/>
+                        <s:CheckBox id="hookEastCheckBox" label="@Resource(key='hookEast', bundle='strings')"/>
+                        <s:CheckBox id="hasElevationCheckBox" label="@Resource(key='hasElevation', bundle='strings')"/>
+                        <s:CheckBox id="ignoreLookCheckBox" label="@Resource(key='ignoreLook', bundle='strings')"/>
+                        <s:CheckBox id="fullGroundCheckBox" label="@Resource(key='fullGround', bundle='strings')"/>
+                        <s:CheckBox id="isAnimationCheckBox" label="@Resource(key='isAnimation', bundle='strings')"/>
+                    </s:VGroup>
+                </s:HGroup>
+            </mg:GroupBox>
+
+            <mg:GroupBox label="@Resource(key='itemsLuaAttributes', bundle='strings')" width="100%">
+                <otlib:AttributesEditor id="attributesEditor"
+                    width="100%"
+                    showBasicInfo="false"
+                    fillParent="false"
+                    change="attributesEditorChangeHandler(event)"/>
+            </mg:GroupBox>
+        </s:VGroup>
+    </s:Scroller>
+
+    <s:HGroup width="100%" horizontalAlign="right" paddingTop="2">
+        <s:Button id="applyButton"
+            label="@Resource(key='serverItemApply', bundle='strings')"
+            minWidth="140"
+            height="28"
+            enabled="{hasEntry}"
+            click="applyButtonClickHandler(event)"/>
+    </s:HGroup>
+</s:Group>

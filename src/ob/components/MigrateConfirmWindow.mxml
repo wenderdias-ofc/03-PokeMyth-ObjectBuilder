@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    xmlns:otlib="otlib.components.*"
+    width="720"
+    height="480"
+    fontSize="11"
+    title="@Resource(key='migrateConfirmTitle', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import nail.utils.isNullOrEmpty;
+
+            import spark.events.IndexChangeEvent;
+
+            import otlib.things.ThingCategory;
+            import otlib.things.ThingData;
+            import otlib.utils.ThingMigrator;
+            import otlib.utils.ThingPreviewPolicy;
+            import otlib.core.ClientVersion;
+
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+
+            public static const MODE_REPLACE:String = "replace";
+            public static const MODE_NEW:String = "new";
+
+            private var _mode:String = MODE_REPLACE;
+            private var _sourceData:ThingData;
+            private var _destData:ThingData;
+            private var _sourceList:Vector.<ThingData>;
+            private var _sourceCategory:String;
+            private var _destCategory:String;
+            private var _destId:uint;
+            private var _detail:uint = DialogDetail.CANCEL;
+
+            [Bindable]
+            private var _summary:String = "";
+
+            [Bindable]
+            private var _categoryList:ArrayList = new ArrayList();
+
+            public function get detail():uint { return _detail; }
+            public function get mode():String { return _mode; }
+            public function get destCategory():String
+            {
+                if (categoryDropDown && categoryDropDown.selectedItem)
+                    return String(categoryDropDown.selectedItem.data);
+                return _destCategory;
+            }
+
+            public function get destGroupKey():String
+            {
+                return null;
+            }
+
+            public function setupReplace(source:ThingData, dest:ThingData,
+                    sourceCategory:String, destCategory:String, destId:uint):void
+            {
+                _mode = MODE_REPLACE;
+                _sourceData = source;
+                _destData = dest;
+                _sourceCategory = sourceCategory;
+                _destCategory = destCategory;
+                _destId = destId;
+                refreshUI();
+            }
+
+            public function setupNew(sources:Vector.<ThingData>, sourceCategory:String, destCategory:String):void
+            {
+                _mode = MODE_NEW;
+                _sourceList = sources;
+                _sourceCategory = sourceCategory;
+                _destCategory = destCategory;
+                if (sources && sources.length > 0)
+                    _sourceData = sources[0];
+                refreshUI();
+            }
+
+            private function creationCompleteHandler(event:FlexEvent):void
+            {
+                buildCategories();
+                refreshUI();
+            }
+
+            private function buildCategories():void
+            {
+                // Migrate UI always targets PokeMyth 333 destination categories.
+                var list:Vector.<String> = ThingCategory.getCategoriesForVersion(ClientVersion.CURRENT);
+                var cats:Array = [];
+                for (var i:uint = 0; i < list.length; i++)
+                {
+                    var cat:String = list[i];
+                    var key:String = (cat == ThingCategory.VISUAL_EFFECT) ? "visualEffect" : cat;
+                    var label:String = resourceManager.getString("strings", key);
+                    if (!label || label == key)
+                        label = cat;
+                    cats.push({label: label, data: cat});
+                }
+                _categoryList = new ArrayList(cats);
+            }
+
+            private function refreshUI():void
+            {
+                if (!sourceView)
+                    return;
+
+                replaceGroup.visible = replaceGroup.includeInLayout = (_mode == MODE_REPLACE);
+                newGroup.visible = newGroup.includeInLayout = (_mode == MODE_NEW);
+                categoryRow.visible = categoryRow.includeInLayout = (_mode == MODE_NEW);
+
+                if (_mode == MODE_REPLACE)
+                {
+                    ThingPreviewPolicy.apply(sourceView, _sourceData);
+                    ThingPreviewPolicy.apply(destView, _destData);
+                    _summary = resourceManager.getString("strings", "migrateReplaceSummary")
+                        || ("Replace " + _destCategory + " #" + _destId +
+                           " with " + _sourceCategory + " #" + (_sourceData ? _sourceData.id : "?") +
+                           " (ID kept, full object copy)");
+                }
+                else
+                {
+                    ThingPreviewPolicy.apply(sourceView, _sourceData);
+                    if (newPreview)
+                        ThingPreviewPolicy.apply(newPreview, _sourceData);
+                    var count:uint = _sourceList ? _sourceList.length : 0;
+                    var sprites:uint = 0;
+                    if (_sourceList)
+                    {
+                        for each (var td:ThingData in _sourceList)
+                        {
+                            if (td && td.thing)
+                                sprites += ThingMigrator.countSprites(td.thing);
+                        }
+                    }
+                    _summary = resourceManager.getString("strings", "migrateNewSummary")
+                        || ("Create " + count + " new object(s) in destination category. ~" + sprites + " sprites.");
+                    selectCategory(_destCategory);
+                }
+            }
+
+            private function selectCategory(category:String):void
+            {
+                if (!categoryDropDown || !_categoryList)
+                    return;
+                for (var i:int = 0; i < _categoryList.length; i++)
+                {
+                    if (_categoryList.getItemAt(i).data == category)
+                    {
+                        categoryDropDown.selectedIndex = i;
+                        return;
+                    }
+                }
+            }
+
+            private function categoryChangeHandler(event:IndexChangeEvent):void
+            {
+            }
+
+            private function okHandler():void
+            {
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            private function cancelHandler():void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout padding="12" gap="10"/>
+    </mg:layout>
+
+    <s:Label width="100%" text="{_summary}"/>
+
+    <s:HGroup id="categoryRow" width="100%" verticalAlign="middle" gap="8" visible="false" includeInLayout="false">
+        <s:Label text="@Resource(key='destinationCategory', bundle='strings')"/>
+        <s:DropDownList id="categoryDropDown"
+            width="220" height="22"
+            labelField="label"
+            dataProvider="{_categoryList}"
+            change="categoryChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:HGroup id="replaceGroup" width="100%" height="100%" gap="12">
+        <s:VGroup width="50%" height="100%" gap="4">
+            <s:Label text="@Resource(key='referenceFile', bundle='strings')" fontWeight="bold"/>
+            <otlib:ThingDataView id="sourceView" width="100%" height="100%"/>
+        </s:VGroup>
+        <s:VGroup width="50%" height="100%" gap="4">
+            <s:Label text="@Resource(key='destinationFile', bundle='strings')" fontWeight="bold"/>
+            <otlib:ThingDataView id="destView" width="100%" height="100%"/>
+        </s:VGroup>
+    </s:HGroup>
+
+    <s:VGroup id="newGroup" width="100%" height="100%" gap="4" visible="false" includeInLayout="false">
+        <s:Label text="@Resource(key='referenceFile', bundle='strings')" fontWeight="bold"/>
+        <otlib:ThingDataView id="newPreview" width="100%" height="100%"/>
+    </s:VGroup>
+
+    <s:HGroup width="100%" horizontalAlign="right" gap="8">
+        <s:Button label="@Resource(key='cancel', bundle='strings')" width="100" click="cancelHandler()"/>
+        <s:Button label="@Resource(key='confirm', bundle='strings')" width="100" click="okHandler()"/>
+    </s:HGroup>
+</mg:TitleWindow>

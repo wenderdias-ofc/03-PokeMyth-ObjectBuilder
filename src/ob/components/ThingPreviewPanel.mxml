@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Shared object preview chrome: zoom + ThingDataView + optional outfit colorize.
+  Used by Single (ObjectBuilder) and Dual (AssetBrowserPane).
+-->
+<s:VGroup xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:nail="library://ns.nail.com/naillib"
+    xmlns:otlib="otlib.components.*"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="100%" height="100%"
+    gap="5"
+    horizontalAlign="center"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+        [Event(name="zoomChanged", type="flash.events.Event")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.desktop.Clipboard;
+            import flash.desktop.ClipboardFormats;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.events.FlexEvent;
+
+            import otlib.assets.Assets;
+
+            import otlib.components.ThingDataView;
+            import otlib.things.FrameGroupType;
+            import otlib.things.ThingCategory;
+            import otlib.things.ThingData;
+            import otlib.utils.OutfitData;
+            import otlib.utils.ThingPreviewPolicy;
+
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+
+            private var _thingData:ThingData;
+            private var _zoom:Number = 1.0;
+            private var _minPreviewSize:Number = 160;
+            private var _showZoom:Boolean = true;
+            private var _showColorize:Boolean = true;
+            private var _canColorize:Boolean;
+            private var _isOutfit:Boolean;
+
+            public function get zoom():Number { return _zoom; }
+
+            [Bindable]
+            public function get showZoom():Boolean { return _showZoom; }
+            public function set showZoom(value:Boolean):void
+            {
+                _showZoom = value;
+            }
+
+            [Bindable]
+            public function get showColorize():Boolean { return _showColorize; }
+            public function set showColorize(value:Boolean):void
+            {
+                _showColorize = value;
+                applyColorizeVisibility();
+            }
+
+            public function get minPreviewSize():Number { return _minPreviewSize; }
+            public function set minPreviewSize(value:Number):void
+            {
+                _minPreviewSize = value;
+                if (thingView)
+                    thingView.minSize = value;
+            }
+
+            public function get thingData():ThingData { return _thingData; }
+
+            /** Exposed view for rare host needs (drag targets, etc.). */
+            public function get dataView():ThingDataView { return thingView; }
+
+            public function get previewGroupBox():Object { return thingViewGroup; }
+
+            public function get headColor():uint { return headColorPicker ? headColorPicker.color : 0; }
+            public function get bodyColor():uint { return bodyColorPicker ? bodyColorPicker.color : 0; }
+            public function get legsColor():uint { return legsColorPicker ? legsColorPicker.color : 0; }
+            public function get feetColor():uint { return feetColorPicker ? feetColorPicker.color : 0; }
+            public function get addonsValue():uint { return addonsColorStepper ? uint(addonsColorStepper.value) : 0; }
+
+            // --------------------------------------------------------------------------
+            // PUBLIC API
+            // --------------------------------------------------------------------------
+
+            public function applyThingData(data:ThingData):void
+            {
+                _thingData = data;
+
+                if (data && data.thing)
+                {
+                    _canColorize = ThingPreviewPolicy.canColorize(data);
+                    _isOutfit = ThingPreviewPolicy.isColorizeCategory(data);
+                }
+                else
+                {
+                    _canColorize = false;
+                    _isOutfit = false;
+                }
+                applyColorizeVisibility();
+
+                if (!thingView)
+                    return;
+
+                ThingPreviewPolicy.apply(thingView, data);
+                thingView.scaleX = _zoom;
+                thingView.scaleY = _zoom;
+                updateColorize();
+            }
+
+            public function clear():void
+            {
+                _thingData = null;
+                _canColorize = false;
+                _isOutfit = false;
+                applyColorizeVisibility();
+                setGroupLabel(null);
+                if (thingView)
+                {
+                    thingView.thingData = null;
+                    thingView.frameGroupType = FrameGroupType.DEFAULT;
+                }
+            }
+
+            public function setGroupLabel(text:String):void
+            {
+                if (!groupLabel)
+                    return;
+                var show:Boolean = text != null && text.length > 0;
+                groupLabel.text = show ? text : "";
+                groupLabel.visible = show;
+                groupLabel.includeInLayout = show;
+            }
+
+            public function setZoom(value:Number):void
+            {
+                value = Math.max(0.25, Math.min(5.0, value));
+                _zoom = value;
+                if (thingView)
+                {
+                    thingView.scaleX = value;
+                    thingView.scaleY = value;
+                }
+                if (zoomLabel)
+                    zoomLabel.text = Math.round(_zoom * 100) + "%";
+                dispatchEvent(new Event("zoomChanged"));
+            }
+
+            public function updateColorize():void
+            {
+                if (!thingView || !_thingData)
+                    return;
+
+                if (colorizeGroupCheckBox && colorizeGroupCheckBox.selected && _canColorize)
+                {
+                    var od:OutfitData = new OutfitData();
+                    od.head = headColorPicker.color;
+                    od.body = bodyColorPicker.color;
+                    od.legs = legsColorPicker.color;
+                    od.feet = feetColorPicker.color;
+                    od.addons = addonsColorStepper.value;
+                    thingView.outfitData = od;
+                }
+                else
+                {
+                    thingView.outfitData = null;
+                }
+            }
+
+            public function randomizeColors():void
+            {
+                if (!colorizeGroupCheckBox || !colorizeGroupCheckBox.selected)
+                    return;
+
+                headColorPicker.color = Math.floor(Math.random() * 133);
+                bodyColorPicker.color = Math.floor(Math.random() * 133);
+                legsColorPicker.color = Math.floor(Math.random() * 133);
+                feetColorPicker.color = Math.floor(Math.random() * 133);
+                updateColorize();
+            }
+
+            // --------------------------------------------------------------------------
+            // PRIVATE
+            // --------------------------------------------------------------------------
+
+            private function creationCompleteHandler(event:FlexEvent):void
+            {
+                if (thingView)
+                    thingView.minSize = _minPreviewSize;
+                setZoom(_zoom);
+                applyColorizeVisibility();
+            }
+
+            private function applyColorizeVisibility():void
+            {
+                if (!colorizeGroupCheckBox)
+                    return;
+                var show:Boolean = _showColorize && _isOutfit;
+                colorizeGroupCheckBox.visible = show;
+                colorizeGroupCheckBox.includeInLayout = show;
+                colorizeGroupCheckBox.enabled = _canColorize;
+            }
+
+            private function zoomInClick(event:MouseEvent):void
+            {
+                setZoom(_zoom + 0.25);
+            }
+
+            private function zoomOutClick(event:MouseEvent):void
+            {
+                setZoom(_zoom - 0.25);
+            }
+
+            private function zoomResetClick(event:MouseEvent):void
+            {
+                setZoom(1.0);
+            }
+
+            private function previewMouseWheelHandler(event:MouseEvent):void
+            {
+                if (event.ctrlKey)
+                {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    var delta:Number = event.delta > 0 ? 0.1 : -0.1;
+                    setZoom(_zoom + delta);
+                }
+            }
+
+            private function colorizeChangeHandler(event:Event):void
+            {
+                updateColorize();
+            }
+
+            private function randomizeClick(event:MouseEvent):void
+            {
+                randomizeColors();
+            }
+
+            private function copyXmlLookClick(event:MouseEvent):void
+            {
+                if (!_thingData || !ThingCategory.hasDirectionalSprites(_thingData.category))
+                    return;
+
+                var xml:XML = <look/>;
+                xml.@type = _thingData.id;
+
+                if (headColorPicker.color != 0)
+                    xml.@head = headColorPicker.color;
+                if (bodyColorPicker.color != 0)
+                    xml.@body = bodyColorPicker.color;
+                if (legsColorPicker.color != 0)
+                    xml.@legs = legsColorPicker.color;
+                if (feetColorPicker.color != 0)
+                    xml.@feet = feetColorPicker.color;
+                if (addonsColorStepper.value != 0)
+                    xml.@addons = addonsColorStepper.value;
+
+                Clipboard.generalClipboard.clear();
+                Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, xml.toXMLString());
+            }
+        ]]>
+    </fx:Script>
+
+    <s:HGroup width="100%" horizontalAlign="center" verticalAlign="middle" gap="4"
+        visible="{showZoom}" includeInLayout="{showZoom}">
+        <s:Button toolTip="@Resource(key='zoomOut', bundle='strings')" width="24" height="24"
+            icon="{Assets.ZOOM_OUT}" click="zoomOutClick(event)"/>
+        <s:Label id="zoomLabel" text="100%" textAlign="center" width="40"/>
+        <s:Button toolTip="@Resource(key='zoomIn', bundle='strings')" width="24" height="24"
+            icon="{Assets.ZOOM_IN}" click="zoomInClick(event)"/>
+        <s:Button toolTip="@Resource(key='resetZoom', bundle='strings')" width="24" height="24"
+            icon="{Assets.ZOOM_RESET}" click="zoomResetClick(event)"/>
+    </s:HGroup>
+
+    <s:Label id="groupLabel" width="100%" textAlign="center" color="0xCCCCCC"
+        visible="false" includeInLayout="false"/>
+
+    <nail:GroupBox id="thingViewGroup"
+        label="@Resource(key='preview', bundle='strings')"
+        width="100%" height="100%">
+        <s:Scroller id="previewScroller"
+            width="100%" height="100%"
+            mouseWheel="previewMouseWheelHandler(event)">
+            <s:Group>
+                <otlib:ThingDataView id="thingView"
+                    horizontalCenter="0"
+                    verticalCenter="0"
+                    minSize="160"/>
+            </s:Group>
+        </s:Scroller>
+    </nail:GroupBox>
+
+    <mg:GroupCheckBox id="colorizeGroupCheckBox"
+        label="@Resource(key='colorize', bundle='strings')"
+        width="100%"
+        visible="false"
+        includeInLayout="false"
+        change="colorizeChangeHandler(event)">
+        <s:Group width="100%" enabled="{colorizeGroupCheckBox.selected}">
+            <s:layout>
+                <s:VerticalLayout padding="5" gap="5"/>
+            </s:layout>
+            <s:HGroup gap="15" width="100%">
+                <s:VGroup gap="5">
+                    <s:HGroup verticalAlign="middle">
+                        <s:Label text="{resourceManager.getString('strings', 'head') + ':'}" width="50" textAlign="right"/>
+                        <otlib:HSIColorPicker id="headColorPicker" change="colorizeChangeHandler(event)"/>
+                    </s:HGroup>
+                    <s:HGroup verticalAlign="middle">
+                        <s:Label text="{resourceManager.getString('strings', 'legs') + ':'}" width="50" textAlign="right"/>
+                        <otlib:HSIColorPicker id="legsColorPicker" change="colorizeChangeHandler(event)"/>
+                    </s:HGroup>
+                    <s:HGroup verticalAlign="middle">
+                        <s:Label text="{resourceManager.getString('strings', 'addons') + ':'}" width="50" textAlign="right"/>
+                        <s:NumericStepper id="addonsColorStepper" minimum="0" maximum="3" change="colorizeChangeHandler(event)"/>
+                    </s:HGroup>
+                </s:VGroup>
+                <s:VGroup gap="5">
+                    <s:HGroup verticalAlign="middle">
+                        <s:Label text="{resourceManager.getString('strings', 'body') + ':'}" width="40" textAlign="right"/>
+                        <otlib:HSIColorPicker id="bodyColorPicker" change="colorizeChangeHandler(event)"/>
+                    </s:HGroup>
+                    <s:HGroup verticalAlign="middle">
+                        <s:Label text="{resourceManager.getString('strings', 'feet') + ':'}" width="40" textAlign="right"/>
+                        <otlib:HSIColorPicker id="feetColorPicker" change="colorizeChangeHandler(event)"/>
+                    </s:HGroup>
+                    <s:HGroup verticalAlign="middle" horizontalAlign="right" width="100%">
+                        <s:Button toolTip="@Resource(key='randomizeColors', bundle='strings')"
+                            width="22" height="22"
+                            icon="{Assets.EDIT}"
+                            click="randomizeClick(event)"/>
+                        <s:Button toolTip="@Resource(key='copyXmlLook', bundle='strings')"
+                            width="22" height="22"
+                            icon="{Assets.MINI_COPY}"
+                            click="copyXmlLookClick(event)"/>
+                    </s:HGroup>
+                </s:VGroup>
+            </s:HGroup>
+        </s:Group>
+    </mg:GroupCheckBox>
+</s:VGroup>

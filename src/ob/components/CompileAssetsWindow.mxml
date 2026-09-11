@@ -1,0 +1,767 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    xmlns:otlib="otlib.components.*"
+    width="520"
+    height="520"
+    fontSize="11"
+    title="@Resource(key='compileAssetFiles', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.skins.PixeledBorderContainerSkin;
+            import com.mignari.utils.DialogDetail;
+            
+            import mx.collections.ArrayCollection;
+            import mx.events.FlexEvent;
+            
+            import spark.events.IndexChangeEvent;
+            import spark.events.TextOperationEvent;
+            
+            import nail.utils.isNullOrEmpty;
+            
+            import mx.controls.Alert;
+            import mx.events.CloseEvent;
+            
+            import otlib.core.ClientVersion;
+            import otlib.core.ClientFeatures;
+            import otlib.core.PokeMythContract;
+            import otlib.core.Version;
+            import otlib.core.VersionStorage;
+            import otlib.events.FileTextInputEvent;
+            import otlib.utils.OTFormat;
+            
+            // --------------------------------------------------------------------------
+            // PROPERTIES
+            // --------------------------------------------------------------------------
+            
+            private var m_filesName:String;
+            private var m_filesNameChanged:Boolean;
+            private var m_clientDirectory:File;
+            private var m_clientDirectoryChanged:Boolean;
+            private var m_sprFile:File;
+            private var m_datFile:File;
+            private var m_version:Version;
+            private var m_versionChanged:Boolean;
+            private var m_extended:Boolean;
+            private var m_extendedChanged:Boolean;
+            private var m_transparency:Boolean;
+            private var m_transparencyChanged:Boolean;
+            private var m_improvedAnimations:Boolean;
+            private var m_improvedAnimationsChanged:Boolean;
+            private var m_frameGroups:Boolean;
+            private var m_frameGroupsChanged:Boolean;
+            
+            private var m_serverItemsDirectory:File;
+            private var m_serverItemsDirectoryChanged:Boolean;
+            private var m_serverItemsBinaryPeer:String = OTFormat.OTB;
+            private var m_attributeServer:String = PokeMythContract.DEFAULT_ATTRIBUTE_SERVER;
+            private var m_sourceVersion:Version;
+            private var m_detail:uint;
+            private var m_saveServerItems:Boolean = false;
+            private var m_quickMode:Boolean = false;
+            
+            [Bindable]
+            private var m_serverItemsLoaded:Boolean = false;
+            
+            // --------------------------------------
+            // Getters / Setters
+            // --------------------------------------
+            
+            public function get sprFile():File
+            {
+                return m_sprFile;
+            }
+            public function get datFile():File
+            {
+                return m_datFile;
+            }
+            
+            public function get version():Version
+            {
+                return m_version;
+            }
+            public function set version(value:Version):void
+            {
+                if (value != m_version)
+                {
+                    m_version = value;
+                    m_versionChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get filesName():String
+            {
+                return m_filesName;
+            }
+            public function set filesName(value:String):void
+            {
+                if (m_filesName != value)
+                {
+                    m_filesName = value;
+                    m_filesNameChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get directory():File
+            {
+                return m_clientDirectory;
+            }
+            public function set directory(value:File):void
+            {
+                if (m_clientDirectory != value)
+                {
+                    m_clientDirectory = value;
+                    m_clientDirectoryChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get extended():Boolean
+            {
+                return m_extended;
+            }
+            public function set extended(value:Boolean):void
+            {
+                if (value != m_extended)
+                {
+                    m_extended = value;
+                    m_extendedChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get transparency():Boolean
+            {
+                return m_transparency;
+            }
+            public function set transparency(value:Boolean):void
+            {
+                if (value != m_transparency)
+                {
+                    m_transparency = value;
+                    m_transparencyChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get improvedAnimations():Boolean
+            {
+                return m_improvedAnimations;
+            }
+            public function set improvedAnimations(value:Boolean):void
+            {
+                if (value != m_improvedAnimations)
+                {
+                    m_improvedAnimations = value;
+                    m_improvedAnimationsChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get frameGroups():Boolean
+            {
+                return m_frameGroups;
+            }
+            public function set frameGroups(value:Boolean):void
+            {
+                if (value != m_frameGroups)
+                {
+                    m_frameGroups = value;
+                    m_frameGroupsChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get detail():uint
+            {
+                return m_detail;
+            }
+            
+            public function get attributeServer():String
+            {
+                if (!m_version || !m_version.isNew)
+                    return null;
+                return PokeMythContract.normalizeAttributeServer(m_attributeServer);
+            }
+            public function set attributeServer(value:String):void
+            {
+                if (value)
+                    m_attributeServer = PokeMythContract.normalizeAttributeServer(value);
+            }
+
+            public function get sourceVersion():Version
+            {
+                return m_sourceVersion;
+            }
+            public function set sourceVersion(value:Version):void
+            {
+                m_sourceVersion = value;
+            }
+            
+            public function get serverItemsDirectory():File
+            {
+                return m_serverItemsDirectory;
+            }
+            public function set serverItemsDirectory(value:File):void
+            {
+                if (m_serverItemsDirectory != value)
+                {
+                    m_serverItemsDirectory = value;
+                    m_serverItemsDirectoryChanged = true;
+                    invalidateProperties();
+                }
+            }
+            
+            public function get serverItemsPath():String
+            {
+                if (!m_serverItemsDirectory)
+                    return null;
+                // Prefer items.otb path so worker resolves the items folder correctly
+                var otb:File = m_serverItemsDirectory.resolvePath("items.otb");
+                return otb.nativePath;
+            }
+            
+            public function get serverItemsBinaryPeer():String
+            {
+                return m_serverItemsBinaryPeer;
+            }
+
+            /** When true, Compile will backup and write items.lua + items.otb. Default false. */
+            public function get saveServerItems():Boolean
+            {
+                return m_saveServerItems && m_serverItemsLoaded && m_serverItemsDirectory != null;
+            }
+
+            /**
+             * Quick compile: paths prefilled; user still confirms and can opt into saving items.
+             */
+            public function set quickMode(value:Boolean):void
+            {
+                m_quickMode = value;
+            }
+            
+            public function set serverItemsLoaded(value:Boolean):void
+            {
+                m_serverItemsLoaded = value;
+            }
+            
+            // --------------------------------------------------------------------------
+            // METHODS
+            // --------------------------------------------------------------------------
+            
+            // --------------------------------------
+            // Override Protected
+            // --------------------------------------
+            
+            override protected function commitProperties():void
+            {
+                super.commitProperties();
+            
+                if (m_filesNameChanged)
+                {
+                    setClientDirectory(m_clientDirectory);
+                    m_filesNameChanged = false;
+                }
+            
+                if (m_clientDirectoryChanged || m_versionChanged)
+                {
+                    setClientDirectory(m_clientDirectory);
+                    m_clientDirectoryChanged = false;
+                    m_versionChanged = false;
+                }
+            
+                if (m_extendedChanged)
+                {
+                    setClientDirectory(m_clientDirectory);
+                    m_extendedChanged = false;
+                }
+            
+                if (m_transparencyChanged)
+                {
+                    updateProperties();
+                    m_transparencyChanged = false;
+                }
+            
+                if (m_improvedAnimationsChanged)
+                {
+                    updateProperties();
+                    m_improvedAnimationsChanged = false;
+                }
+            
+                if (m_frameGroupsChanged)
+                {
+                    updateProperties();
+                    m_frameGroupsChanged = false;
+                }
+            
+                if (m_serverItemsDirectoryChanged)
+                {
+                    setServerItemsDirectory(m_serverItemsDirectory);
+                    m_serverItemsDirectoryChanged = false;
+                }
+            }
+            
+            // --------------------------------------
+            // Private
+            // --------------------------------------
+            
+            private function setClientDirectory(directory:File):void
+            {
+                m_datFile = null;
+                m_sprFile = null;
+            
+                nameTextInput.text = m_filesName;
+                directoryTextInput.file = directory;
+                if (!m_version)
+                    m_version = getOfficialVersion();
+                syncVersionDropdowns();
+            
+                if (directory && !isNullOrEmpty(m_filesName))
+                {
+                    m_datFile = directory.resolvePath(m_filesName + ".dat");
+                    m_sprFile = directory.resolvePath(m_filesName + ".spr");
+                }
+            
+                updateProperties();
+            }
+            
+            private function setServerItemsDirectory(directory:File):void
+            {
+                if (serverItemsDirectoryInput)
+                    serverItemsDirectoryInput.file = directory;
+            }
+            
+            private function updateProperties():void
+            {
+                var done:Boolean = (m_datFile && m_sprFile && m_version);
+                if (done)
+                    applyFeatureDefaults(m_version.value);
+                else
+                {
+                    extendedCheckBox.enabled = false;
+                    transparencyCheckBox.enabled = false;
+                    improvedAnimationsCheckBox.enabled = false;
+                    frameGroupsCheckBox.enabled = false;
+                }
+
+                var isNew:Boolean = m_version && m_version.isNew;
+                if (attributeServerGroup)
+                {
+                    attributeServerGroup.visible = isNew;
+                    attributeServerGroup.includeInLayout = isNew;
+                }
+                if (compileSettingsGroupBox)
+                {
+                    compileSettingsGroupBox.visible = isNew;
+                    compileSettingsGroupBox.includeInLayout = isNew;
+                }
+
+                extendedCheckBox.selected = m_extended;
+                transparencyCheckBox.selected = m_transparency;
+                improvedAnimationsCheckBox.selected = m_improvedAnimations;
+                frameGroupsCheckBox.selected = m_frameGroups;
+                confirmButton.enabled = done;
+            }
+
+            private function applyFeatureDefaults(versionValue:uint):void
+            {
+                var features:ClientFeatures = new ClientFeatures();
+                features.applyVersionDefaults(versionValue);
+                m_extended = features.extended;
+                m_improvedAnimations = features.improvedAnimations;
+                m_frameGroups = features.frameGroups;
+                if (ClientVersion.isCurrent(versionValue))
+                    m_transparency = features.transparency;
+
+                var isNew:Boolean = ClientVersion.isCurrent(versionValue);
+                extendedCheckBox.enabled = !isNew;
+                transparencyCheckBox.enabled = true;
+                improvedAnimationsCheckBox.enabled = !isNew;
+                frameGroupsCheckBox.enabled = !isNew;
+            }
+
+            private function sourceIsNew():Boolean
+            {
+                return m_sourceVersion && m_sourceVersion.isNew;
+            }
+
+            private function syncVersionDropdowns():void
+            {
+                if (!newVersionDropDownList || !legacyVersionDropDownList)
+                    return;
+
+                var lockNew:Boolean = sourceIsNew();
+                newVersionDropDownList.enabled = !lockNew;
+                legacyVersionDropDownList.enabled = !lockNew;
+
+                if (m_version && m_version.isNew)
+                {
+                    newVersionDropDownList.selectedItem = m_version;
+                    legacyVersionDropDownList.selectedIndex = -1;
+                }
+                else if (m_version)
+                {
+                    newVersionDropDownList.selectedIndex = -1;
+                    legacyVersionDropDownList.selectedItem = m_version;
+                }
+            }
+            
+            private function getOfficialVersion():Version
+            {
+                var list:Vector.<Version> = VersionStorage.getInstance().getByValue(ClientVersion.CURRENT);
+                if (list && list.length > 0)
+                    return list[0];
+                return ClientVersion.createVersion();
+            }
+            
+            // --------------------------------------
+            // Event Handlers
+            // --------------------------------------
+            
+            private function creationCompleteHandler(event:FlexEvent):void
+            {
+                if (!m_sourceVersion)
+                    m_sourceVersion = m_version;
+                if (!m_version)
+                    m_version = sourceIsNew() ? getOfficialVersion() : m_sourceVersion;
+
+                newVersionDropDownList.dataProvider = new ArrayCollection(VersionStorage.getInstance().getNewList());
+                legacyVersionDropDownList.dataProvider = new ArrayCollection(VersionStorage.getInstance().getLegacyList());
+                syncVersionDropdowns();
+            
+                // Pre-populate server items directory if set
+                if (m_serverItemsDirectory)
+                {
+                    serverItemsDirectoryInput.file = m_serverItemsDirectory;
+                }
+
+                // Save items is always opt-in (default off)
+                saveServerItemsCheckBox.selected = false;
+                m_saveServerItems = false;
+                saveServerItemsCheckBox.enabled = m_serverItemsLoaded;
+                saveServerItemsHintLabel.visible = !m_serverItemsLoaded;
+                saveServerItemsHintLabel.includeInLayout = !m_serverItemsLoaded;
+
+                if (m_quickMode)
+                {
+                    // Paths already chosen for current project — still confirm before write
+                    nameTextInput.enabled = false;
+                    directoryTextInput.enabled = false;
+                    browseButton.enabled = false;
+                    title = resourceManager.getString("strings", "compileAssetFiles");
+                }
+            
+                focusManager.setFocus(confirmButton);
+                focusManager.showFocus();
+            }
+            
+            private function browseButtonClickHandler(event:MouseEvent):void
+            {
+                var path:String = m_clientDirectory ? m_clientDirectory.nativePath : File.userDirectory.nativePath;
+                var dir:File = new File(path);
+                dir.addEventListener(Event.SELECT, fileSelectHandler);
+                dir.browseForDirectory(resourceManager.getString("strings", "selectFolder"));
+            
+                function fileSelectHandler(event:Event):void
+                {
+                    directory = dir;
+                }
+            }
+            
+            private function directorChangeHandler(event:FileTextInputEvent):void
+            {
+                this.directory = event.file;
+            }
+            
+            private function nameTextInputChangeHandler(event:TextOperationEvent):void
+            {
+                this.filesName = nameTextInput.text;
+            }
+            
+            private function newVersionDropDownListChangeHandler(event:IndexChangeEvent):void
+            {
+                if (sourceIsNew())
+                {
+                    syncVersionDropdowns();
+                    return;
+                }
+                var selected:Version = newVersionDropDownList.selectedItem as Version;
+                if (selected)
+                    version = selected;
+            }
+
+            private function legacyVersionDropDownListChangeHandler(event:IndexChangeEvent):void
+            {
+                if (sourceIsNew())
+                {
+                    syncVersionDropdowns();
+                    return;
+                }
+                var selected:Version = legacyVersionDropDownList.selectedItem as Version;
+                if (selected)
+                    version = selected;
+            }
+            
+            private function extendedCheckBoxChangeHandler(event:Event):void
+            {
+                extended = extendedCheckBox.selected;
+            }
+            
+            private function transparencyCheckBoxChangeHandler(event:Event):void
+            {
+                transparency = transparencyCheckBox.selected;
+            }
+            
+            private function improvedAnimationsCheckBoxChangeHandler(event:Event):void
+            {
+                improvedAnimations = improvedAnimationsCheckBox.selected;
+            }
+            
+            private function frameGroupsCheckBoxChangeHandler(event:Event):void
+            {
+                frameGroups = frameGroupsCheckBox.selected;
+            }
+            
+            private function serverItemsDirectoryChangeHandler(event:Event):void
+            {
+                m_serverItemsDirectory = serverItemsDirectoryInput.file;
+            }
+
+            private function saveServerItemsChangeHandler(event:Event):void
+            {
+                m_saveServerItems = saveServerItemsCheckBox.selected;
+            }
+            
+            private function browseServerItemsButtonClickHandler(event:MouseEvent):void
+            {
+                var path:String = m_serverItemsDirectory ? m_serverItemsDirectory.nativePath : File.userDirectory.nativePath;
+                var dir:File = new File(path);
+                dir.addEventListener(Event.SELECT, fileSelectHandler);
+                dir.browseForDirectory(resourceManager.getString("strings", "selectFolder"));
+            
+                function fileSelectHandler(event:Event):void
+                {
+                    serverItemsDirectory = dir;
+                }
+            }
+            
+            private function confirmButtonClickHandler(event:MouseEvent):void
+            {
+                var convertingToNew:Boolean = m_sourceVersion && m_sourceVersion.isLegacy && m_version && m_version.isNew;
+                if (convertingToNew)
+                {
+                    Alert.show(
+                        resourceManager.getString("strings", "compileLegacyToNewConfirm"),
+                        resourceManager.getString("strings", "warning"),
+                        Alert.YES | Alert.NO,
+                        this,
+                        confirmConvertHandler);
+                    return;
+                }
+                finishOk();
+            }
+
+            private function confirmConvertHandler(event:CloseEvent):void
+            {
+                if (event.detail == Alert.YES)
+                    finishOk();
+            }
+
+            private function finishOk():void
+            {
+                m_saveServerItems = saveServerItemsCheckBox.selected;
+                m_detail = DialogDetail.OK;
+                close();
+            }
+            
+            private function cancelButtonClickHandler(event:MouseEvent):void
+            {
+                m_detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout/>
+    </mg:layout>
+
+    <s:VGroup width="100%" height="100%" gap="10" padding="10">
+        <!-- name -->
+        <s:Group width="100%">
+            <s:layout>
+                <s:VerticalLayout gap="2"/>
+            </s:layout>
+
+            <s:Label text="{resourceManager.getString('strings', 'name') + ':'}"
+                fontSize="11"
+                color="0xDFDFDF"/>
+
+            <s:TextInput id="nameTextInput"
+                width="100%"
+                change="nameTextInputChangeHandler(event)"/>
+        </s:Group>
+
+        <!-- output folder -->
+        <s:Group width="100%">
+            <s:layout>
+                <s:VerticalLayout gap="2"/>
+            </s:layout>
+
+            <s:Label text="{resourceManager.getString('strings', 'outputFolder') + ':'}"
+                fontSize="11"
+                color="0xDFDFDF"/>
+
+            <s:HGroup width="100%" height="100%">
+                <otlib:FileTextInput id="directoryTextInput"
+                    width="100%"
+                    fileChange="directorChangeHandler(event)"/>
+
+                <s:Button id="browseButton"
+                    label="@Resource(key='browse', bundle='strings')"
+                    minWidth="70"
+                    height="21"
+                    click="browseButtonClickHandler(event)"/>
+            </s:HGroup>
+        </s:Group>
+
+        <!-- Server items save (opt-in; never automatic) -->
+        <s:Group width="100%">
+            <s:layout>
+                <s:VerticalLayout gap="4"/>
+            </s:layout>
+
+            <s:Label text="@Resource(key='saveServerItems', bundle='strings')"
+                fontSize="11"
+                color="0xDFDFDF"/>
+
+            <s:CheckBox id="saveServerItemsCheckBox"
+                label="@Resource(key='saveServerItemsLabel', bundle='strings')"
+                selected="false"
+                enabled="{m_serverItemsLoaded}"
+                change="saveServerItemsChangeHandler(event)"/>
+
+            <s:Label id="saveServerItemsHintLabel"
+                text="@Resource(key='saveServerItemsHint', bundle='strings')"
+                fontSize="10"
+                color="0xAAAAAA"
+                visible="false"
+                includeInLayout="false"/>
+
+            <s:HGroup width="100%" verticalAlign="middle">
+                <otlib:FileTextInput id="serverItemsDirectoryInput"
+                    width="100%"
+                    fileChange="serverItemsDirectoryChangeHandler(event)"
+                    enabled="{m_serverItemsLoaded}"/>
+
+                <s:Button label="@Resource(key='browse', bundle='strings')"
+                    height="21"
+                    enabled="{m_serverItemsLoaded}"
+                    click="browseServerItemsButtonClickHandler(event)"/>
+            </s:HGroup>
+        </s:Group>
+
+        <!-- versions -->
+        <mg:GroupBox width="100%" label="@Resource(key='versions', bundle='strings')">
+            <mg:layout>
+                <s:HorizontalLayout gap="10" verticalAlign="top" padding="10"/>
+            </mg:layout>
+
+            <s:VGroup gap="2" width="50%">
+                <s:Label text="@Resource(key='newVersion', bundle='strings')"/>
+                <s:DropDownList id="newVersionDropDownList"
+                    width="100%" height="21"
+                    change="newVersionDropDownListChangeHandler(event)"/>
+            </s:VGroup>
+
+            <s:VGroup gap="2" width="50%">
+                <s:Label text="@Resource(key='legacyVersion', bundle='strings')"/>
+                <s:DropDownList id="legacyVersionDropDownList"
+                    width="100%" height="21"
+                    change="legacyVersionDropDownListChangeHandler(event)"/>
+            </s:VGroup>
+        </mg:GroupBox>
+
+        <!-- settings grid -->
+        <mg:GroupBox id="compileSettingsGroupBox" width="100%" label="@Resource(key='settings', bundle='strings')"
+            visible="false" includeInLayout="false">
+            <mg:layout>
+                <s:TileLayout requestedColumnCount="2" horizontalGap="20" verticalGap="10" padding="10" columnAlign="justifyUsingWidth"/>
+            </mg:layout>
+
+            <s:VGroup id="attributeServerGroup" gap="2" width="100%" visible="false" includeInLayout="false">
+                <s:Label text="@Resource(key='attributeServer', bundle='strings')"/>
+                <s:Label text="pms 3.33" color="0x9AC9F8"/>
+            </s:VGroup>
+        </mg:GroupBox>
+
+        <!-- client options -->
+        <mg:GroupBox width="100%" label="@Resource(key='options', bundle='strings')">
+            <mg:layout>
+                <s:TileLayout requestedColumnCount="2" horizontalGap="10" verticalGap="5" padding="10"/>
+            </mg:layout>
+
+            <s:CheckBox id="extendedCheckBox"
+                label="@Resource(key='extended', bundle='strings')"
+                enabled="false"
+                change="extendedCheckBoxChangeHandler(event)"/>
+
+            <s:CheckBox id="transparencyCheckBox"
+                label="@Resource(key='transparency', bundle='strings')"
+                change="transparencyCheckBoxChangeHandler(event)"/>
+
+            <s:CheckBox id="improvedAnimationsCheckBox"
+                label="@Resource(key='improvedAnimations', bundle='strings')"
+                change="improvedAnimationsCheckBoxChangeHandler(event)"/>
+
+            <s:CheckBox id="frameGroupsCheckBox"
+                label="@Resource(key='frameGroups', bundle='strings')"
+                change="frameGroupsCheckBoxChangeHandler(event)"/>
+        </mg:GroupBox>
+    </s:VGroup>
+
+    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
+        </s:layout>
+
+        <s:Button id="confirmButton"
+            label="@Resource(key='confirm', bundle='strings')"
+            minWidth="70"
+            enabled="false"
+            click="confirmButtonClickHandler(event)"/>
+
+        <s:Button id="cancelButton"
+            label="@Resource(key='cancel', bundle='strings')"
+            minWidth="70"
+            click="cancelButtonClickHandler(event)"/>
+    </s:BorderContainer>
+</mg:TitleWindow>
