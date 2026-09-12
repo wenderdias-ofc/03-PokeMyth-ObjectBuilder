@@ -114,8 +114,6 @@ package otlib.components
             super.partAdded(partName, instance);
             if (partName == "dropDown")
             {
-                if (instance is List)
-                    List(instance).requestedMaxRowCount = 18;
                 if (instance is UIComponent)
                     UIComponent(instance).maxHeight = 420;
             }
