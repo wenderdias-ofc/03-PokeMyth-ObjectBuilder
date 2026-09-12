@@ -11,6 +11,12 @@ package otlib.things
 
     public final class ItemSubCategory
     {
+        /** Open-list height for the ITEMS subcategory DropDownList (all rows visible). */
+        public static const DROPDOWN_MAX_HEIGHT:Number = 320;
+
+        /** ASCII prefix for grouped leaves. Shown in the list and the closed button. */
+        private static const LEAF_INDENT:String = "- ";
+
         public function ItemSubCategory()
         {
         }
@@ -19,8 +25,8 @@ package otlib.things
          * Dropdown rows: selectable leaves/Items plus disabled group headers.
          * countOf(key:String):uint
          *
-         * Follow-up UX: locale labels are already "Corpses / Base" while this also
-         * inserts a disabled "Corpses" header and two-space indent. Do not redesign here.
+         * Grouped leaves use short names (Base, not Corpses / Base) under a
+         * disabled group header. moveMenuData() keeps the full locale names.
          */
         public static function dropdownData(countOf:Function):Array
         {
@@ -44,11 +50,11 @@ package otlib.things
                     lastGroup = group;
                 }
 
-                var leafLabel:String = locale(key);
-                if (!leafLabel || leafLabel == key)
-                    leafLabel = def.name;
-                var indent:String = group.length > 0 ? "  " : "";
-                items.push(row(indent + leafLabel, key, true, uint(countOf(key))));
+                var grouped:Boolean = group.length > 0;
+                var leafLabel:String = dropdownLeafLabel(key, def, grouped);
+                if (grouped)
+                    leafLabel = LEAF_INDENT + leafLabel;
+                items.push(row(leafLabel, key, true, uint(countOf(key))));
             }
 
             return items;
@@ -70,6 +76,46 @@ package otlib.things
                 items.push({label: label, data: key});
             }
             return items;
+        }
+
+        /**
+         * Raise the Spark DropDownList popup so every subcategory row can show.
+         * Uses the skin's dropDown List only — no custom popup or renderer.
+         */
+        public static function applyOpenListHeight(dropDownList:*):void
+        {
+            if (dropDownList && dropDownList.dropDown)
+                dropDownList.dropDown.maxHeight = DROPDOWN_MAX_HEIGHT;
+        }
+
+        private static function dropdownLeafLabel(key:String, def:CategoryDefinition, grouped:Boolean):String
+        {
+            if (grouped)
+            {
+                var shortLabel:String = localeOrNull(key + "Short");
+                if (shortLabel)
+                    return shortLabel;
+
+                var full:String = localeOrNull(key);
+                if (full)
+                {
+                    var sep:int = full.lastIndexOf(" / ");
+                    if (sep >= 0)
+                    {
+                        var derived:String = full.substring(sep + 3);
+                        if (derived.length > 0)
+                            return derived;
+                    }
+                }
+
+                if (def && def.name)
+                    return def.name;
+            }
+
+            var label:String = locale(key);
+            if (!label || label == key)
+                label = def && def.name ? def.name : key;
+            return label;
         }
 
         private static function keysInGroup(leaves:Vector.<String>, group:String):Array
@@ -106,6 +152,14 @@ package otlib.things
         {
             var tr:String = ResourceManager.getInstance().getString("strings", key);
             return tr ? tr : key;
+        }
+
+        private static function localeOrNull(key:String):String
+        {
+            var tr:String = ResourceManager.getInstance().getString("strings", key);
+            if (!tr || tr == key)
+                return null;
+            return tr;
         }
 
         private static function groupLocale(uiGroup:String):String

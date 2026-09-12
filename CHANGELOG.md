@@ -1,3 +1,7 @@
+### 0.6.3
+
+* ITEMS subcategory DropDownList: grouped leaves use short names (`Base`, not `Corpses / Base`) under disabled group headers, with a light `- ` indent. Same Spark DropDownList and category keys; move-to-subcategory menus keep full names.
+
 ### 0.6.2
 
 Phase 1 category-system audit (no dropdown redesign):

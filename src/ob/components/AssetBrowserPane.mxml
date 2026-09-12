@@ -758,6 +758,8 @@
                     return;
                 var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
+                subCategoryDropDown.maxHeight = ItemSubCategory.DROPDOWN_MAX_HEIGHT;
+                ItemSubCategory.applyOpenListHeight(subCategoryDropDown);
                 var want:String = ThingCategory.isItemFamily(_category) ? _category : ThingCategory.ITEM;
                 var idx:int = 0;
                 for (var i:int = 0; i < items.length; i++)
@@ -840,7 +842,9 @@
             verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
             <s:DropDownList id="subCategoryDropDown"
                 width="100%" height="22"
+                maxHeight="320"
                 labelField="label"
+                open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown)"
                 change="subCategoryChangeHandler(event)"/>
         </s:HGroup>
 
