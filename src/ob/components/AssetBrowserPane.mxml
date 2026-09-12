@@ -248,6 +248,8 @@
             public function setThingData(data:ThingData):void
             {
                 _thingData = data;
+                if (infoPanel)
+                    infoPanel.setSelectedThing(data);
                 if (previewPanel)
                     previewPanel.applyThingData(data);
                 updatePreviewGroupLabel();
