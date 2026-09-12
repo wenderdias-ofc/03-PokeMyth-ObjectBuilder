@@ -27,114 +27,212 @@ THE SOFTWARE.
     xmlns:nail="library://ns.nail.com/naillib"
     label="@Resource(key='info', bundle='strings')"
     fontSize="11"
+    width="100%"
+    maxHeight="220"
+    minHeight="0"
     creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
 
     <fx:Script>
         <![CDATA[
             import mx.core.FlexGlobals;
             import mx.events.FlexEvent;
-            
+
             import nail.errors.NullArgumentError;
-            
+
             import ob.core.IObjectBuilder;
-            
+
+            import otlib.animation.FrameGroup;
             import otlib.core.IVersionStorage;
             import otlib.core.PokeMythContract;
             import otlib.core.Version;
-            import otlib.utils.ClientInfo;
-            import otlib.utils.SpriteExtent;
+            import otlib.items.ServerItemData;
             import otlib.items.ItemAttributeStorage;
+            import otlib.things.CategoryDefinition;
             import otlib.things.CategoryRegistry;
             import otlib.things.DatProfile;
-            
+            import otlib.things.FrameGroupType;
+            import otlib.things.ThingCategory;
+            import otlib.things.ThingData;
+            import otlib.things.ThingType;
+            import otlib.utils.ClientInfo;
+            import otlib.utils.SpriteExtent;
+
             // --------------------------------------------------------------------------
             // PROPERTIES
             // --------------------------------------------------------------------------
-            
+
             private var m_versions:IVersionStorage;
-            
+            private var m_selectedData:ThingData;
+
             // --------------------------------------------------------------------------
             // METHODS
             // --------------------------------------------------------------------------
-            
-            // --------------------------------------
-            // Public
-            // --------------------------------------
-            
+
             public function setFilesInfo(info:ClientInfo):void
             {
                 if (!info)
                     throw new NullArgumentError("info");
-            
-                var version:Version = m_versions.getBySignatures(info.datSignature, info.sprSignature);
-            
+
+                var version:Version = m_versions
+                    ? m_versions.getBySignatures(info.datSignature, info.sprSignature)
+                    : null;
+
                 spriteDimensionLabel.text = SpriteExtent.DEFAULT_VALUE;
-                if (version)
+                if (versionTitleLabel)
                 {
-                    if (versionTitleLabel)
+                    if (version)
                     {
                         versionTitleLabel.text = resourceManager.getString("strings",
                             version.isNew ? "newVersion" : "legacyVersion") + ":";
                     }
-                    filesVersionLabel.text = version.toString();
-                    datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
-                    itemsCountLabel.text = info.maxItemId.toString() + (info.otbLoaded ? " (OTB " + info.otbItemsCount.toString() + ")" : "");
-                    outfitsCountLabel.text = info.maxOutfitId.toString();
-                    npcsCountLabel.text = info.maxNpcId.toString();
-                    pokemonsCountLabel.text = info.maxPokemonId.toString();
-                    pokemonAddonsCountLabel.text = info.maxPokemonAddonId.toString();
-                    pokemonAbilitiesCountLabel.text = info.maxPokemonAbilityId.toString();
-                    effectsCountLabel.text = info.maxEffectId.toString();
-                    missilesCountLabel.text = info.maxMissileId.toString();
-                    datSectionsValueLabel.text = String(datSectionCount(info));
-                    itemFamilyLeavesValueLabel.text = formatItemFamilyCounts(info);
-                    var showLeaves:Boolean = PokeMythContract.isCurrent(info.clientVersion);
-                    datSectionsLabel.visible = datSectionsLabel.includeInLayout = true;
-                    datSectionsValueLabel.visible = datSectionsValueLabel.includeInLayout = true;
-                    itemFamilyLeavesLabel.visible = itemFamilyLeavesLabel.includeInLayout = showLeaves;
-                    itemFamilyLeavesValueLabel.visible = itemFamilyLeavesValueLabel.includeInLayout = showLeaves;
-                    sprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
-                    spritesCountLabel.text = info.maxSpriteId.toString();
-                    extendedValueLabel.text = resourceManager.getString("strings", info.extended ? "yes" : "no");
-                    transparencyValueLabel.text = resourceManager.getString("strings", info.transparency ? "yes" : "no");
-                    improvedAnimationsValueLabel.text = resourceManager.getString("strings", info.improvedAnimations ? "yes" : "no");
-                    frameGroupsValueLabel.text = resourceManager.getString("strings", info.frameGroups ? "yes" : "no");
-            
-                    metadataControllerValueLabel.text = info.metadataController;
-            
-                    var serverName:String = info.attributeServer;
-                    if (serverName && serverName.length > 0)
+                    else
                     {
-                        serverName = PokeMythContract.normalizeAttributeServer(serverName);
-                        var servers:Array = ItemAttributeStorage.getInstance().getAvailableServers();
-                        for each (var s:Object in servers)
+                        versionTitleLabel.text = resourceManager.getString("strings", "version") + ":";
+                    }
+                }
+                filesVersionLabel.text = version
+                    ? version.toString()
+                    : (info.clientVersionStr && info.clientVersionStr.length > 0
+                        ? info.clientVersionStr
+                        : String(info.clientVersion));
+                datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                itemsCountLabel.text = info.maxItemId.toString() + (info.otbLoaded ? " (OTB " + info.otbItemsCount.toString() + ")" : "");
+                outfitsCountLabel.text = info.maxOutfitId.toString();
+                npcsCountLabel.text = info.maxNpcId.toString();
+                pokemonsCountLabel.text = info.maxPokemonId.toString();
+                pokemonAddonsCountLabel.text = info.maxPokemonAddonId.toString();
+                pokemonAbilitiesCountLabel.text = info.maxPokemonAbilityId.toString();
+                effectsCountLabel.text = info.maxEffectId.toString();
+                missilesCountLabel.text = info.maxMissileId.toString();
+                datSectionsValueLabel.text = String(datSectionCount(info));
+                itemFamilyLeavesValueLabel.text = formatItemFamilyCounts(info);
+                var showLeaves:Boolean = PokeMythContract.isCurrent(info.clientVersion);
+                datSectionsLabel.visible = datSectionsLabel.includeInLayout = true;
+                datSectionsValueLabel.visible = datSectionsValueLabel.includeInLayout = true;
+                itemFamilyLeavesLabel.visible = itemFamilyLeavesLabel.includeInLayout = showLeaves;
+                itemFamilyLeavesValueLabel.visible = itemFamilyLeavesValueLabel.includeInLayout = showLeaves;
+                sprSignatureLabel.text = info.sprSignature.toString(16).toUpperCase();
+                spritesCountLabel.text = info.maxSpriteId.toString();
+                extendedValueLabel.text = resourceManager.getString("strings", info.extended ? "yes" : "no");
+                transparencyValueLabel.text = resourceManager.getString("strings", info.transparency ? "yes" : "no");
+                improvedAnimationsValueLabel.text = resourceManager.getString("strings", info.improvedAnimations ? "yes" : "no");
+                frameGroupsValueLabel.text = resourceManager.getString("strings", info.frameGroups ? "yes" : "no");
+
+                metadataControllerValueLabel.text = info.metadataController;
+
+                var serverName:String = info.attributeServer;
+                if (serverName && serverName.length > 0)
+                {
+                    serverName = PokeMythContract.normalizeAttributeServer(serverName);
+                    var servers:Array = ItemAttributeStorage.getInstance().getAvailableServers();
+                    for each (var s:Object in servers)
+                    {
+                        if (s.server == serverName)
                         {
-                            if (s.server == serverName)
-                            {
-                                serverName = s.displayName;
-                                break;
-                            }
+                            serverName = s.displayName;
+                            break;
                         }
                     }
-                    attributeServerValueLabel.text = serverName;
-            
-                    var hasAttr:Boolean = version.isNew && (serverName != null && serverName.length > 0);
-                    attributeServerLabel.visible = attributeServerLabel.includeInLayout = hasAttr;
-                    attributeServerValueLabel.visible = attributeServerValueLabel.includeInLayout = hasAttr;
-            
-                    var otbText:String = info.otbLoaded ? info.otbMajorVersion + "." + info.otbMinorVersion : (hasAttr ? info.loadedFileName : "");
-                    otbVersionLabel.text = otbText;
-            
-                    var hasOtb:Boolean = (otbText != null && otbText.length > 0);
-                    otbVersionTitleLabel.visible = otbVersionTitleLabel.includeInLayout = hasOtb;
-                    otbVersionLabel.visible = otbVersionLabel.includeInLayout = hasOtb;
+                }
+                attributeServerValueLabel.text = serverName;
+
+                var hasAttr:Boolean = (serverName != null && serverName.length > 0);
+                if (version)
+                    hasAttr = version.isNew && hasAttr;
+                if (attributeServerRow)
+                    attributeServerRow.visible = attributeServerRow.includeInLayout = hasAttr;
+                attributeServerLabel.visible = attributeServerLabel.includeInLayout = hasAttr;
+                attributeServerValueLabel.visible = attributeServerValueLabel.includeInLayout = hasAttr;
+
+                var otbText:String = info.otbLoaded ? info.otbMajorVersion + "." + info.otbMinorVersion : (hasAttr ? info.loadedFileName : "");
+                otbVersionLabel.text = otbText;
+
+                var hasOtb:Boolean = (otbText != null && otbText.length > 0);
+                if (otbVersionRow)
+                    otbVersionRow.visible = otbVersionRow.includeInLayout = hasOtb;
+                otbVersionTitleLabel.visible = otbVersionTitleLabel.includeInLayout = hasOtb;
+                otbVersionLabel.visible = otbVersionLabel.includeInLayout = hasOtb;
+
+                if (m_selectedData)
+                    setSelectedThing(m_selectedData);
+            }
+
+            public function setSelectedThing(data:ThingData):void
+            {
+                m_selectedData = data;
+                if (!selectedBlock)
+                    return;
+
+                if (!data || !data.thing)
+                {
+                    selectedBlock.visible = false;
+                    selectedBlock.includeInLayout = false;
+                    selectedCategoryValue.text = null;
+                    selectedIdValue.text = null;
+                    selectedNameValue.text = null;
+                    selectedServerIdValue.text = null;
+                    selectedSizeValue.text = null;
+                    selectedNameRow.visible = selectedNameRow.includeInLayout = false;
+                    selectedServerIdRow.visible = selectedServerIdRow.includeInLayout = false;
+                    return;
+                }
+
+                var thing:ThingType = data.thing;
+                selectedCategoryValue.text = categoryLabel(thing.category);
+                selectedIdValue.text = String(thing.id);
+
+                var displayName:String = selectedThingName(data);
+                selectedNameValue.text = displayName;
+                selectedNameRow.visible = selectedNameRow.includeInLayout = (displayName != null && displayName.length > 0);
+
+                var sid:ServerItemData = data.serverItemData;
+                var showSid:Boolean = ThingCategory.isItemFamily(thing.category) && sid && sid.hasEntry && sid.id > 0;
+                selectedServerIdValue.text = showSid ? String(sid.id) : null;
+                selectedServerIdRow.visible = selectedServerIdRow.includeInLayout = showSid;
+
+                var fg:FrameGroup = thing.getFrameGroup(FrameGroupType.DEFAULT);
+                if (fg)
+                {
+                    selectedSizeValue.text = fg.width + "x" + fg.height
+                        + "  " + resourceManager.getString("strings", "layers") + " " + fg.layers
+                        + "  " + resourceManager.getString("strings", "animations") + " " + fg.frames;
                 }
                 else
-                    this.clear();
+                {
+                    selectedSizeValue.text = null;
+                }
+
+                selectedBlock.visible = true;
+                selectedBlock.includeInLayout = true;
             }
-            
+
             public function clear():void
             {
+                m_selectedData = null;
+                if (selectedBlock)
+                {
+                    selectedBlock.visible = false;
+                    selectedBlock.includeInLayout = false;
+                }
+                if (selectedNameRow)
+                    selectedNameRow.visible = selectedNameRow.includeInLayout = false;
+                if (selectedServerIdRow)
+                    selectedServerIdRow.visible = selectedServerIdRow.includeInLayout = false;
+                if (selectedCategoryValue)
+                    selectedCategoryValue.text = null;
+                if (selectedIdValue)
+                    selectedIdValue.text = null;
+                if (selectedNameValue)
+                    selectedNameValue.text = null;
+                if (selectedServerIdValue)
+                    selectedServerIdValue.text = null;
+                if (selectedSizeValue)
+                    selectedSizeValue.text = null;
+
                 if (versionTitleLabel)
                     versionTitleLabel.text = resourceManager.getString("strings", "version") + ":";
                 filesVersionLabel.text = null;
@@ -161,27 +259,29 @@ THE SOFTWARE.
                 transparencyValueLabel.text = null;
                 improvedAnimationsValueLabel.text = null;
                 frameGroupsValueLabel.text = null;
-            
+
                 metadataControllerValueLabel.text = null;
                 attributeServerValueLabel.text = null;
+                if (attributeServerRow)
+                    attributeServerRow.visible = attributeServerRow.includeInLayout = false;
                 if (attributeServerLabel)
                     attributeServerLabel.visible = attributeServerLabel.includeInLayout = false;
                 if (attributeServerValueLabel)
                     attributeServerValueLabel.visible = attributeServerValueLabel.includeInLayout = false;
                 otbVersionLabel.text = null;
+                if (otbVersionRow)
+                    otbVersionRow.visible = otbVersionRow.includeInLayout = false;
                 if (otbVersionTitleLabel)
                     otbVersionTitleLabel.visible = otbVersionTitleLabel.includeInLayout = false;
                 if (otbVersionLabel)
                     otbVersionLabel.visible = otbVersionLabel.includeInLayout = false;
             }
-            
-            // --------------------------------------
-            // Event Handlers
-            // --------------------------------------
-            
+
             protected function creationCompleteHandler(event:FlexEvent):void
             {
                 m_versions = IObjectBuilder(FlexGlobals.topLevelApplication).versionStorage;
+                if (m_selectedData)
+                    setSelectedThing(m_selectedData);
             }
 
             private function datSectionCount(info:ClientInfo):uint
@@ -203,201 +303,397 @@ THE SOFTWARE.
                     var n:uint = 0;
                     if (info.categoryMaxIds && info.categoryMaxIds[key] !== undefined)
                         n = uint(info.categoryMaxIds[key]);
-                    parts.push(key + " " + n);
+                    parts.push(shortCategoryName(key) + " " + n);
                 }
-                return parts.join(", ");
+                return parts.join(" · ");
+            }
+
+            private function categoryLabel(key:String):String
+            {
+                var label:String = resourceManager.getString("strings", key);
+                if (label && label.length > 0)
+                    return label;
+                return shortCategoryName(key);
+            }
+
+            private function shortCategoryName(key:String):String
+            {
+                var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, key);
+                if (def)
+                    return def.name;
+                def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, key);
+                return def ? def.name : key;
+            }
+
+            private function selectedThingName(data:ThingData):String
+            {
+                var sid:ServerItemData = data.serverItemData;
+                if (!sid)
+                    return null;
+                if (sid.nameXml && sid.nameXml.length > 0)
+                    return sid.nameXml;
+                if (sid.name && sid.name.length > 0)
+                    return sid.name;
+                return null;
             }
         ]]>
     </fx:Script>
 
-    <s:Group width="100%"
-        height="100%">
+    <nail:layout>
+        <s:VerticalLayout gap="0" padding="0"/>
+    </nail:layout>
 
-        <s:layout>
-            <s:TileLayout verticalGap="3"
-                horizontalGap="10"
-                requestedColumnCount="2"
-                paddingLeft="5"
-                paddingRight="5"
-                paddingTop="10"
-                paddingBottom="10"/>
-        </s:layout>
+    <!-- Size to content; cap height so Preview stays usable. Do not use height=100%
+         here — that stretched an empty GroupBox and let TileLayout clip fields. -->
+    <s:Scroller width="100%"
+        minHeight="0"
+        maxHeight="196"
+        horizontalScrollPolicy="off"
+        verticalScrollPolicy="auto">
+        <s:VGroup width="100%"
+            paddingLeft="4"
+            paddingRight="4"
+            paddingTop="4"
+            paddingBottom="4"
+            gap="3">
 
-        <s:Label id="versionTitleLabel"
-            text="{resourceManager.getString('strings', 'version') + ':'}"
-            textAlign="right"/>
-        <s:Label id="filesVersionLabel"
-            color="0x9AC9F8"/>
+            <s:VGroup id="selectedBlock"
+                width="100%"
+                gap="2"
+                visible="false"
+                includeInLayout="false">
+                <s:HGroup width="100%" gap="6" verticalAlign="top">
+                    <s:Label width="46%"
+                        textAlign="right"
+                        maxDisplayedLines="2"
+                        text="{resourceManager.getString('strings', 'datCategory') + ':'}"/>
+                    <s:Label id="selectedCategoryValue"
+                        width="54%"
+                        maxDisplayedLines="3"
+                        color="0x9AC9F8"/>
+                </s:HGroup>
+                <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                    <s:Label width="46%"
+                        textAlign="right"
+                        text="{resourceManager.getString('strings', 'clientId') + ':'}"/>
+                    <s:Label id="selectedIdValue"
+                        width="54%"
+                        color="0x9AC9F8"/>
+                </s:HGroup>
+                <s:HGroup id="selectedNameRow"
+                    width="100%"
+                    gap="6"
+                    verticalAlign="top"
+                    visible="false"
+                    includeInLayout="false">
+                    <s:Label width="46%"
+                        textAlign="right"
+                        text="{resourceManager.getString('strings', 'name') + ':'}"/>
+                    <s:Label id="selectedNameValue"
+                        width="54%"
+                        maxDisplayedLines="3"
+                        color="0x9AC9F8"/>
+                </s:HGroup>
+                <s:HGroup id="selectedServerIdRow"
+                    width="100%"
+                    gap="6"
+                    verticalAlign="middle"
+                    visible="false"
+                    includeInLayout="false">
+                    <s:Label width="46%"
+                        textAlign="right"
+                        text="{resourceManager.getString('strings', 'serverItemId') + ':'}"/>
+                    <s:Label id="selectedServerIdValue"
+                        width="54%"
+                        color="0x9AC9F8"/>
+                </s:HGroup>
+                <s:HGroup width="100%" gap="6" verticalAlign="top">
+                    <s:Label width="46%"
+                        textAlign="right"
+                        text="{resourceManager.getString('strings', 'size') + ':'}"/>
+                    <s:Label id="selectedSizeValue"
+                        width="54%"
+                        maxDisplayedLines="3"
+                        color="0x9AC9F8"/>
+                </s:HGroup>
+            </s:VGroup>
 
-        <s:Label id="otbVersionTitleLabel"
-            text="{resourceManager.getString('strings', 'otbVersion') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="otbVersionLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label id="versionTitleLabel"
+                    width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'version') + ':'}"/>
+                <s:Label id="filesVersionLabel"
+                    width="54%"
+                    maxDisplayedLines="2"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label id="attributeServerLabel"
-            text="{resourceManager.getString('strings', 'attributeServer')}"
-            textAlign="right"/>
-        <s:RichEditableText id="attributeServerValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup id="otbVersionRow"
+                width="100%"
+                gap="6"
+                verticalAlign="middle"
+                visible="false"
+                includeInLayout="false">
+                <s:Label id="otbVersionTitleLabel"
+                    width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'otbVersion') + ':'}"/>
+                <s:RichEditableText id="otbVersionLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'spriteDimension') + ':'}"
-            textAlign="right"/>
-        <s:Label id="spriteDimensionLabel"
-            color="0x9AC9F8"/>
+            <s:HGroup id="attributeServerRow"
+                width="100%"
+                gap="6"
+                verticalAlign="middle"
+                visible="false"
+                includeInLayout="false">
+                <s:Label id="attributeServerLabel"
+                    width="46%"
+                    textAlign="right"
+                    maxDisplayedLines="2"
+                    text="{resourceManager.getString('strings', 'attributeServer')}"/>
+                <s:RichEditableText id="attributeServerValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'dat') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="datSignatureLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'spriteDimension') + ':'}"/>
+                <s:Label id="spriteDimensionLabel"
+                    width="54%"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'items') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="itemsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'dat') + ':'}"/>
+                <s:RichEditableText id="datSignatureLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="outfitsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'items') + ':'}"/>
+                <s:RichEditableText id="itemsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'npcs') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="npcsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'outfits') + ':'}"/>
+                <s:RichEditableText id="outfitsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'pokemons') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="pokemonsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'npcs') + ':'}"/>
+                <s:RichEditableText id="npcsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="pokemonAddonsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'pokemons') + ':'}"/>
+                <s:RichEditableText id="pokemonsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="pokemonAbilitiesCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    maxDisplayedLines="2"
+                    text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}"/>
+                <s:RichEditableText id="pokemonAddonsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="effectsCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    maxDisplayedLines="2"
+                    text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}"/>
+                <s:RichEditableText id="pokemonAbilitiesCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="missilesCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'effects') + ':'}"/>
+                <s:RichEditableText id="effectsCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label id="datSectionsLabel"
-            text="{resourceManager.getString('strings', 'datSections') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="datSectionsValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'missiles') + ':'}"/>
+                <s:RichEditableText id="missilesCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label id="itemFamilyLeavesLabel"
-            text="{resourceManager.getString('strings', 'itemFamilyLeaves') + ':'}"
-            textAlign="right"
-            visible="false" includeInLayout="false"/>
-        <s:RichEditableText id="itemFamilyLeavesValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="26"
-            color="0x9AC9F8"
-            visible="false" includeInLayout="false"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label id="datSectionsLabel"
+                    width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'datSections') + ':'}"/>
+                <s:RichEditableText id="datSectionsValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'spr') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="sprSignatureLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:Label id="itemFamilyLeavesLabel"
+                width="100%"
+                text="{resourceManager.getString('strings', 'itemFamilyLeaves') + ':'}"
+                visible="false"
+                includeInLayout="false"/>
+            <s:Label id="itemFamilyLeavesValueLabel"
+                width="100%"
+                maxDisplayedLines="6"
+                color="0x9AC9F8"
+                visible="false"
+                includeInLayout="false"/>
 
-        <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="spritesCountLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'spr') + ':'}"/>
+                <s:RichEditableText id="sprSignatureLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'extended') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="extendedValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'sprites') + ':'}"/>
+                <s:RichEditableText id="spritesCountLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'transparency') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="transparencyValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'extended') + ':'}"/>
+                <s:RichEditableText id="extendedValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'improvAnim') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="improvedAnimationsValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'transparency') + ':'}"/>
+                <s:RichEditableText id="transparencyValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'frameGroups') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="frameGroupsValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'improvAnim') + ':'}"/>
+                <s:RichEditableText id="improvedAnimationsValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
 
-        <s:Label text="{resourceManager.getString('strings', 'metadataController') + ':'}"
-            textAlign="right"/>
-        <s:RichEditableText id="metadataControllerValueLabel"
-            editable="false"
-            focusEnabled="false"
-            height="13"
-            color="0x9AC9F8"/>
-    </s:Group>
+            <s:HGroup width="100%" gap="6" verticalAlign="middle">
+                <s:Label width="46%"
+                    textAlign="right"
+                    text="{resourceManager.getString('strings', 'frameGroups') + ':'}"/>
+                <s:RichEditableText id="frameGroupsValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
+
+            <s:HGroup width="100%" gap="6" verticalAlign="top">
+                <s:Label width="46%"
+                    textAlign="right"
+                    maxDisplayedLines="2"
+                    text="{resourceManager.getString('strings', 'metadataController') + ':'}"/>
+                <s:RichEditableText id="metadataControllerValueLabel"
+                    width="54%"
+                    editable="false"
+                    focusEnabled="false"
+                    height="13"
+                    color="0x9AC9F8"/>
+            </s:HGroup>
+        </s:VGroup>
+    </s:Scroller>
 </nail:GroupBox>

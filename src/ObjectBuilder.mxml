@@ -2614,6 +2614,8 @@ THE SOFTWARE.
             {
                 _thingData = thingData;
 
+                if (infoPanel)
+                    infoPanel.setSelectedThing(thingData);
                 if (thingPreview)
                     thingPreview.applyThingData(thingData);
                 updatePreviewGroupLabel(thingData);

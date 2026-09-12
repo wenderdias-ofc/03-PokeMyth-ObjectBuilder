@@ -58,8 +58,12 @@ package otlib.utils
             var key:String = ThingCategory.getCategory(category);
             if (!key)
                 return "";
+
             var tr:String = Resources.getString(key);
-            return tr ? tr : key;
+            if (tr && tr.length > 0)
+                return tr;
+
+            return ThingCategory.displayName(key);
         }
 
         public static function hundredFloor(value:uint):uint
