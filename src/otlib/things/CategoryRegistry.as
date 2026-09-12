@@ -46,7 +46,9 @@ package otlib.things
 
         public static function profileForVersion(versionValue:uint):String
         {
-            return ClientVersion.isCurrent(versionValue) ? DatProfile.POKEMYTH_333 : DatProfile.CLASSIC_4;
+            if (versionValue == 0 || ClientVersion.isCurrent(versionValue))
+                return DatProfile.POKEMYTH_333;
+            return DatProfile.CLASSIC_4;
         }
 
         public static function getById(profile:String, id:uint):CategoryDefinition

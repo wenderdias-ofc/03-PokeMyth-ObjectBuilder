@@ -73,11 +73,6 @@ package otlib.things
             return CategoryRegistry.sidebarKeys(CategoryRegistry.profileForVersion(versionValue));
         }
 
-        public static function isValidForVersion(category:String, versionValue:uint):Boolean
-        {
-            return CategoryRegistry.getByKey(CategoryRegistry.profileForVersion(versionValue), category) != null;
-        }
-
         public static function isPokemon(category:String):Boolean
         {
             return category == POKEMON;

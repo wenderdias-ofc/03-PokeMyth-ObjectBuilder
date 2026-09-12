@@ -255,10 +255,7 @@ THE SOFTWARE.
             
             private function getCurrentCategory():String
             {
-                var version:uint = (m_application && m_application.clientInfo)
-                    ? m_application.clientInfo.clientVersion
-                    : 333;
-                var list:Vector.<String> = ThingCategory.getCategoriesForVersion(version);
+                var list:Vector.<String> = ThingCategory.getAuthoringCategories();
                 var index:int = categoryDropDownList.selectedIndex;
                 if (index >= 0 && index < list.length)
                     return list[index];
@@ -270,10 +267,7 @@ THE SOFTWARE.
                 if (!categoryDropDownList || !m_application)
                     return;
 
-                var version:uint = m_application.clientInfo
-                    ? m_application.clientInfo.clientVersion
-                    : 333;
-                var list:Vector.<String> = ThingCategory.getCategoriesForVersion(version);
+                var list:Vector.<String> = ThingCategory.getAuthoringCategories();
                 var labels:Array = [];
                 for (var i:uint = 0; i < list.length; i++)
                     labels.push(resourceManager.getString("strings", list[i]));

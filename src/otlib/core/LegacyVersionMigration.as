@@ -7,13 +7,16 @@ package otlib.core
     import otlib.things.MetadataReader4;
     import otlib.things.MetadataReader5;
     import otlib.things.MetadataReader6;
-    import otlib.things.MetadataWriter;
-    import otlib.things.MetadataWriter6;
 
     /**
-     * Import-only helpers for classic Tibia DAT property-flag bands.
-     * PokeMyth 3.33 authoring always writes MetadataWriter6 + 17 sections.
-     * Readers 1–5 exist so Open / Open Dual can still decode 7.10–9.86 catalogs.
+     * Classic Tibia 7.10–13.10 is IMPORT-ONLY (Open / Open Dual).
+     * Native authoring always writes MetadataWriter6 + 17 DAT sections.
+     *
+     * Quarantined read stack (do not add compile/write APIs here):
+     *   MetadataReader1–5 + MetadataFlags1–5
+     *   ThingSerializer.readProperties1–5 (OBD import)
+     *   DatProfile.CLASSIC_4 + CategoryRegistry.classic4()
+     *   ThingTypeStorage.tryLoadClassicFormat
      */
     public final class LegacyVersionMigration
     {
@@ -44,37 +47,25 @@ package otlib.core
         }
 
         /**
-         * Create the MetadataReader that can decode a given version value.
-         * Version 333 uses MetadataReader6. Header section count is handled by
-         * ThingTypeStorage (17 native, 8-section v0 upgrade, or 4-section import).
+         * MetadataReader for a client version value.
+         * 333 and 10.10+ use MetadataReader6. Readers 1–5 decode 7.10–9.86 catalogs.
+         * Header section count is handled by ThingTypeStorage (17 native, 8-section v0, or 4-section import).
          */
-        public static function createLegacyReader(legacyValue:uint):MetadataReader
+        public static function createReader(versionValue:uint):MetadataReader
         {
-            if (ClientVersion.isCurrent(legacyValue))
+            if (ClientVersion.isCurrent(versionValue))
                 return new MetadataReader6();
-            if (legacyValue <= 730)
+            if (versionValue <= 730)
                 return new MetadataReader1();
-            if (legacyValue <= 750)
+            if (versionValue <= 750)
                 return new MetadataReader2();
-            if (legacyValue <= 772)
+            if (versionValue <= 772)
                 return new MetadataReader3();
-            if (legacyValue <= 854)
+            if (versionValue <= 854)
                 return new MetadataReader4();
-            if (legacyValue <= 986)
+            if (versionValue <= 986)
                 return new MetadataReader5();
             return new MetadataReader6();
-        }
-
-        /**
-         * Property-flag writer for the given version.
-         * Writer6 covers 10.10+ property flags and PokeMyth 333.
-         * Pre-10.10 catalogs use the same Writer6 wire helpers available in this tree
-         * (Readers 1–5 still decode classic property bands on load).
-         */
-        public static function createLegacyWriter(legacyValue:uint):MetadataWriter
-        {
-            // Only MetadataWriter6 is shipped; header section count is handled by ThingTypeStorage.
-            return new MetadataWriter6();
         }
     }
 }

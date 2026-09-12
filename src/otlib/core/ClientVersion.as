@@ -55,11 +55,6 @@ package otlib.core
             return signature == DAT_SIGNATURE || signature == DAT_SIGNATURE_V0;
         }
 
-        public static function isLegacy333DatSignature(signature:uint):Boolean
-        {
-            return signature == DAT_SIGNATURE_V0;
-        }
-
         public static function categoryFor(value:uint):String
         {
             if (isCurrent(value))

@@ -43,9 +43,6 @@ THE SOFTWARE.
             
             import nail.utils.isNullOrEmpty;
             
-            import mx.controls.Alert;
-            import mx.events.CloseEvent;
-            
             import otlib.core.ClientVersion;
             import otlib.core.ClientFeatures;
             import otlib.core.PokeMythContract;
@@ -79,7 +76,6 @@ THE SOFTWARE.
             private var m_serverItemsDirectoryChanged:Boolean;
             private var m_serverItemsBinaryPeer:String = OTFormat.OTB;
             private var m_attributeServer:String = PokeMythContract.DEFAULT_ATTRIBUTE_SERVER;
-            private var m_sourceVersion:Version;
             private var m_detail:uint;
             private var m_saveServerItems:Boolean = false;
             private var m_quickMode:Boolean = false;
@@ -213,15 +209,6 @@ THE SOFTWARE.
                     m_attributeServer = PokeMythContract.normalizeAttributeServer(value);
             }
 
-            public function get sourceVersion():Version
-            {
-                return m_sourceVersion;
-            }
-            public function set sourceVersion(value:Version):void
-            {
-                m_sourceVersion = value;
-            }
-            
             public function get serverItemsDirectory():File
             {
                 return m_serverItemsDirectory;
@@ -400,11 +387,6 @@ THE SOFTWARE.
                 frameGroupsCheckBox.enabled = false;
             }
 
-            private function sourceIsNew():Boolean
-            {
-                return m_sourceVersion && m_sourceVersion.isNew;
-            }
-
             private function getOfficialVersion():Version
             {
                 var list:Vector.<Version> = VersionStorage.getInstance().getByValue(ClientVersion.CURRENT);
@@ -419,8 +401,6 @@ THE SOFTWARE.
             
             private function creationCompleteHandler(event:FlexEvent):void
             {
-                if (!m_sourceVersion)
-                    m_sourceVersion = m_version;
                 m_version = getOfficialVersion();
             
                 // Pre-populate server items directory if set
@@ -517,24 +497,7 @@ THE SOFTWARE.
             
             private function confirmButtonClickHandler(event:MouseEvent):void
             {
-                var convertingToNew:Boolean = m_sourceVersion && m_sourceVersion.isLegacy && m_version && m_version.isNew;
-                if (convertingToNew)
-                {
-                    Alert.show(
-                        resourceManager.getString("strings", "compileLegacyToNewConfirm"),
-                        resourceManager.getString("strings", "warning"),
-                        Alert.YES | Alert.NO,
-                        this,
-                        confirmConvertHandler);
-                    return;
-                }
                 finishOk();
-            }
-
-            private function confirmConvertHandler(event:CloseEvent):void
-            {
-                if (event.detail == Alert.YES)
-                    finishOk();
             }
 
             private function finishOk():void

@@ -30,7 +30,8 @@ package otlib.things
     import otlib.utils.SpriteExtent;
 
     /**
-     * Reader for versions 7.10 - 7.30
+     * IMPORT-ONLY classic Tibia DAT property reader (7.10–7.30).
+     * Used by Open / Open Dual. Never used to compile.
      */
     public class MetadataReader1 extends MetadataReader
     {

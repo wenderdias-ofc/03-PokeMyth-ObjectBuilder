@@ -55,6 +55,8 @@ Adding a future DAT section means registering one definition, not rewriting swit
 
 Classic Tibia 7.10–13.10 (four-section DAT) can be **opened as a source**. Destination catalogs are always PokeMyth 3.33. Use Open Dual to copy assets into 3.33. New and Compile no longer target classic layouts.
 
+Classic READ is quarantined (`MetadataReader1–5`, `DatProfile.CLASSIC_4`, `ThingSerializer.readProperties1–5`). There is no classic WRITE / compile path.
+
 Some features:
 
 * Frame groups, extended sprites, transparency  

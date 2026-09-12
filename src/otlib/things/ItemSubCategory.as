@@ -18,6 +18,9 @@ package otlib.things
         /**
          * Dropdown rows: selectable leaves/Items plus disabled group headers.
          * countOf(key:String):uint
+         *
+         * Follow-up UX: locale labels are already "Corpses / Base" while this also
+         * inserts a disabled "Corpses" header and two-space indent. Do not redesign here.
          */
         public static function dropdownData(countOf:Function):Array
         {
@@ -65,18 +68,6 @@ package otlib.things
                     label = def ? def.name : key;
                 }
                 items.push({label: label, data: key});
-            }
-            return items;
-        }
-
-        public static function editorFilterData():Array
-        {
-            var items:Array = [{label: locale("subCategoryAll"), data: ""}];
-            var rows:Array = dropdownData(function(key:String):uint { return 0; });
-            for (var i:int = 0; i < rows.length; i++)
-            {
-                if (rows[i].enabled)
-                    items.push({label: String(rows[i].label).replace(/^\s+/, ""), data: rows[i].data});
             }
             return items;
         }

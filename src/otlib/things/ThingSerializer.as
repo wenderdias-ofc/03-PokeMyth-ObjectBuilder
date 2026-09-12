@@ -51,7 +51,7 @@ package otlib.things
         public static const LAST_FLAG:uint = 0xFF;
 
         /**
-         * Read versions 7.10 - 7.30
+         * IMPORT-ONLY: classic Tibia 7.10–7.30 property flags (DAT / OBD import).
          */
         public static function readProperties1(thing:ThingType, input:IDataInput):Boolean
         {
@@ -176,7 +176,7 @@ package otlib.things
         }
 
         /**
-         * Read versions 7.40 - 7.50
+         * IMPORT-ONLY: classic Tibia 7.40–7.50 property flags (DAT / OBD import).
          */
         public static function readProperties2(thing:ThingType, input:IDataInput):Boolean
         {
@@ -310,7 +310,7 @@ package otlib.things
         }
 
         /**
-         * Read versions 7.55 - 7.72
+         * IMPORT-ONLY: classic Tibia 7.55–7.72 property flags (DAT / OBD import).
          */
         public static function readProperties3(thing:ThingType, input:IDataInput):Boolean
         {
@@ -438,7 +438,7 @@ package otlib.things
         }
 
         /**
-         * Read versions 7.80 - 8.54
+         * IMPORT-ONLY: classic Tibia 7.80–8.54 property flags (DAT / OBD import).
          */
         public static function readProperties4(thing:ThingType, input:IDataInput):Boolean
         {
@@ -586,7 +586,7 @@ package otlib.things
         }
 
         /**
-         * Read versions 8.60 - 9.86
+         * IMPORT-ONLY: classic Tibia 8.60–9.86 property flags (DAT / OBD import).
          */
         public static function readProperties5(thing:ThingType, input:IDataInput):Boolean
         {

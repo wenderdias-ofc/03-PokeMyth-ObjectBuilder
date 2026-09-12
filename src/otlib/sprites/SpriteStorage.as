@@ -615,20 +615,10 @@ package otlib.sprites
                 stream.endian = Endian.LITTLE_ENDIAN;
                 stream.writeUnsignedInt(version.sprSignature); // Write spr signature.
 
-                // Write sprites count.
-                // 3.33 always uses extended (U32) sprite counts.
-                if (extended || ClientVersion.isCurrent(version.value))
-                {
-                    count = _spritesCount;
-                    headSize = SpriteFileSize.HEADER_U32;
-                    stream.writeUnsignedInt(count);
-                }
-                else
-                {
-                    count = _spritesCount >= 0xFFFF ? 0xFFFE : _spritesCount;
-                    headSize = SpriteFileSize.HEADER_U16;
-                    stream.writeShort(count);
-                }
+                // Native compile always writes extended (U32) sprite counts + caller SPR signature (PMSP).
+                count = _spritesCount;
+                headSize = SpriteFileSize.HEADER_U32;
+                stream.writeUnsignedInt(count);
 
                 var addressPosition:uint = stream.position;
                 var offset:uint = (count * SpriteFileSize.ADDRESS) + headSize;

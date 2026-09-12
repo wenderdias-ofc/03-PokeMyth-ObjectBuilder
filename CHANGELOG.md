@@ -1,3 +1,12 @@
+### 0.6.2
+
+Phase 1 category-system audit (no dropdown redesign):
+
+* Removed unused classic-write factory (`createLegacyWriter`, `MetadataControllerStorage` plugin registry).
+* Compile always writes native 17-section DAT + U32 SPR; dropped leftover legacy-to-new compile confirm / reload.
+* Classic 7.10–13.10 stays import-only and is quarantined on MetadataReader 1–5 / Flags 1–5 / `readProperties1–5`.
+* Unknown / 0 version values resolve to the native 17-section profile, not CLASSIC_4.
+
 ### 0.6.1
 
 Native PokeMyth 3.33 category model:

@@ -25,7 +25,7 @@ package otlib.things
     import nail.errors.AbstractClassError;
 
     /**
-     * The ThingTypeFlags6 class defines the valid constant values for the client versions 10.10 - 10.56
+     * Property-flag bytes for native PokeMyth 3.33 write and 10.10+ classic import.
      */
     public final class MetadataFlags6
     {

@@ -25,7 +25,7 @@ package otlib.things
     import otlib.geom.Direction;
 
     /**
-     * Writer for versions 10.10 - 10.56
+     * Native PokeMyth 3.33 property-flag writer (17-section DAT compile).
      */
     public class MetadataWriter6 extends MetadataWriter
     {

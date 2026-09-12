@@ -26,7 +26,8 @@ package otlib.things
     import otlib.geom.Direction;
 
     /**
-     * Reader for versions 8.60 - 9.86
+     * IMPORT-ONLY classic Tibia DAT property reader (8.60–9.86).
+     * Used by Open / Open Dual. Never used to compile.
      */
     public class MetadataReader5 extends MetadataReader
     {

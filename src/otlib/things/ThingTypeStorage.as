@@ -39,7 +39,7 @@ package otlib.things
     import otlib.core.ClientVersion;
     import otlib.core.otlib_internal;
     import otlib.core.ClientFeatures;
-    import otlib.core.MetadataControllerStorage;
+    import otlib.core.LegacyVersionMigration;
     import otlib.events.ProgressEvent;
     import otlib.resources.Resources;
     import otlib.storages.IStorage;
@@ -285,7 +285,7 @@ package otlib.things
 
             try
             {
-                var reader:MetadataReader = MetadataControllerStorage.getInstance().createReader(_currentFeatures.metadataController, version.value);
+                var reader:MetadataReader = LegacyVersionMigration.createReader(version.value);
 
                 reader.settings = _settings;
                 reader.open(file, FileMode.READ);
@@ -334,7 +334,6 @@ package otlib.things
             _missiles = new Dictionary();
             resetExtraSections();
             _upgradedFrom333v0 = false;
-            _signature = version.datSignature;
             _itemsCount = MIN_ITEM_ID;
             _outfitsCount = MIN_OUTFIT_ID;
             _npcsCount = MIN_NPC_ID;
@@ -625,7 +624,7 @@ package otlib.things
             {
                 updateThingsCount();
 
-                var writer:MetadataWriter = MetadataControllerStorage.getInstance().createWriter(compileFeatures.metadataController, ClientVersion.CURRENT);
+                var writer:MetadataWriter = new MetadataWriter6();
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
@@ -1818,6 +1817,7 @@ package otlib.things
             return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333);
         }
 
+        /** IMPORT-ONLY: 4-section classic Tibia DAT body. Never written. */
         private function loadClassicCategories(reader:MetadataReader):Boolean
         {
             return loadCategoriesFromProfile(reader, DatProfile.CLASSIC_4);
@@ -1921,6 +1921,7 @@ package otlib.things
             return false;
         }
 
+        /** IMPORT-ONLY: 4-section classic Tibia DAT. Destination catalogs are promoted after load. */
         private function tryLoadClassicFormat(reader:MetadataReader):Boolean
         {
             try

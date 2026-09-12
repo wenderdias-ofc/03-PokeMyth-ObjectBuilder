@@ -1039,13 +1039,11 @@ package
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
             // Compile always writes native PokeMyth 3.33 (17 DAT sections, PMSP).
-            var wasLegacy:Boolean = _version && !ClientVersion.isCurrent(_version.value);
             version = ClientVersion.createVersion();
             features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);
             features.attributeServer = PokeMythContract.normalizeAttributeServer(
                 features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
-            var convertingToNew:Boolean = wasLegacy;
 
             var dat:File = new File(datPath);
             var spr:File = new File(sprPath);
@@ -1161,18 +1159,7 @@ package
                     Log.warn(Resources.getString("compileUpgradeBackup"));
                 }
 
-                if (convertingToNew)
-                {
-                    var currentOtbPath:String = _items && _items.file ? _items.file.nativePath : null;
-                    loadFilesInternal(_datFile.nativePath,
-                            _sprFile.nativePath,
-                            _version,
-                            currentOtbPath,
-                            features,
-                            _knownAttributeKeys,
-                            _dualLoadInProgress || referenceLoaded);
-                }
-                else if (structureChanged)
+                if (structureChanged)
                 {
                     sendCommand(new NeedToReloadCommand(features));
                 }

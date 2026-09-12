@@ -375,12 +375,9 @@ THE SOFTWARE.
                 }
                 else
                 {
-                    items = [
-                        {key: ThingCategory.ITEM, value: ThingCategory.ITEM},
-                        {key: ThingCategory.OUTFIT, value: ThingCategory.OUTFIT},
-                        {key: ThingCategory.EFFECT, value: ThingCategory.EFFECT},
-                        {key: ThingCategory.MISSILE, value: ThingCategory.MISSILE}
-                    ];
+                    var authoring:Vector.<String> = ThingCategory.getAuthoringCategories();
+                    for (i = 0; i < authoring.length; i++)
+                        items.push({key: authoring[i], value: authoring[i]});
                 }
 
                 for (i = 0; i < items.length; i++)

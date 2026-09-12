@@ -25,7 +25,7 @@ package otlib.things
     import nail.errors.AbstractClassError;
 
     /**
-     * The ThingTypeFlags5 class defines the valid constant values for the client versions 8.60 - 9.86
+     * IMPORT-ONLY flag bytes for classic Tibia 8.60–9.86 DAT / OBD import.
      */
     public final class MetadataFlags5
     {

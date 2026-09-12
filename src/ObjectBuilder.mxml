@@ -1076,7 +1076,6 @@ THE SOFTWARE.
                 var window:CompileAssetsWindow = new CompileAssetsWindow();
                 window.directory = _settings.getLastDirectory();
                 window.filesName = isNullOrEmpty(_filesName) ? "PokeMyth" : _filesName;
-                window.sourceVersion = _version;
                 window.version = _version ? _version : ClientVersion.createVersion();
                 window.extended = _clientInfo ? _clientInfo.extended : true;
                 window.transparency = _clientInfo ? _clientInfo.transparency : false;
@@ -2593,8 +2592,7 @@ THE SOFTWARE.
             private function buildCategoryMaxIds():Object
             {
                 var map:Object = {};
-                var version:uint = _clientInfo ? _clientInfo.clientVersion : 0;
-                var list:Vector.<String> = ThingCategory.getCategoriesForVersion(version);
+                var list:Vector.<String> = ThingCategory.getAuthoringCategories();
                 for (var i:uint = 0; i < list.length; i++)
                     map[list[i]] = getCategoryMaxId(list[i]);
                 return map;
@@ -2603,8 +2601,7 @@ THE SOFTWARE.
             private function buildCategoryMinIds():Object
             {
                 var map:Object = {};
-                var version:uint = _clientInfo ? _clientInfo.clientVersion : 0;
-                var list:Vector.<String> = ThingCategory.getCategoriesForVersion(version);
+                var list:Vector.<String> = ThingCategory.getAuthoringCategories();
                 for (var i:uint = 0; i < list.length; i++)
                     map[list[i]] = getMinThingIdForCategory(list[i]);
                 return map;
