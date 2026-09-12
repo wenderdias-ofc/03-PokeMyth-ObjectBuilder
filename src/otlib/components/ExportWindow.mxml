@@ -62,7 +62,6 @@ THE SOFTWARE.
             import otlib.events.FileTextInputEvent;
             import otlib.obd.OBDVersions;
             import otlib.things.ThingCategory;
-            import otlib.things.ItemSubCategory;
             import otlib.utils.OTFormat;
             
             // --------------------------------------------------------------------------
@@ -383,8 +382,8 @@ THE SOFTWARE.
 
                 for (i = 0; i < items.length; i++)
                 {
-                    var catLabel:String = ItemSubCategory.displayLabel(String(items[i].key), true);
-                    items[i].label = catLabel && catLabel.length > 0 ? catLabel : String(items[i].key);
+                    var catLabel:String = resourceManager.getString("strings", String(items[i].key));
+                    items[i].label = catLabel ? catLabel : String(items[i].key);
                 }
 
                 categoryDropDownList.dataProvider = new ArrayList(items);
@@ -398,8 +397,8 @@ THE SOFTWARE.
                     return String(item.label);
                 if (item.key)
                 {
-                    var tr:String = ItemSubCategory.displayLabel(String(item.key), true);
-                    return tr && tr.length > 0 ? tr : String(item.key);
+                    var tr:String = resourceManager.getString("strings", String(item.key));
+                    return tr ? tr : String(item.key);
                 }
                 return "";
             }

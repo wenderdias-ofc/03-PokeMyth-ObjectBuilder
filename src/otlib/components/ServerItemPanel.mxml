@@ -493,7 +493,7 @@
 
                 var newClientId:uint = uint(clientIdStepper.value);
                 _editing.clientId = newClientId;
-                if (datCategoryDropDown && datCategoryDropDown.selectedItem && datCategoryDropDown.selectedItem.data)
+                if (datCategoryDropDown && datCategoryDropDown.selectedItem)
                     _editing.datCategory = String(datCategoryDropDown.selectedItem.data);
                 _editing.name = nameInput.text;
 
@@ -680,7 +680,7 @@
             {
                 if (!_editing || !_editing.hasEntry)
                     return;
-                if (datCategoryDropDown && datCategoryDropDown.selectedItem && datCategoryDropDown.selectedItem.data)
+                if (datCategoryDropDown && datCategoryDropDown.selectedItem)
                     _editing.datCategory = String(datCategoryDropDown.selectedItem.data);
 
                 var cat:String = _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
@@ -709,7 +709,7 @@
                 if (!datCategoryDropDown)
                     return;
                 if (!datCategoryDropDown.dataProvider)
-                    datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.dropdownData(null));
+                    datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.moveMenuData());
                 var want:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
                 var dp:ArrayList = datCategoryDropDown.dataProvider as ArrayList;
                 if (!dp)
@@ -868,7 +868,8 @@
 
     <s:HGroup width="100%" verticalAlign="middle" gap="10">
         <s:Label text="@Resource(key='datCategory', bundle='strings')" fontWeight="bold"/>
-        <otlib:ItemFamilyPicker id="datCategoryDropDown" width="240" height="22"
+        <s:DropDownList id="datCategoryDropDown" width="240" height="22"
+            labelField="label"
             change="datCategoryChangeHandler(event)"/>
     </s:HGroup>
 

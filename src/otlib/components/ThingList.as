@@ -866,23 +866,6 @@ package otlib.components
                         var info:Object = groups[i];
                         if (!info)
                             continue;
-
-                        var kind:String = info.kind ? String(info.kind) : "";
-                        if (kind == "separator")
-                        {
-                            sub.addItem(new NativeMenuItem("", true));
-                            continue;
-                        }
-                        if (kind == "header" || info.enabled === false)
-                        {
-                            if (sub.numItems > 0)
-                                sub.addItem(new NativeMenuItem("", true));
-                            var header:NativeMenuItem = new NativeMenuItem(String(info.label));
-                            header.enabled = false;
-                            sub.addItem(header);
-                            continue;
-                        }
-
                         var item:NativeMenuItem = new NativeMenuItem(String(info.label));
                         item.data = ThingListEvent.MOVE_TO_SUBCATEGORY + ":" + String(info.data);
                         item.addEventListener(Event.SELECT, moveToSubcategorySelectHandler);

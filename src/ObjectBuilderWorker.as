@@ -159,7 +159,6 @@ package
     import otlib.things.DatProfile;
     import otlib.things.FrameGroupType;
     import otlib.things.ThingCategory;
-    import otlib.things.ItemSubCategory;
     import otlib.things.ThingData;
     import otlib.things.ThingProperty;
     import otlib.things.ThingType;
@@ -4909,12 +4908,6 @@ package
 
         private function toLocale(bundle:String, plural:Boolean = false):String
         {
-            if (!plural && ThingCategory.getCategory(bundle))
-            {
-                var qualified:String = ItemSubCategory.displayLabel(bundle, true);
-                if (qualified && qualified.length > 0)
-                    return qualified.toLowerCase();
-            }
             var key:String = bundle + (plural ? "s" : "");
             var value:String = Resources.getString(key);
             if (!value)

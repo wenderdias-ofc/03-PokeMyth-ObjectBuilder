@@ -44,7 +44,6 @@ package otlib.components.renders
     import otlib.core.otlib_internal;
     import otlib.things.ThingType;
     import otlib.things.ThingCategory;
-    import otlib.things.ItemSubCategory;
     import otlib.utils.ThingListItem;
     import flash.events.MouseEvent;
 
@@ -220,7 +219,7 @@ package otlib.components.renders
                 var prefix:String = "";
                 if (thing.category && ThingCategory.isItemFamilyLeaf(thing.category))
                 {
-                    var catLabel:String = ItemSubCategory.displayLabel(thing.category, true);
+                    var catLabel:String = resourceManager.getString("strings", thing.category);
                     if (!catLabel)
                         catLabel = thing.category;
                     prefix = catLabel + " ";

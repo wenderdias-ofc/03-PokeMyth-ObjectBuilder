@@ -1,12 +1,3 @@
-### 0.6.3
-
-Item-family category picker:
-
-* Replaced the slash-indented ComboBox list with a hierarchical picker: group headers vs first-class DAT leaves.
-* Each selectable leaf shows count, own-ID badge (`IDs 1+` / `IDs 100+`), and DAT section index.
-* Locale leaf names are short (`Base`, `Shiny`); qualified `Group · Leaf` is used in titles, Find, Export, and the closed button.
-* Dual-mode / reference panes share `ItemFamilyPicker`. Move-to-subcategory menu uses the same header/leaf grouping.
-
 ### 0.6.2
 
 Phase 1 category-system audit (no dropdown redesign):

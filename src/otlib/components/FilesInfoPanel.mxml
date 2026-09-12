@@ -56,7 +56,6 @@ THE SOFTWARE.
             import otlib.things.DatProfile;
             import otlib.things.FrameGroupType;
             import otlib.things.ThingCategory;
-            import otlib.things.ItemSubCategory;
             import otlib.things.ThingData;
             import otlib.things.ThingType;
             import otlib.utils.ClientInfo;
@@ -311,7 +310,7 @@ THE SOFTWARE.
 
             private function categoryLabel(key:String):String
             {
-                var label:String = ItemSubCategory.displayLabel(key, true);
+                var label:String = resourceManager.getString("strings", key);
                 if (label && label.length > 0)
                     return label;
                 return shortCategoryName(key);

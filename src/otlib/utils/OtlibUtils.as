@@ -35,7 +35,6 @@ package otlib.utils
     import otlib.resources.Resources;
     import otlib.things.BindableThingType;
     import otlib.things.FrameGroupType;
-    import otlib.things.ItemSubCategory;
     import otlib.things.ThingCategory;
     import otlib.things.ThingType;
 
@@ -60,9 +59,9 @@ package otlib.utils
             if (!key)
                 return "";
 
-            var label:String = ItemSubCategory.displayLabel(key, true);
-            if (label && label.length > 0)
-                return label;
+            var tr:String = Resources.getString(key);
+            if (tr && tr.length > 0)
+                return tr;
 
             return ThingCategory.displayName(key);
         }
