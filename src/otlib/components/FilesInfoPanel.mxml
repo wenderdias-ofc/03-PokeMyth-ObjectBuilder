@@ -280,6 +280,8 @@ THE SOFTWARE.
             protected function creationCompleteHandler(event:FlexEvent):void
             {
                 m_versions = IObjectBuilder(FlexGlobals.topLevelApplication).versionStorage;
+                if (m_selectedData)
+                    setSelectedThing(m_selectedData);
             }
 
             private function datSectionCount(info:ClientInfo):uint
