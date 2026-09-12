@@ -84,8 +84,10 @@ package otlib.things
          */
         public static function applyOpenListHeight(dropDownList:*):void
         {
-            if (dropDownList && dropDownList.dropDown)
-                dropDownList.dropDown.maxHeight = DROPDOWN_MAX_HEIGHT;
+            if (!dropDownList || !dropDownList.dropDown)
+                return;
+            dropDownList.dropDown.maxHeight = DROPDOWN_MAX_HEIGHT;
+            dropDownList.dropDown.invalidateSize();
         }
 
         private static function dropdownLeafLabel(key:String, def:CategoryDefinition, grouped:Boolean):String
