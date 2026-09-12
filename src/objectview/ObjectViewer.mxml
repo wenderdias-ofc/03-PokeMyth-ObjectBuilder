@@ -350,7 +350,7 @@ THE SOFTWARE.
                                 resourceManager.getString("strings", "name"),
                                 FileUtil.getName(file),
                                 resourceManager.getString("strings", "type"),
-                                resourceManager.getString("strings", thingData.category),
+                                OtlibUtils.toLocale(thingData.category),
                                 resourceManager.getString("strings", "client"),
                                 (thingData.clientVersion / 100).toString(),
                                 "OBD",

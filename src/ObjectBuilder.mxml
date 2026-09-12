@@ -201,6 +201,7 @@ THE SOFTWARE.
             import otlib.components.ListBase;
             import otlib.components.SpriteList;
             import otlib.components.ThingList;
+            import otlib.components.ItemFamilyPicker;
             import ob.components.ChangeCategoryWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
@@ -2201,7 +2202,7 @@ THE SOFTWARE.
                     _copiedThingData = thingData;
                     _copiedThingType = thingData.thing.clone();
                     setClipboardFlag("hasClipboardObject", true);
-                    appendLog(StringUtil.format(resourceManager.getString('strings', 'objectCopied'), resourceManager.getString('strings', thingData.category), thingData.id));
+                    appendLog(StringUtil.format(resourceManager.getString('strings', 'objectCopied'), OtlibUtils.toLocale(thingData.category), thingData.id));
                 }
             
                 if (_pendingEditThing)
@@ -2748,8 +2749,9 @@ THE SOFTWARE.
 
                     if (objectListGroupBox)
                     {
-                        var titleKey:String = ThingCategory.isItemFamilyLeaf(category) ? category : category + "s";
-                        objectListGroupBox.label = resourceManager.getString("strings", titleKey);
+                        objectListGroupBox.label = ThingCategory.isItemFamilyLeaf(category)
+                            ? ItemSubCategory.displayLabel(category, true)
+                            : resourceManager.getString("strings", category + "s");
                     }
                     updateSubCategoryVisibility();
                 }
@@ -3989,8 +3991,7 @@ THE SOFTWARE.
                     thingPreview.setGroupLabel(null);
                     return;
                 }
-                var label:String = resourceManager.getString("strings", data.category);
-                thingPreview.setGroupLabel(label);
+                thingPreview.setGroupLabel(ItemSubCategory.displayLabel(data.category, true));
             }
 
             private function countOfSubCategory(key:String):uint
@@ -4005,17 +4006,7 @@ THE SOFTWARE.
                 var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
                 var want:String = ThingCategory.isItemFamily(currentCategory) ? currentCategory : ThingCategory.ITEM;
-                var idx:int = 0;
-                for (var i:int = 0; i < items.length; i++)
-                {
-                    if (items[i].enabled && String(items[i].data) == want)
-                    {
-                        idx = i;
-                        break;
-                    }
-                }
-                subCategoryDropDown.selectedIndex = idx;
-                _subCategoryDropIndex = idx;
+                _subCategoryDropIndex = subCategoryDropDown.selectKey(want);
             }
 
             private function updateSubCategoryVisibility():void
@@ -4033,7 +4024,7 @@ THE SOFTWARE.
                 if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
                     return;
                 var item:Object = subCategoryDropDown.selectedItem;
-                if (!item.enabled || !item.data)
+                if (!ItemFamilyPicker.isSelectable(item))
                 {
                     subCategoryDropDown.selectedIndex = _subCategoryDropIndex;
                     return;
@@ -5220,7 +5211,7 @@ THE SOFTWARE.
                     _copiedThingType = thingData.thing.clone();
 
                     setClipboardFlag("hasClipboardObject", true);
-                    appendLog(StringUtil.format(resourceManager.getString('strings', 'objectCopied'), resourceManager.getString('strings', thingData.category), thingData.id));
+                    appendLog(StringUtil.format(resourceManager.getString('strings', 'objectCopied'), OtlibUtils.toLocale(thingData.category), thingData.id));
                 }
                 else
                 {
@@ -5299,7 +5290,7 @@ THE SOFTWARE.
             
                 _copiedThingType = thing.clone();
                 setClipboardFlag("hasClipboardProperties", true);
-                appendLog(StringUtil.format(resourceManager.getString('strings', 'propertiesCopied'), resourceManager.getString('strings', thing.category), thing.id));
+                appendLog(StringUtil.format(resourceManager.getString('strings', 'propertiesCopied'), OtlibUtils.toLocale(thing.category), thing.id));
             }
             
             public function pastePropertiesFromClipboard(targets:Vector.<ThingType>):void
@@ -5327,7 +5318,7 @@ THE SOFTWARE.
                         {
                             sendCommand(new PasteThingDataCommand(target.id, target.category, _copiedThingType, ThingListEvent.PASTE_PROPERTIES));
                         }
-                        appendLog(StringUtil.format(resourceManager.getString('strings', 'propertiesPasted'), resourceManager.getString('strings', targets[0].category), _copiedThingType.id, targets.length > 1 ? targets.length + " items" : targets[0].id));
+                        appendLog(StringUtil.format(resourceManager.getString('strings', 'propertiesPasted'), OtlibUtils.toLocale(targets[0].category), _copiedThingType.id, targets.length > 1 ? targets.length + " items" : targets[0].id));
                     }
                 }
             }
@@ -5344,7 +5335,7 @@ THE SOFTWARE.
             
                 _copiedPatternsThingType = thing.clone();
                 setClipboardFlag("hasClipboardPatterns", true);
-                appendLog(StringUtil.format(resourceManager.getString('strings', 'patternsCopied'), resourceManager.getString('strings', thing.category), thing.id));
+                appendLog(StringUtil.format(resourceManager.getString('strings', 'patternsCopied'), OtlibUtils.toLocale(thing.category), thing.id));
             }
             
             public function pastePatternsFromClipboard(targets:Vector.<ThingType>):void
@@ -5372,7 +5363,7 @@ THE SOFTWARE.
                         {
                             sendCommand(new PasteThingDataCommand(target.id, target.category, _copiedPatternsThingType, ThingListEvent.PASTE_PATTERNS));
                         }
-                        appendLog(StringUtil.format(resourceManager.getString('strings', 'patternsPasted'), resourceManager.getString('strings', targets[0].category), _copiedPatternsThingType.id, targets.length > 1 ? targets.length + " items" : targets[0].id));
+                        appendLog(StringUtil.format(resourceManager.getString('strings', 'patternsPasted'), OtlibUtils.toLocale(targets[0].category), _copiedPatternsThingType.id, targets.length > 1 ? targets.length + " items" : targets[0].id));
                     }
                 }
             }
@@ -5402,7 +5393,7 @@ THE SOFTWARE.
 
                 setClipboardFlag("hasClipboardAttributes", true);
 
-                appendLog(StringUtil.format(resourceManager.getString('strings', 'attributesCopied'), resourceManager.getString('strings', thing.category), thing.id));
+                appendLog(StringUtil.format(resourceManager.getString('strings', 'attributesCopied'), OtlibUtils.toLocale(thing.category), thing.id));
             }
 
             public function pasteAttributesFromClipboard(targets:Vector.<ThingType>):void
@@ -5443,7 +5434,7 @@ THE SOFTWARE.
                         {
                             sendCommand(new PasteThingDataCommand(target.id, target.category, sourceThing, ThingListEvent.PASTE_ATTRIBUTES));
                         }
-                        appendLog(StringUtil.format(resourceManager.getString('strings', 'attributesPasted'), resourceManager.getString('strings', targets[0].category), _copiedAttributesSourceId, targets.length > 1 ? targets.length + " items" : targets[0].id));
+                        appendLog(StringUtil.format(resourceManager.getString('strings', 'attributesPasted'), OtlibUtils.toLocale(targets[0].category), _copiedAttributesSourceId, targets.length > 1 ? targets.length + " items" : targets[0].id));
                     }
                 }
             }
@@ -5588,9 +5579,8 @@ THE SOFTWARE.
 
                     <s:HGroup id="subCategoryRow" width="100%" paddingLeft="5" paddingRight="5"
                         verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
-                        <s:DropDownList id="subCategoryDropDown"
+                        <otlib:ItemFamilyPicker id="subCategoryDropDown"
                             width="100%" height="22"
-                            labelField="label"
                             change="subCategoryChangeHandler(event)"/>
                     </s:HGroup>
 

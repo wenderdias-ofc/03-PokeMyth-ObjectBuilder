@@ -59,6 +59,7 @@
 
             import otlib.assets.Assets;
             import otlib.components.ThingList;
+            import otlib.components.ItemFamilyPicker;
             import otlib.core.ClientVersion;
             import otlib.events.ThingListEvent;
             import otlib.things.ThingCategory;
@@ -734,7 +735,7 @@
                     previewPanel.setGroupLabel(null);
                     return;
                 }
-                previewPanel.setGroupLabel(resourceManager.getString("strings", _category));
+                previewPanel.setGroupLabel(ItemSubCategory.displayLabel(_category, true));
             }
 
             private function countOfSubCategory(key:String):uint
@@ -759,17 +760,7 @@
                 var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
                 var want:String = ThingCategory.isItemFamily(_category) ? _category : ThingCategory.ITEM;
-                var idx:int = 0;
-                for (var i:int = 0; i < items.length; i++)
-                {
-                    if (items[i].enabled && String(items[i].data) == want)
-                    {
-                        idx = i;
-                        break;
-                    }
-                }
-                subCategoryDropDown.selectedIndex = idx;
-                _subCategoryDropIndex = idx;
+                _subCategoryDropIndex = subCategoryDropDown.selectKey(want);
             }
 
             private function updateSubCategoryVisibility():void
@@ -787,7 +778,7 @@
                 if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
                     return;
                 var item:Object = subCategoryDropDown.selectedItem;
-                if (!item.enabled || !item.data)
+                if (!ItemFamilyPicker.isSelectable(item))
                 {
                     subCategoryDropDown.selectedIndex = _subCategoryDropIndex;
                     return;
@@ -795,6 +786,8 @@
                 _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
                 _category = String(item.data);
                 updateStepperBounds();
+                if (idStepper)
+                    idStepper.value = idStepper.minimum;
                 dispatchEvent(new Event("subCategoryChanged"));
                 dispatchEvent(new Event("categoryChanged"));
                 dispatchEvent(new Event("pageRequested"));
@@ -838,9 +831,8 @@
 
         <s:HGroup id="subCategoryRow" width="100%" paddingLeft="5" paddingRight="5"
             verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
-            <s:DropDownList id="subCategoryDropDown"
+            <otlib:ItemFamilyPicker id="subCategoryDropDown"
                 width="100%" height="22"
-                labelField="label"
                 change="subCategoryChangeHandler(event)"/>
         </s:HGroup>
 

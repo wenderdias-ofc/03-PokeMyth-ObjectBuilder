@@ -81,6 +81,7 @@ THE SOFTWARE.
             import otlib.sprites.SpriteData;
             import otlib.things.BindableThingType;
             import otlib.things.ThingCategory;
+            import otlib.things.ItemSubCategory;
             import otlib.things.FrameGroupType;
             import otlib.things.ThingProperty;
             import otlib.things.ThingType;
@@ -250,7 +251,7 @@ THE SOFTWARE.
                 successFindLabel.text = resourceManager.getString(
                         "strings",
                         "successFind",
-                        [length, resourceManager.getString("strings", category + (length == 1 ? "" : "s"))]);
+                        [length, ItemSubCategory.displayLabel(category, true)]);
             }
             
             private function getCurrentCategory():String
@@ -270,7 +271,7 @@ THE SOFTWARE.
                 var list:Vector.<String> = ThingCategory.getAuthoringCategories();
                 var labels:Array = [];
                 for (var i:uint = 0; i < list.length; i++)
-                    labels.push(resourceManager.getString("strings", list[i]));
+                    labels.push(ItemSubCategory.displayLabel(list[i], true));
 
                 categoryDropDownList.dataProvider = new ArrayList(labels);
                 categoryDropDownList.selectedIndex = 0;

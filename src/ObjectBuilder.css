@@ -115,6 +115,10 @@ s|DropDownList {
     skinClass: ClassReference("com.mignari.skins.DropDownListSkin");
 }
 
+otlib|ItemFamilyPicker {
+    skinClass: ClassReference("com.mignari.skins.DropDownListSkin");
+}
+
 s|HScrollBar {
     skinClass: ClassReference("com.mignari.skins.HScrollBarSkin");
 }

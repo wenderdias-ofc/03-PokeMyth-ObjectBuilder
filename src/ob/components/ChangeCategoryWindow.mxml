@@ -117,6 +117,8 @@ THE SOFTWARE.
                 var leaves:Array = ItemSubCategory.moveMenuData();
                 for (i = 0; i < leaves.length; i++)
                 {
+                    if (!leaves[i] || !leaves[i].data)
+                        continue;
                     var key:String = String(leaves[i].data);
                     if (!seen[key])
                     {

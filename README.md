@@ -13,7 +13,7 @@ Lua keys are always camelCase. C++ enums (`LOOK_CATEGORY_CORPSE_BASE`, `ThingCat
 
 ### Official profile — Version 3.33 (333)
 
-Native wire format. **17 DAT sections** (order fixed). Section 0 (Item) remains the map/shop default. Item-family leaves (8–16) are subcategories under Items in the UI; they are still their own DAT sections.
+Native wire format. **17 DAT sections** (order fixed). Section 0 (Item) remains the map/shop default. Item-family leaves (8–16) appear under Items as first-class picker rows (own DAT section and client ID space).
 
 0. Item (`item`) — maps, shop/use/equip until those packets grow a category byte  
 1. Outfit (`outfit`)  
