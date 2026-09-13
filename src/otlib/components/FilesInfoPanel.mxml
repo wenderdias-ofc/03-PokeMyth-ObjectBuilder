@@ -286,10 +286,6 @@ THE SOFTWARE.
 
             private function datSectionCount(info:ClientInfo):uint
             {
-                if (!PokeMythContract.isCurrent(info.clientVersion))
-                    return PokeMythContract.CLASSIC_DAT_SECTION_COUNT;
-                if (!info.migratedFrom2533 && info.datSignature == PokeMythContract.DAT_SIGNATURE_PREV)
-                    return PokeMythContract.DAT_SECTION_COUNT_PREV;
                 return PokeMythContract.DAT_SECTION_COUNT;
             }
 
@@ -316,9 +312,6 @@ THE SOFTWARE.
             private function shortCategoryName(key:String):String
             {
                 var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, key);
-                if (def)
-                    return def.name;
-                def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, key);
                 return def ? def.name : key;
             }
 

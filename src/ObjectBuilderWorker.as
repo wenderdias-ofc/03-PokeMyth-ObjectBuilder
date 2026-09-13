@@ -144,7 +144,6 @@ package
     import otlib.core.ClientFeatures;
     import otlib.core.ClientVersion;
     import otlib.core.PokeMythContract;
-    import otlib.core.LegacyVersionMigration;
     import otlib.events.ProgressEvent;
     import otlib.loaders.PathHelper;
     import otlib.loaders.SpriteDataLoader;
@@ -204,9 +203,6 @@ package
         private var _pendingRefVersion:Version;
         private var _pendingRefFeatures:ClientFeatures;
         private var _dualLoadInProgress:Boolean;
-        private var _refExtendedRetried:Boolean;
-        private var _refImprovedAnimRetried:Boolean;
-        private var _refFeaturesLegacyRetried:Boolean;
         private var _errorMessage:String;
         private var _compiled:Boolean;
         private var _isTemporary:Boolean;
@@ -220,7 +216,6 @@ package
         private var _refThingListFilterMode:uint = 0;
         private var _refThingListFilterIds:Vector.<uint> = null;
         private var _settings:ObjectBuilderSettings;
-        private var _showCompileUpgradeNotice:Boolean;
 
         public function get referenceLoaded():Boolean
         {
@@ -524,7 +519,7 @@ package
             unloadFilesCallback();
 
             _version = ClientVersion.createVersion();
-            _features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
+            _features = features ? features.clone() : ClientFeatures.forCurrent();
             _features.applyVersionDefaults(ClientVersion.CURRENT);
             _features.attributeServer = PokeMythContract.normalizeAttributeServer(
                 _features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
@@ -596,24 +591,13 @@ package
             _datFile = isNullOrEmpty(datPath) ? null : new File(datPath);
             _sprFile = new File(sprPath);
             _version = version;
-            _features = features ? features.clone() : new ClientFeatures();
+            _features = features ? features.clone() : ClientFeatures.forCurrent();
             if (knownAttributes)
                 _knownAttributeKeys = knownAttributes;
-            // Only force modern defaults when already on official 333.
-            // Legacy loads keep ClientInfoLoader feature bands for correct DAT/SPR readers.
-            if (_version.value == ClientVersion.CURRENT)
-                _features.applyVersionDefaults(_version.value);
-
-            if (_version && ClientVersion.isCurrent(_version.value))
-            {
-                _features.attributeServer = PokeMythContract.normalizeAttributeServer(
-                    _features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
-                _attributeRegistry.loadServer(_features.attributeServer);
-            }
-            else
-            {
-                _features.attributeServer = null;
-            }
+            _features.applyVersionDefaults(ClientVersion.CURRENT);
+            _features.attributeServer = PokeMythContract.normalizeAttributeServer(
+                _features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
+            _attributeRegistry.loadServer(_features.attributeServer);
 
             createStorage();
 
@@ -663,29 +647,6 @@ package
             }
         }
 
-        /**
-         * After dest DAT/SPR have been read with their on-disk feature bands,
-         * switch the in-memory catalog to native 36-section PokeMyth 333.
-         * ITEM section ids stay put. Reference catalogs are not promoted.
-         */
-        private function promoteDestinationToPokeMyth333():void
-        {
-            if (!_things || !_things.loaded)
-                return;
-            if (!_things.promoteToPokeMyth333())
-                return;
-
-            _version = _things.version;
-            var promotedServer:String = PokeMythContract.normalizeAttributeServer(
-                _features && _features.attributeServer
-                    ? _features.attributeServer
-                    : PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
-            _features = LegacyVersionMigration.featuresForCurrent();
-            _features.attributeServer = promotedServer;
-            _attributeRegistry.loadServer(_features.attributeServer);
-            Log.info("Destination catalog promoted to PokeMyth 3.33 (36 DAT sections, 0x504D2433). Compile to write native assets.");
-        }
-
         private function loadDualFilesCallback(destDatPath:String,
                 destSprPath:String,
                 destVersion:Version,
@@ -717,10 +678,6 @@ package
                 clearPendingReferenceParams();
                 unloadReferenceInternal(false);
                 unloadDestinationOnly();
-
-                _refExtendedRetried = false;
-                _refImprovedAnimRetried = false;
-                _refFeaturesLegacyRetried = false;
 
                 _pendingRefDatPath = isNullOrEmpty(refDatPath) ? null : refDatPath;
                 _pendingRefSprPath = refSprPath;
@@ -847,23 +804,21 @@ package
             if (!_refFeatures)
                 _refFeatures = new ClientFeatures();
 
-            var isOfficial333:Boolean = (ClientVersion.isPokeMythDatSignature(datSignature) &&
-                    sprSignature == ClientVersion.SPR_SIGNATURE);
+            if (datSignature != 0 && datSignature != ClientVersion.DAT_SIGNATURE)
+            {
+                failReferenceLoad(Resources.getString(
+                    "datSignatureRejected",
+                    datSignature.toString(16).toUpperCase()));
+                return false;
+            }
 
-            // Only apply band defaults when UI did not supply a usable feature set
-            // (all-false with no transparency often means empty/default constructor).
             var uiLooksEmpty:Boolean = !_refFeatures.extended
                     && !_refFeatures.improvedAnimations
                     && !_refFeatures.frameGroups
                     && !_refFeatures.transparency;
 
             if (uiLooksEmpty)
-            {
-                if (isOfficial333 || ClientVersion.isCurrent(_refVersion.value))
-                    _refFeatures = LegacyVersionMigration.featuresForCurrent();
-                else
-                    _refFeatures = LegacyVersionMigration.featuresForLegacy(_refVersion.value);
-            }
+                _refFeatures = ClientFeatures.forCurrent();
 
             Log.info("Client 1 (Referência) resolved version=" + _refVersion.valueStr
                     + " extended=" + _refFeatures.extended
@@ -934,50 +889,6 @@ package
             sendCommand(new DualLoadStatusCommand(DualLoadStatusCommand.COMPLETE));
         }
 
-        private function retryReferenceDatLoad(progressLabel:String):Boolean
-        {
-            if (_refThings)
-            {
-                _refThings.removeEventListener(StorageEvent.LOAD, refStorageLoadHandler);
-                _refThings.removeEventListener(ErrorEvent.ERROR, refThingsErrorHandler);
-                _refThings.unload();
-                _refThings = null;
-            }
-
-            _refThings = new ThingTypeStorage(_settings);
-            _refThings.addEventListener(StorageEvent.LOAD, refStorageLoadHandler);
-            _refThings.addEventListener(ErrorEvent.ERROR, refThingsErrorHandler);
-
-            sendCommand(new ProgressCommand(ProgressBarID.METADATA, 0, 2, progressLabel));
-            try
-            {
-                if (_refDatFile)
-                    _refThings.load(_refDatFile, _refVersion, _refFeatures);
-                else
-                    _refThings.createNew(_refVersion, _refFeatures);
-            }
-            catch (error:Error)
-            {
-                failReferenceLoad(error.message);
-                return false;
-            }
-
-            if (!_refThings || !_refThings.loaded)
-                return false;
-
-            sendCommand(new ProgressCommand(ProgressBarID.METADATA, 1, 2, "Loading Reference SPR"));
-            try
-            {
-                _refSprites.load(_refSprFile, _refVersion, _refFeatures);
-            }
-            catch (sprError:Error)
-            {
-                failReferenceLoad(sprError.message);
-                return false;
-            }
-            return true;
-        }
-
         private function clearPendingReferenceParams():void
         {
             _pendingRefDatPath = null;
@@ -1040,7 +951,7 @@ package
 
             // Compile always writes native PokeMyth 3.33 (36 DAT sections, PMSP, 0x504D2433).
             version = ClientVersion.createVersion();
-            features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
+            features = features ? features.clone() : ClientFeatures.forCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);
             features.attributeServer = PokeMythContract.normalizeAttributeServer(
                 features.attributeServer || PokeMythContract.DEFAULT_ATTRIBUTE_SERVER);
@@ -1049,20 +960,8 @@ package
             var spr:File = new File(sprPath);
             var structureChanged:Boolean = _features.differs(features);
 
-            var wasUpgrade:Boolean = _things && _things.migratedFrom2533;
-
             if (otbLoaded && _items && _items.changed)
                 saveServerItems = true;
-
-            if (wasUpgrade)
-            {
-                backupAsBak333(_datFile);
-                backupAsBak333(_sprFile);
-                backupAsBak333(dat);
-                backupAsBak333(spr);
-                if (saveServerItems && _items && _items.file)
-                    backupAsBak333(_items.file);
-            }
 
             // Update attribute server in registry using the features passed to compile
             if (features.attributeServer)
@@ -1152,13 +1051,6 @@ package
                 clientCompileComplete();
                 hideOverlay = false;
 
-                if (wasUpgrade)
-                {
-                    _showCompileUpgradeNotice = true;
-                    sendClientInfo();
-                    Log.warn(Resources.getString("compileUpgradeBackup"));
-                }
-
                 if (structureChanged)
                 {
                     sendCommand(new NeedToReloadCommand(features));
@@ -1174,23 +1066,6 @@ package
             {
                 if (hideOverlay)
                     sendCommand(new HideProgressBarCommand(ProgressBarID.METADATA));
-            }
-        }
-
-        private function backupAsBak333(file:File):void
-        {
-            if (!file || !file.exists)
-                return;
-            try
-            {
-                var bak:File = new File(file.nativePath + ".bak333");
-                if (bak.exists)
-                    return;
-                file.copyTo(bak, false);
-            }
-            catch (error:Error)
-            {
-                Log.warn("Could not write .bak333 for " + file.nativePath + ": " + error.message);
             }
         }
 
@@ -4366,9 +4241,6 @@ package
                 }
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();
-                info.migratedFrom2533 = _things.migratedFrom2533;
-                info.showCompileUpgradeNotice = _showCompileUpgradeNotice;
-                _showCompileUpgradeNotice = false;
 
                 if (_datFile)
                 {
@@ -4960,10 +4832,7 @@ package
             if (event.target == _things || event.target == _sprites)
             {
                 if (_things.loaded && _sprites.loaded)
-                {
-                    promoteDestinationToPokeMyth333();
                     clientLoadComplete();
-                }
             }
         }
 
@@ -5004,44 +4873,6 @@ package
 
         protected function refThingsErrorHandler(event:ErrorEvent):void
         {
-            // Probe feature flags that commonly differ between OTFI and version-band defaults.
-            if (!_refThings.loaded && !_refImprovedAnimRetried && _refFeatures)
-            {
-                _refImprovedAnimRetried = true;
-                _refFeatures = _refFeatures.clone();
-                _refFeatures.improvedAnimations = !_refFeatures.improvedAnimations;
-                Log.info("Retrying Client 1 (Referência) DAT with improvedAnimations="
-                        + _refFeatures.improvedAnimations + "...");
-                retryReferenceDatLoad("Loading Reference DAT (improvedAnimations probe)");
-                return;
-            }
-
-            if (!_refThings.loaded && !_refExtendedRetried && _refFeatures)
-            {
-                _refExtendedRetried = true;
-                _refFeatures = _refFeatures.clone();
-                _refFeatures.extended = !_refFeatures.extended;
-                Log.info("Retrying Client 1 (Referência) DAT with extended="
-                        + _refFeatures.extended + "...");
-                retryReferenceDatLoad("Loading Reference DAT (extended probe)");
-                return;
-            }
-
-            if (!_refThings.loaded
-                    && !_refFeaturesLegacyRetried
-                    && _refVersion
-                    && !ClientVersion.isCurrent(_refVersion.value))
-            {
-                _refFeaturesLegacyRetried = true;
-                var preserveTransparency:Boolean = _refFeatures ? _refFeatures.transparency : false;
-                _refFeatures = LegacyVersionMigration.featuresForLegacy(_refVersion.value);
-                _refFeatures.transparency = preserveTransparency;
-                Log.info("Retrying Client 1 (Referência) DAT with featuresForLegacy("
-                        + _refVersion.value + ")...");
-                retryReferenceDatLoad("Loading Reference DAT (legacy features retry)");
-                return;
-            }
-
             failReferenceLoad(event.text);
         }
 

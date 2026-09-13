@@ -1,11 +1,20 @@
+### 0.6.6
+
+**Current contract:** Object Builder is native-only. It opens and writes **only** DAT `0x504D2433` (36 sections, ids 0–35). There is no migrate-read of `0x504D2533`, no classic Tibia 4-section import, and no `CLASSIC_4` / `LegacyVersionMigration` load path. Opening any other signature fails with a clear error.
+
+* Removed `Dat2533Migration` and the 37-section `0x504D2533` migrate-read (including OTB attr `0x2E` remap).
+* Removed `DatProfile.CLASSIC_4`, `CategoryRegistry.classic4()`, MetadataReader/Flags 1–5, and `ThingSerializer.readProperties1–5`.
+* Removed `LegacyVersionMigration`. `versions.xml` lists only PokeMyth 3.33. Open Dual remains for two native 3.33 catalogs.
+* CategoryNode v1.1 UI, Move to Subcategory, Sprites Optimizer, and Server Items sync are unchanged.
+
 ### 0.6.5
 
 * CategoryNode v1.1: native write `0x504D2433` (**36** DAT sections, ids 0–35). No `corpseRegional`. No `corpseMega`.
-* Migrate-read previous user DAT `0x504D2533` (37): drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, compile writes 2433. OTB attr `0x2E` remaps with the DAT.
-* Reject `0x504D1333` / `0x504D0333` (classic/old 3.33 migrate paths and version-list entries removed).
+* *(Superseded in 0.6.6.)* Migrate-read previous user DAT `0x504D2533` (37): drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, compile writes 2433. OTB attr `0x2E` remaps with the DAT.
+* *(Superseded in 0.6.6.)* Reject `0x504D1333` / `0x504D0333` (classic/old 3.33 migrate paths and version-list entries removed).
 * Protocol revision **5** is Server/OTClient; Object Builder documents 2433.
 * Corpses UI order: Base, Shiny, Alolan, Galarian, Hisuian, Paldean, Original. Evo stones: Base Stone, Shiny Stone, Mega Stone.
-* Breadcrumb / title shows the real path (`Corpses / Alolan`, `Items / All`, `Skins`). Items Legacy → All. `effectPokeball` → Pokéball FX.
+* Breadcrumb / title shows the real path (`Corpses / Alolan`, `Items / All`, `Skins`). Items leaf label is All. `effectPokeball` → Pokéball FX.
 * Move to subcategory: CategoryNode tree for the current sidebar root (Items, Skins, Pokémon, Effect, Missile). Keeps ServerID; updates ClientID + `datCategory`; syncs loaded Server Items and refreshes Item Editor.
 * Sprites Optimizer walks all CategoryNode DAT leaves and guards null/OOB sprite ids on native 3.33 / 2433.
 

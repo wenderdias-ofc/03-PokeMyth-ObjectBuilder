@@ -2058,12 +2058,6 @@ THE SOFTWARE.
 
                 refreshSubCategoryDropDown();
 
-                if (info.showCompileUpgradeNotice)
-                {
-                    Alert.show(resourceManager.getString("strings", "compileUpgradeBackup"),
-                            resourceManager.getString("strings", "warning"));
-                }
-
                 if (itemEditorPage)
                 {
                     itemEditorPage.otbLoaded = _otbLoaded;

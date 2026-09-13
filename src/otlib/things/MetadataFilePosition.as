@@ -32,20 +32,8 @@ package otlib.things
         }
 
         // --------------------------------------------------------------------------
-        // STATIC — Classic Tibia: signature + 4 category counts = 12 bytes
-        // Order: Item, Outfit, Effect, Missile
-        // --------------------------------------------------------------------------
-
-        public static const CLASSIC_HEADER_SIZE:uint = 12;
-        public static const CLASSIC_ITEMS_COUNT:uint = 4;
-        public static const CLASSIC_OUTFITS_COUNT:uint = 6;
-        public static const CLASSIC_EFFECTS_COUNT:uint = 8;
-        public static const CLASSIC_MISSILES_COUNT:uint = 10;
-
-        // --------------------------------------------------------------------------
         // STATIC — Native PokeMyth 333: signature + 36 category counts = 76 bytes
-        // Wire order 0–35 is CategoryRegistry.pokemyth333(). 2533 migrate header is 78 bytes
-        // (Dat2533Migration.HEADER_SIZE).
+        // Wire order 0–35 is CategoryRegistry.pokemyth333().
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;

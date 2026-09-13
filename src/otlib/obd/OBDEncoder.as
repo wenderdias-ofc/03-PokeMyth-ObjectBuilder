@@ -388,19 +388,7 @@ package otlib.obd
             var thing:ThingType = new ThingType();
             thing.category = category;
 
-            var done:Boolean;
-            if (sourceClientVersion <= 730)
-                done = ThingSerializer.readProperties1(thing, bytes);
-            else if (sourceClientVersion <= 750)
-                done = ThingSerializer.readProperties2(thing, bytes);
-            else if (sourceClientVersion <= 772)
-                done = ThingSerializer.readProperties3(thing, bytes);
-            else if (sourceClientVersion <= 854)
-                done = ThingSerializer.readProperties4(thing, bytes);
-            else if (sourceClientVersion <= 986)
-                done = ThingSerializer.readProperties5(thing, bytes);
-            else
-                done = ThingSerializer.readProperties6(thing, bytes);
+            var done:Boolean = ThingSerializer.readProperties6(thing, bytes);
 
             if (!done)
                 return null;

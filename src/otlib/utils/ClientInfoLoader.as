@@ -36,9 +36,9 @@ package otlib.utils
     import nail.utils.FileUtil;
 
     import otlib.core.Version;
-    import otlib.core.LegacyVersionMigration;
     import otlib.core.ClientVersion;
     import otlib.core.ClientFeatures;
+    import otlib.core.VersionStorage;
     import otlib.resources.Resources;
 
     [Event(name="complete", type="flash.events.Event")]
@@ -100,7 +100,6 @@ package otlib.utils
             if (!spr.exists)
                 dispatchEvent(createErrorEvent(Resources.getString("sprFileNotFound")));
 
-            // Seachs for otfi file
             var result:Vector.<File> = FileUtil.findExtension(dat, "otfi");
             if (result.length != 0)
                 m_otfi = result[0];
@@ -183,46 +182,8 @@ package otlib.utils
         private function readMetadaInfo(stream:FileStream):void
         {
             m_clientInfo.datSignature = stream.readUnsignedInt();
-            m_clientInfo.maxItemId = stream.readUnsignedShort();
-            m_clientInfo.maxOutfitId = stream.readUnsignedShort();
 
-            var thirdCount:uint = stream.readUnsignedShort();
-            var fourthCount:uint = stream.readUnsignedShort();
-
-            m_clientInfo.maxPokemonAddonId = 0;
-            m_clientInfo.maxPokemonAbilityId = 0;
-
-            if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature))
-            {
-                // Official PokeMyth 333 — 36 / 37 sections (first 8 counts share offsets)
-                m_clientInfo.maxNpcId = thirdCount;
-                m_clientInfo.maxPokemonId = fourthCount;
-                m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
-                m_clientInfo.maxPokemonAbilityId = stream.readUnsignedShort();
-                m_clientInfo.maxEffectId = stream.readUnsignedShort();
-                m_clientInfo.maxMissileId = stream.readUnsignedShort();
-            }
-            else
-            {
-                // Classic Tibia 4 sections: Item, Outfit, Effect, Missile
-                m_clientInfo.maxEffectId = thirdCount;
-                m_clientInfo.maxMissileId = fourthCount;
-                m_clientInfo.maxNpcId = 0;
-                m_clientInfo.maxPokemonId = 0;
-            }
-
-            loadNext();
-        }
-
-        private function readSpritesInfo(stream:FileStream):void
-        {
-            m_clientInfo.sprSignature = stream.readUnsignedInt();
-
-            var version:Version = LegacyVersionMigration.resolveForImport(
-                    m_clientInfo.datSignature,
-                    m_clientInfo.sprSignature);
-
-            if (ClientVersion.isRejectedPokeMythDatSignature(m_clientInfo.datSignature))
+            if (m_clientInfo.datSignature != ClientVersion.DAT_SIGNATURE)
             {
                 m_clientInfo.maxItemId = 0;
                 m_clientInfo.maxOutfitId = 0;
@@ -232,8 +193,34 @@ package otlib.utils
                 m_clientInfo.maxPokemonAbilityId = 0;
                 m_clientInfo.maxEffectId = 0;
                 m_clientInfo.maxMissileId = 0;
-                m_clientInfo.maxSpriteId = 0;
+                dispatchEvent(createErrorEvent(Resources.getString(
+                    "datSignatureRejected",
+                    m_clientInfo.datSignature.toString(16).toUpperCase())));
+                return;
+            }
 
+            m_clientInfo.maxItemId = stream.readUnsignedShort();
+            m_clientInfo.maxOutfitId = stream.readUnsignedShort();
+            m_clientInfo.maxNpcId = stream.readUnsignedShort();
+            m_clientInfo.maxPokemonId = stream.readUnsignedShort();
+            m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
+            m_clientInfo.maxPokemonAbilityId = stream.readUnsignedShort();
+            m_clientInfo.maxEffectId = stream.readUnsignedShort();
+            m_clientInfo.maxMissileId = stream.readUnsignedShort();
+
+            loadNext();
+        }
+
+        private function readSpritesInfo(stream:FileStream):void
+        {
+            m_clientInfo.sprSignature = stream.readUnsignedInt();
+
+            var version:Version = VersionStorage.getInstance().getBySignatures(
+                    m_clientInfo.datSignature,
+                    m_clientInfo.sprSignature);
+
+            if (m_clientInfo.datSignature != ClientVersion.DAT_SIGNATURE)
+            {
                 dispatchEvent(createErrorEvent(Resources.getString(
                     "datSignatureRejected",
                     m_clientInfo.datSignature.toString(16).toUpperCase())));
@@ -241,12 +228,10 @@ package otlib.utils
             }
 
             if (!version
-                    && ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature)
+                    && m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE
                     && m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE)
             {
                 version = ClientVersion.createVersion();
-                if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_PREV)
-                    version.datSignature = ClientVersion.DAT_SIGNATURE_PREV;
             }
 
             if (!version)
@@ -265,44 +250,26 @@ package otlib.utils
                 return;
             }
 
-            m_clientInfo.clientVersion = version.value;
-            m_clientInfo.clientVersionStr = version.valueStr;
+            var official:Version = ClientVersion.createVersion();
+            m_clientInfo.clientVersion = official.value;
+            m_clientInfo.clientVersionStr = official.valueStr;
 
-            // Official PokeMyth 333 (unique signatures).
-            var isOfficial333:Boolean = (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature) &&
-                m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE);
-
-            if (isOfficial333 && !ClientVersion.isCurrent(version.value))
-            {
-                var official:Version = ClientVersion.createVersion();
-                m_clientInfo.clientVersion = official.value;
-                m_clientInfo.clientVersionStr = official.valueStr;
-            }
-
-            var features:ClientFeatures = isOfficial333 || ClientVersion.isCurrent(version.value)
-                ? LegacyVersionMigration.featuresForCurrent()
-                : LegacyVersionMigration.featuresForLegacy(version.value);
+            var features:ClientFeatures = ClientFeatures.forCurrent();
 
             if (m_otfiLoaded)
             {
-                // OTFI is source of truth for feature flags when present.
-                // Keep extended true if version band requires it for sprite header size.
                 if (features.extended)
                     m_clientInfo.features.extended = true;
             }
             else
             {
-                m_clientInfo.features.extended = features.extended || m_clientInfo.extended;
+                m_clientInfo.features.extended = true;
                 m_clientInfo.features.improvedAnimations = features.improvedAnimations;
                 m_clientInfo.features.frameGroups = features.frameGroups;
-                if (isOfficial333 || ClientVersion.isCurrent(version.value))
-                    m_clientInfo.features.transparency = true;
+                m_clientInfo.features.transparency = true;
             }
 
-            if (m_clientInfo.features.extended || isOfficial333 || version.value >= 960)
-                m_clientInfo.maxSpriteId = stream.readUnsignedInt();
-            else
-                m_clientInfo.maxSpriteId = stream.readUnsignedShort();
+            m_clientInfo.maxSpriteId = stream.readUnsignedInt();
 
             loadNext();
         }
@@ -310,7 +277,6 @@ package otlib.utils
         private function metadataProgressHandler(event:ProgressEvent):void
         {
             var stream:FileStream = event.target as FileStream;
-            // First 8 PokeMyth counts (20 bytes) are enough for the Open Assets preview.
             if (stream.bytesAvailable >= 20)
                 readMetadaInfo(stream);
 

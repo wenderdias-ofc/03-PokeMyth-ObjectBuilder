@@ -25,7 +25,7 @@ package otlib.things
     import nail.errors.AbstractClassError;
 
     /**
-     * Property-flag bytes for native PokeMyth 3.33 write and 10.10+ classic import.
+     * Property-flag bytes for native PokeMyth 3.33.
      */
     public final class MetadataFlags6
     {

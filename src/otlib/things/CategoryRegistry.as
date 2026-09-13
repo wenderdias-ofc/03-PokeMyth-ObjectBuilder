@@ -1,7 +1,7 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Native category table for PokeMyth 3.33. CLASSIC_4 is import-only.
+*  Native category table for PokeMyth 3.33.
 *  Lua/OTB keys are camelCase (corpseBase). UI labels come from locale.
 *  Hierarchy is first-class CategoryNode (groups are not DAT sections).
 *  Wire order of DAT sections 0–35 is fixed — do not reorder/renumber.
@@ -15,17 +15,12 @@ package otlib.things
     import nail.utils.StringUtil;
     import nail.utils.isNullOrEmpty;
 
-    import otlib.core.ClientVersion;
-
     public final class CategoryRegistry
     {
         private static var _pokemyth333:Vector.<CategoryDefinition>;
         private static var _pokemythGroups:Vector.<CategoryDefinition>;
-        private static var _classic4:Vector.<CategoryDefinition>;
         private static var _pokemythTree:Vector.<CategoryNode>;
         private static var _pokemythNodes:Dictionary;
-        private static var _classicTree:Vector.<CategoryNode>;
-        private static var _classicNodes:Dictionary;
 
         public function CategoryRegistry()
         {
@@ -34,13 +29,6 @@ package otlib.things
 
         public static function forProfile(profile:String):Vector.<CategoryDefinition>
         {
-            switch (profile)
-            {
-                case DatProfile.POKEMYTH_333:
-                    return pokemyth333();
-                case DatProfile.CLASSIC_4:
-                    return classic4();
-            }
             return pokemyth333();
         }
 
@@ -54,9 +42,7 @@ package otlib.things
 
         public static function profileForVersion(versionValue:uint):String
         {
-            if (versionValue == 0 || ClientVersion.isCurrent(versionValue))
-                return DatProfile.POKEMYTH_333;
-            return DatProfile.CLASSIC_4;
+            return DatProfile.POKEMYTH_333;
         }
 
         public static function getById(profile:String, id:uint):CategoryDefinition
@@ -164,8 +150,6 @@ package otlib.things
         /** Sidebar roots as CategoryNode trees. */
         public static function tree(profile:String):Vector.<CategoryNode>
         {
-            if (profile == DatProfile.CLASSIC_4)
-                return classicTree();
             return pokemythTree();
         }
 
@@ -173,7 +157,7 @@ package otlib.things
         {
             if (isNullOrEmpty(key))
                 return null;
-            var nodes:Dictionary = (profile == DatProfile.CLASSIC_4) ? classicNodes() : pokemythNodes();
+            var nodes:Dictionary = pokemythNodes();
             var node:CategoryNode = nodes[key] as CategoryNode;
             if (node)
                 return node;
@@ -273,20 +257,6 @@ package otlib.things
             return _pokemythGroups;
         }
 
-        private static function classic4():Vector.<CategoryDefinition>
-        {
-            if (!_classic4)
-            {
-                _classic4 = Vector.<CategoryDefinition>([
-                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, "", ""),
-                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false),
-                    def(2, ThingCategory.EFFECT, "Effect", 1, false, false, "effect", "browseOnly", false),
-                    def(3, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false)
-                ]);
-            }
-            return _classic4;
-        }
-
         private static function pokemythTree():Vector.<CategoryNode>
         {
             if (_pokemythTree)
@@ -344,31 +314,6 @@ package otlib.things
         {
             pokemythTree();
             return _pokemythNodes;
-        }
-
-        private static function classicTree():Vector.<CategoryNode>
-        {
-            if (_classicTree)
-                return _classicTree;
-
-            classic4();
-            _classicNodes = new Dictionary();
-            _classicTree = new Vector.<CategoryNode>();
-            var list:Vector.<CategoryDefinition> = classic4();
-            for (var i:uint = 0; i < list.length; i++)
-            {
-                var node:CategoryNode = new CategoryNode(
-                    list[i].key, "", false, true, true, list[i]);
-                _classicNodes[node.key] = node;
-                _classicTree.push(node);
-            }
-            return _classicTree;
-        }
-
-        private static function classicNodes():Dictionary
-        {
-            classicTree();
-            return _classicNodes;
         }
 
         private static function rootLeaf(key:String):CategoryNode
@@ -478,9 +423,6 @@ package otlib.things
                 case "corpseshiny":
                 case "corpse_shiny":
                     return ThingCategory.CORPSE_SHINY;
-                case "corpseregional":
-                case "corpse_regional":
-                    return ThingCategory.ITEM;
                 case "corpsepokemyth":
                 case "corpsepokemonmyth":
                 case "corpse_pokemyth":

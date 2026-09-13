@@ -64,14 +64,12 @@ Evo Stones **UI order** + labels: Base Stone, Shiny Stone, Mega Stone.
 
 Signatures:
 
-* DAT `0x504D2433` — native write, **36 sections** (`"PM"` + `0x24` = 36 + `0x33`). Written by New / Compile. Files with this signature that do not contain 36 section counts are **rejected** with a clear error.
-* DAT `0x504D2533` — previous 37-section catalog. **Migrate-read only**: drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, mark dirty. Compile writes `0x504D2433`.
-* DAT `0x504D1333` / `0x504D0333` — **rejected**. Classic/old 3.33 migrate paths are removed.
+* DAT `0x504D2433` — **only accepted signature**. Native write, **36 sections** (`"PM"` + `0x24` = 36 + `0x33`). Written by New / Compile / Open. Files with this signature that do not contain 36 section counts are **rejected** with a clear error. Any other DAT signature (including former `0x504D2533`, `0x504D1333`, `0x504D0333`, and classic Tibia catalogs) is **rejected** — there is no migrate-read and no classic import path.
 * SPR `0x504D5350` (PMSP).
 
 Protocol revision **5** is Server / OTClient. Object Builder documents and writes **2433**.
 
-OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase). A 2533-era OTB wire byte is remapped with the DAT migrate.
+OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase).
 
 **Follow-up (not in this editor):** shop / use / equip still send only `spriteId`. The server resolves with `getItemIdByClientId(spriteId)` → Item section. When a shop item leaves Item, those packets need a category byte.
 
@@ -81,31 +79,24 @@ Hierarchy is first-class (`parentKey` / `isGroup`). Adding a future DAT section 
 ### Workflow
 
 * **New / Compile / Compile As** — always write PokeMyth 3.33 (36 sections, `0x504D2433`)  
-* **Open** — open a native 36-section catalog, migrate-read a 37-section `0x504D2533` file, or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
-* **Open Dual** — open a second client as reference and copy items, outfits, effects, missiles (and PokeMyth categories) into the destination  
+* **Open** — open a native 36-section `0x504D2433` catalog only  
+* **Open Dual** — open a second **native 3.33** catalog as reference and copy objects into the destination  
 * **Move to subcategory** — move objects within the current sidebar root’s CategoryNode tree without changing ServerID; ClientID + `datCategory` update; loaded Server Items (items.xml / otb / lua) sync and Item Editor refreshes  
 * **Item Editor** — OTB flags + `items.lua` attributes, including `datCategory`  
 * **Object Viewer, Slicer, Sprites Optimizer**  
 * Import/export **OBD** and sprite sheets (PNG/BMP/JPG)  
 * Film Roll + pixel shift, Find (objects / unused sprites), Bulk Edit  
 
-### Import-only classic clients
-
-Classic Tibia 7.10–13.10 (four-section DAT) can be **opened as a source**. Destination catalogs are always PokeMyth 3.33. Use Open Dual to copy assets into 3.33. New and Compile no longer target classic layouts.
-
-Classic READ is quarantined (`MetadataReader1–5`, `DatProfile.CLASSIC_4`, `ThingSerializer.readProperties1–5`). There is no classic WRITE / compile path.
-
 Some features:
 
 * Frame groups, extended sprites, transparency  
 * Import/export sprite sheets / OBD  
-* Dual-mode copy from another client  
+* Dual-mode copy from another native 3.33 catalog  
 * Server attributes (OTB / items.lua)  
 
 ### Supported client versions
 
-* **3.33 (authoring)**
-* 7.10 – 13.10 (import / Open Dual reference only)
+* **3.33 (authoring)** — the only version Object Builder opens or writes
 
 ### Compiling (Windows)
 

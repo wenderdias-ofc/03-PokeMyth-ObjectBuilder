@@ -202,10 +202,6 @@ package otlib.things
                 return null;
 
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, value);
-            if (def && def.isDatSection)
-                return def.key;
-
-            def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, value);
             return (def && def.isDatSection) ? def.key : null;
         }
 
@@ -349,9 +345,6 @@ package otlib.things
                 return null;
 
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
-            if (def && def.isDatSection)
-                return def;
-            def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, category);
             return (def && def.isDatSection) ? def : null;
         }
     }

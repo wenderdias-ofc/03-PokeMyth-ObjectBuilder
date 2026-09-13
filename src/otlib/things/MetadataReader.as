@@ -91,31 +91,6 @@ package otlib.things
             return counts;
         }
 
-        /** Classic 4-section header counts. */
-        public function readClassicItemsCount():uint
-        {
-            position = MetadataFilePosition.CLASSIC_ITEMS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readClassicOutfitsCount():uint
-        {
-            position = MetadataFilePosition.CLASSIC_OUTFITS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readClassicEffectsCount():uint
-        {
-            position = MetadataFilePosition.CLASSIC_EFFECTS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readClassicMissilesCount():uint
-        {
-            position = MetadataFilePosition.CLASSIC_MISSILES_COUNT;
-            return readUnsignedShort();
-        }
-
         public function readProperties(type:ThingType):Boolean
         {
             throw new NotImplementedMethodError();

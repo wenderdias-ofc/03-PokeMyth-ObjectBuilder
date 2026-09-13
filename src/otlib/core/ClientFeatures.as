@@ -95,24 +95,15 @@ package otlib.core
         }
 
         /**
-         * Applies feature defaults for the given client version.
-         * Version 333 always uses the full modern PokeMyth feature set.
+         * Applies PokeMyth 3.33 feature defaults (extended, transparency,
+         * improved animations, frame groups).
          */
         public function applyVersionDefaults(versionValue:uint = 0):void
         {
-            if (ClientVersion.isCurrent(versionValue) || versionValue == 0)
-            {
-                extended = true;
-                improvedAnimations = true;
-                frameGroups = true;
-                transparency = true;
-                return;
-            }
-
-            extended = versionValue >= 960;
-            improvedAnimations = versionValue >= 1050;
-            frameGroups = versionValue >= 1057;
-            // transparency stays as set by caller / preferences for classic versions
+            extended = true;
+            improvedAnimations = true;
+            frameGroups = true;
+            transparency = true;
         }
 
         /**
@@ -177,6 +168,14 @@ package otlib.core
         // --------------------------------------------------------------------------
         // STATIC
         // --------------------------------------------------------------------------
+
+        /**
+         * Features always used for PokeMyth 3.33.
+         */
+        public static function forCurrent():ClientFeatures
+        {
+            return new ClientFeatures(true, true, true, true, "default", null);
+        }
 
         /**
          * Creates a ClientFeatures instance from a window object.

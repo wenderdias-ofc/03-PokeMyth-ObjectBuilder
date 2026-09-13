@@ -87,7 +87,7 @@ THE SOFTWARE.
                 _versionStorage = VersionStorage.getInstance();
                 _versionStorage.addEventListener(Event.CHANGE, storageChangeHandler);
                 setVersions();
-                infoLabel.text = "Authoring version is PokeMyth 3.33. Classic Tibia 7.10–13.10 is import-only (Open / Open Dual).";
+                infoLabel.text = "Authoring version is PokeMyth 3.33. Object Builder opens and writes only native 36-section catalogs (0x504D2433).";
             }
             
             protected function closingHandler(event:Event):void

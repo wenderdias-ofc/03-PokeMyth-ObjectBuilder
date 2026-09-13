@@ -40,7 +40,6 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             import otlib.assets.Assets;
             import otlib.core.ClientFeatures;
             import otlib.core.ClientVersion;
-            import otlib.core.LegacyVersionMigration;
             import otlib.core.PokeMythContract;
             import otlib.core.SpriteDimension;
             import otlib.core.SpriteDimensionStorage;
@@ -841,55 +840,28 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 this.y = Math.round((hostHeight - this.height) / 2);
             }
 
-            private function applyOptionFlags(isNew:Boolean, fromAssets:Boolean, versionValue:uint,
-                    extBox:Object, transBox:Object, animBox:Object, groupBox:Object,
+            private function applyOptionFlags(extBox:Object, transBox:Object, animBox:Object, groupBox:Object,
                     applyToDest:Boolean):void
             {
-                if (isNew)
+                var current:ClientFeatures = ClientFeatures.forCurrent();
+                if (applyToDest)
                 {
-                    var current:ClientFeatures = LegacyVersionMigration.featuresForCurrent();
-                    if (applyToDest)
-                    {
-                        m_destExtended = current.extended;
-                        m_destImprovedAnimations = current.improvedAnimations;
-                        m_destFrameGroups = current.frameGroups;
-                        m_destTransparency = current.transparency;
-                    }
-                    else
-                    {
-                        m_extended = current.extended;
-                        m_improvedAnimations = current.improvedAnimations;
-                        m_frameGroups = current.frameGroups;
-                        m_transparency = current.transparency;
-                    }
-                    extBox.enabled = false;
-                    transBox.enabled = false;
-                    animBox.enabled = false;
-                    groupBox.enabled = false;
+                    m_destExtended = current.extended;
+                    m_destImprovedAnimations = current.improvedAnimations;
+                    m_destFrameGroups = current.frameGroups;
+                    m_destTransparency = current.transparency;
                 }
                 else
                 {
-                    if (!fromAssets)
-                    {
-                        var legacy:ClientFeatures = LegacyVersionMigration.featuresForLegacy(versionValue);
-                        if (applyToDest)
-                        {
-                            m_destExtended = legacy.extended;
-                            m_destImprovedAnimations = legacy.improvedAnimations;
-                            m_destFrameGroups = legacy.frameGroups;
-                        }
-                        else
-                        {
-                            m_extended = legacy.extended;
-                            m_improvedAnimations = legacy.improvedAnimations;
-                            m_frameGroups = legacy.frameGroups;
-                        }
-                    }
-                    extBox.enabled = true;
-                    transBox.enabled = true;
-                    animBox.enabled = true;
-                    groupBox.enabled = true;
+                    m_extended = current.extended;
+                    m_improvedAnimations = current.improvedAnimations;
+                    m_frameGroups = current.frameGroups;
+                    m_transparency = current.transparency;
                 }
+                extBox.enabled = false;
+                transBox.enabled = false;
+                animBox.enabled = false;
+                groupBox.enabled = false;
             }
 
             private function updateProperties():void
@@ -899,11 +871,9 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 var client1Ready:Boolean = (m_sprFile != null && m_version != null);
                 if (client1Ready)
                 {
-                    applyOptionFlags(ClientVersion.isCurrent(m_version.value), m_featuresFromAssets, m_version.value,
-                            extendedCheckBox, transparencyCheckBox, improvedAnimationsCheckBox, frameGroupsCheckBox, false);
+                    applyOptionFlags(extendedCheckBox, transparencyCheckBox, improvedAnimationsCheckBox, frameGroupsCheckBox, false);
                     if (refExtendedCheck)
-                        applyOptionFlags(ClientVersion.isCurrent(m_version.value), m_featuresFromAssets, m_version.value,
-                                refExtendedCheck, refTransparencyCheck, refImprovedCheck, refFrameGroupsCheck, false);
+                        applyOptionFlags(refExtendedCheck, refTransparencyCheck, refImprovedCheck, refFrameGroupsCheck, false);
                 }
                 else
                 {
@@ -927,8 +897,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
 
                 if (hasDestFolder() && m_destVersion)
                 {
-                    applyOptionFlags(ClientVersion.isCurrent(m_destVersion.value), m_destFeaturesFromAssets, m_destVersion.value,
-                            destExtendedCheck, destTransparencyCheck, destImprovedCheck, destFrameGroupsCheck, true);
+                    applyOptionFlags(destExtendedCheck, destTransparencyCheck, destImprovedCheck, destFrameGroupsCheck, true);
                     destExtendedCheck.selected = m_destExtended;
                     destTransparencyCheck.selected = m_destTransparency;
                     destImprovedCheck.selected = m_destImprovedAnimations;
@@ -974,10 +943,8 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                     return;
                 if (!version)
                     box.label = resourceManager.getString("strings", "version");
-                else if (version.isNew)
-                    box.label = resourceManager.getString("strings", "newVersion");
                 else
-                    box.label = resourceManager.getString("strings", "legacyVersion");
+                    box.label = resourceManager.getString("strings", "newVersion");
             }
 
             private function updateServerItemsVisibility():void

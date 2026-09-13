@@ -27,7 +27,7 @@ package otlib.things
     import otlib.geom.Direction;
 
     /**
-     * Property-flag reader for PokeMyth 3.33 and 10.10+ classic import.
+     * Property-flag reader for native PokeMyth 3.33.
      */
     public class MetadataReader6 extends MetadataReader
     {
