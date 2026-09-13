@@ -89,7 +89,7 @@ package otlib.things
         private var _missilesCount:uint;
         private var _extraSections:Dictionary;
         private var _extraCounts:Dictionary;
-        private var _upgradedFrom333v0:Boolean;
+        private var _migratedFrom2533:Boolean;
         private var _thingsCount:uint;
         otlib_internal var _changed:Boolean;
         private var _loaded:Boolean;
@@ -177,9 +177,9 @@ package otlib.things
             return _missilesCount;
         }
 
-        public function get upgradedFrom333v0():Boolean
+        public function get migratedFrom2533():Boolean
         {
-            return _upgradedFrom333v0;
+            return _migratedFrom2533;
         }
 
         /**
@@ -226,7 +226,9 @@ package otlib.things
                 return;
 
             var versionValue:uint = (_version != null) ? _version.value : ClientVersion.CURRENT;
-            var categories:Vector.<String> = ThingCategory.getCategoriesForVersion(versionValue);
+            var categories:Vector.<String> = ClientVersion.isCurrent(versionValue)
+                ? ThingCategory.getAuthoringCategories()
+                : ThingCategory.getCategoriesForVersion(versionValue);
             for (var i:uint = 0; i < categories.length; i++)
             {
                 var category:String = categories[i];
@@ -300,13 +302,13 @@ package otlib.things
             }
 
             _file = file;
-            _changed = _upgradedFrom333v0;
+            _changed = _migratedFrom2533;
             _loaded = true;
 
             if (ThingCategory.isPokeMythVersion(_version.value) && ensureItemFamilyLeafPlaceholders())
                 _changed = true;
 
-            if (_upgradedFrom333v0 && _version)
+            if (_migratedFrom2533 && _version)
                 _version.datSignature = ClientVersion.DAT_SIGNATURE;
 
             dispatchEvent(new StorageEvent(StorageEvent.LOAD));
@@ -333,7 +335,7 @@ package otlib.things
             _effects = new Dictionary();
             _missiles = new Dictionary();
             resetExtraSections();
-            _upgradedFrom333v0 = false;
+            _migratedFrom2533 = false;
             _itemsCount = MIN_ITEM_ID;
             _outfitsCount = MIN_OUTFIT_ID;
             _npcsCount = MIN_NPC_ID;
@@ -352,6 +354,7 @@ package otlib.things
             _pokemonAddons[_pokemonAddonsCount] = ThingType.create(_pokemonAddonsCount, ThingCategory.POKEMON_ADDON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ADDON));
             _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
             ensureItemFamilyLeafPlaceholders();
+            Dat2533Migration.active = false;
             _signature = ClientVersion.DAT_SIGNATURE;
             if (_version)
             {
@@ -628,7 +631,7 @@ package otlib.things
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                // Native product write: always 37-section PokeMyth 333 (0x504D2533).
+                // Native product write: always 36-section PokeMyth 333 (0x504D2433).
                 var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
@@ -697,7 +700,8 @@ package otlib.things
 
             if (done)
             {
-                _upgradedFrom333v0 = false;
+                _migratedFrom2533 = false;
+                Dat2533Migration.active = false;
                 var fileName:String = FileUtil.getName(file);
 
                 // Delete old file.
@@ -1205,7 +1209,8 @@ package otlib.things
             _missiles = null;
             _missilesCount = 0;
             resetExtraSections();
-            _upgradedFrom333v0 = false;
+            _migratedFrom2533 = false;
+            Dat2533Migration.active = false;
             _signature = 0;
             _thingsCount = 0;
             _changed = false;
@@ -1227,10 +1232,8 @@ package otlib.things
         }
 
         /**
-         * Promote an imported classic / 8-section / 17-section catalog to the native
-         * 37-section PokeMyth 333 in-memory model. Section ids 0–16 are left intact;
-         * new leaves stay empty. This is not a remap.
-         * @return true if the catalog was promoted (caller should treat it as dirty).
+         * Promote an imported classic catalog (or a 2533 migrate-read) to the native
+         * 36-section PokeMyth 333 in-memory model. Compile writes 0x504D2433.
          */
         public function promoteToPokeMyth333():Boolean
         {
@@ -1239,20 +1242,19 @@ package otlib.things
 
             var alreadyNative:Boolean = ThingCategory.isPokeMythVersion(_version ? _version.value : 0)
                     && _signature == ClientVersion.DAT_SIGNATURE
-                    && !_upgradedFrom333v0;
+                    && !_migratedFrom2533;
             if (alreadyNative)
                 return false;
 
-            var wasPrior:Boolean = _upgradedFrom333v0
-                    || _signature == ClientVersion.DAT_SIGNATURE_V0
-                    || _signature == ClientVersion.DAT_SIGNATURE_V1;
+            var was2533:Boolean = _migratedFrom2533
+                    || _signature == ClientVersion.DAT_SIGNATURE_PREV;
             ensurePokeMyth333Sections();
             _signature = ClientVersion.DAT_SIGNATURE;
             if (!ClientVersion.isCurrent(_version ? _version.value : 0))
                 _version = ClientVersion.createVersion();
             else if (_version)
                 _version.datSignature = ClientVersion.DAT_SIGNATURE;
-            _upgradedFrom333v0 = wasPrior;
+            _migratedFrom2533 = was2533;
             _changed = true;
             updateThingsCount();
             return true;
@@ -1742,19 +1744,6 @@ package otlib.things
             _extraCounts[key] = value;
         }
 
-        private function readPokeMyth333Header(reader:MetadataReader):void
-        {
-            _signature = reader.readSignature();
-            _itemsCount = reader.readItemsCount();
-            _outfitsCount = reader.readOutfitsCount();
-            _npcsCount = reader.readNpcsCount();
-            _pokemonsCount = reader.readPokemonsCount();
-            _pokemonAddonsCount = reader.readPokemonAddonsCount();
-            _pokemonAbilitiesCount = reader.readPokemonAbilitiesCount();
-            _effectsCount = reader.readEffectsCount();
-            _missilesCount = reader.readMissilesCount();
-        }
-
         private function applySectionCounts(counts:Vector.<uint>):void
         {
             var keys:Vector.<String> = CategoryRegistry.sectionKeys(DatProfile.POKEMYTH_333);
@@ -1873,15 +1862,16 @@ package otlib.things
 
         /**
          * Signature policy:
-         *   0x504D2533 (current, 37 sections) — required layout; reject mismatches.
-         *   0x504D1333 (v1, 17 sections) — migrate-read: load ids 0–16 in place,
-         *     append empty leaves 17–36. Not a remap. Compile writes 0x504D2533.
-         *   0x504D0333 (v0, 8 sections) — same migrate-read as before, now to 37.
+         *   0x504D2433 (native, 36 sections) — required layout; reject mismatches.
+         *   0x504D2533 (previous, 37 sections) — migrate-read: drop empty corpseRegional,
+         *     remap former ids 11–36 → 10–35. Compile writes 0x504D2433.
+         *   0x504D1333 / 0x504D0333 — rejected (no classic 3.33 migrate).
          * Classic 4-section catalogs stay import-only.
          */
         private function loadDatFromReader(reader:MetadataReader):Boolean
         {
-            _upgradedFrom333v0 = false;
+            _migratedFrom2533 = false;
+            Dat2533Migration.active = false;
             reader.position = 0;
             if (reader.bytesAvailable < 4)
                 return false;
@@ -1889,9 +1879,16 @@ package otlib.things
             var sig:uint = reader.readSignature();
             reader.position = 0;
 
+            if (ClientVersion.isRejectedPokeMythDatSignature(sig))
+            {
+                throw new Error(Resources.getString(
+                    "datSignatureRejected",
+                    sig.toString(16).toUpperCase()));
+            }
+
             if (sig == ClientVersion.DAT_SIGNATURE)
             {
-                if (!tryLoadPokeMyth37Format(reader))
+                if (!tryLoadPokeMyth36Format(reader))
                 {
                     throw new Error(Resources.getString(
                         "datSignatureSectionCountMismatch",
@@ -1901,24 +1898,16 @@ package otlib.things
                 return true;
             }
 
-            if (sig == ClientVersion.DAT_SIGNATURE_V1)
+            if (sig == ClientVersion.DAT_SIGNATURE_PREV)
             {
-                if (tryLoadPokeMythPriorFormat(reader, ClientVersion.DAT_SECTION_COUNT_V1, MetadataFilePosition.HEADER_SIZE_V1))
-                    return true;
-                throw new Error(Resources.getString(
-                    "datSignatureSectionCountMismatch",
-                    sig.toString(16).toUpperCase(),
-                    String(ClientVersion.DAT_SECTION_COUNT_V1)));
-            }
-
-            if (sig == ClientVersion.DAT_SIGNATURE_V0)
-            {
-                if (tryLoadPokeMythPriorFormat(reader, ClientVersion.DAT_SECTION_COUNT_V0, MetadataFilePosition.HEADER_SIZE_V0))
-                    return true;
-                throw new Error(Resources.getString(
-                    "datSignatureSectionCountMismatch",
-                    sig.toString(16).toUpperCase(),
-                    String(ClientVersion.DAT_SECTION_COUNT_V0)));
+                if (!tryLoadPokeMyth2533Migrate(reader))
+                {
+                    throw new Error(Resources.getString(
+                        "datSignatureSectionCountMismatch",
+                        sig.toString(16).toUpperCase(),
+                        String(ClientVersion.DAT_SECTION_COUNT_PREV)));
+                }
+                return true;
             }
 
             if (tryLoadClassicFormat(reader))
@@ -1927,7 +1916,7 @@ package otlib.things
             return false;
         }
 
-        private function tryLoadPokeMyth37Format(reader:MetadataReader):Boolean
+        private function tryLoadPokeMyth36Format(reader:MetadataReader):Boolean
         {
             try
             {
@@ -1948,55 +1937,78 @@ package otlib.things
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMyth37: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMyth36: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
                 updateThingsCount();
-                _upgradedFrom333v0 = false;
+                _migratedFrom2533 = false;
+                Dat2533Migration.active = false;
                 return true;
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMyth37: " + error.message);
+                Log.debug("tryLoadPokeMyth36: " + error.message);
                 return false;
             }
             return false;
         }
 
         /**
-         * Documented migrate-read for 17-section (v1) and 8-section (v0) catalogs.
-         * Existing section ids stay put; missing trailing leaves stay empty.
+         * One-shot migrate-read of 37-section 0x504D2533.
+         * Drops corpseRegional (old id 10) and remaps former ids 11–36 → 10–35.
          */
-        private function tryLoadPokeMythPriorFormat(reader:MetadataReader, sectionCount:uint, headerSize:uint):Boolean
+        private function tryLoadPokeMyth2533Migrate(reader:MetadataReader):Boolean
         {
             try
             {
                 reader.position = 0;
-                if (reader.bytesAvailable < headerSize)
+                if (reader.bytesAvailable < Dat2533Migration.HEADER_SIZE)
                     return false;
 
                 resetCategoryDictionaries();
                 var sig:uint = reader.readSignature();
-                applySectionCounts(reader.readSectionCounts(sectionCount));
+                if (sig != ClientVersion.DAT_SIGNATURE_PREV)
+                    return false;
+
+                var oldCounts:Vector.<uint> = reader.readSectionCounts(Dat2533Migration.SECTION_COUNT);
+                Dat2533Migration.warnIfRegionalNotEmpty(Dat2533Migration.regionalCount(oldCounts));
+                applySectionCounts(Dat2533Migration.remapCounts(oldCounts));
                 _signature = sig;
 
-                if (!loadPokeMyth333Categories(reader))
-                    return false;
+                for (var i:uint = 0; i < Dat2533Migration.SECTION_COUNT; i++)
+                {
+                    var oldKey:String = Dat2533Migration.oldKeyAt(i);
+                    var oldMax:uint = (oldCounts && i < oldCounts.length) ? oldCounts[i] : 0;
+                    if (i == Dat2533Migration.REGIONAL_INDEX || oldKey == Dat2533Migration.DROPPED_KEY)
+                    {
+                        if (!discardThingTypeList(reader, 1, oldMax))
+                            return false;
+                        continue;
+                    }
+
+                    var dict:Dictionary = getCategoryDictionary(oldKey);
+                    if (!dict)
+                        return false;
+                    var minId:uint = ThingCategory.getMinId(oldKey);
+                    if (!loadThingTypeList(reader, dict, minId, oldMax, oldKey))
+                        return false;
+                }
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMythPrior(" + sectionCount + "): leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMyth2533: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
                 updateThingsCount();
-                _upgradedFrom333v0 = true;
+                _migratedFrom2533 = true;
+                Dat2533Migration.active = true;
                 return true;
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMythPrior(" + sectionCount + "): " + error.message);
+                Log.debug("tryLoadPokeMyth2533: " + error.message);
                 return false;
             }
             return false;
@@ -2087,6 +2099,24 @@ package otlib.things
                     continue;
 
                 list[id] = thing;
+            }
+            return true;
+        }
+
+        /** Advance the reader past a dropped 2533 section (corpseRegional). */
+        private function discardThingTypeList(reader:MetadataReader, minID:uint, maxID:uint):Boolean
+        {
+            if (maxID < minID)
+                return true;
+            for (var id:uint = minID; id <= maxID; id++)
+            {
+                var thing:ThingType = new ThingType();
+                thing.id = id;
+                thing.category = ThingCategory.ITEM;
+                if (!reader.readProperties(thing))
+                    continue;
+                if (!reader.readTexturePatterns(thing))
+                    continue;
             }
             return true;
         }

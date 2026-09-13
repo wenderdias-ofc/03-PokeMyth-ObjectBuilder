@@ -26,7 +26,8 @@ package otlib.things
          * countOf(key:String):uint
          *
          * Grouped leaves use short names (Base, not Corpses / Base) under a
-         * disabled group header. moveMenuData() keeps the full locale names.
+         * disabled group header. moveMenuData() is a CategoryNode tree for the
+         * current sidebar root.
          */
         public static function dropdownData(countOf:Function, rootKey:String = null, profile:String = null):Array
         {
@@ -84,22 +85,121 @@ package otlib.things
             return items;
         }
 
-        public static function moveMenuData():Array
+        /**
+         * NativeMenu tree for Move to Subcategory, scoped to the current sidebar root.
+         * Group nodes use children[]; leaves have data = category key.
+         */
+        public static function moveMenuData(rootKey:String = null, profile:String = null):Array
         {
-            var items:Array = [{label: locale("items"), data: ThingCategory.ITEM}];
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
-            for (var i:uint = 0; i < leaves.length; i++)
+            if (!profile || profile.length == 0)
+                profile = DatProfile.POKEMYTH_333;
+            if (!rootKey || rootKey.length == 0)
+                rootKey = ThingCategory.ITEM;
+
+            var root:CategoryNode = CategoryRegistry.nodeByKey(profile, CategoryRegistry.sidebarRootKey(profile, rootKey));
+            if (!root)
+                return [{label: ThingCategory.breadcrumb(ThingCategory.ITEM), data: ThingCategory.ITEM}];
+
+            var items:Array = [];
+            if (root.isDatSection)
+                items.push({label: moveLeafLabel(root.key, root.definition, false), data: root.key});
+
+            if (!root.children)
+                return items;
+
+            for (var i:uint = 0; i < root.children.length; i++)
             {
-                var key:String = leaves[i];
-                var label:String = locale(key);
-                if (!label || label == key)
+                var child:CategoryNode = root.children[i];
+                if (child.isGroup)
                 {
-                    var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, key);
-                    label = def ? def.name : key;
+                    var kids:Array = [];
+                    for (var j:uint = 0; j < child.children.length; j++)
+                    {
+                        var leaf:CategoryNode = child.children[j];
+                        if (!leaf.isDatSection)
+                            continue;
+                        kids.push({
+                            label: moveLeafLabel(leaf.key, leaf.definition, true),
+                            data: leaf.key
+                        });
+                    }
+                    items.push({label: groupLocale(child.key), children: kids});
                 }
-                items.push({label: label, data: key});
+                else if (child.isDatSection)
+                {
+                    items.push({
+                        label: moveLeafLabel(child.key, child.definition, false),
+                        data: child.key
+                    });
+                }
             }
             return items;
+        }
+
+        /**
+         * Spark DropDownList rows for Item Editor datCategory (Items tree, no counts).
+         */
+        public static function datCategoryData(profile:String = null):Array
+        {
+            if (!profile || profile.length == 0)
+                profile = DatProfile.POKEMYTH_333;
+
+            var root:CategoryNode = CategoryRegistry.nodeByKey(profile, ThingCategory.ITEM);
+            if (!root)
+                return [{label: ThingCategory.breadcrumb(ThingCategory.ITEM), data: ThingCategory.ITEM, enabled: true}];
+
+            var items:Array = [];
+            if (root.isDatSection)
+            {
+                items.push({
+                    label: dropdownLeafLabel(root.key, root.definition, false),
+                    data: root.key,
+                    enabled: true
+                });
+            }
+
+            if (!root.children)
+                return items;
+
+            for (var i:uint = 0; i < root.children.length; i++)
+            {
+                var child:CategoryNode = root.children[i];
+                if (child.isGroup)
+                {
+                    items.push({label: groupLocale(child.key), data: null, enabled: false});
+                    for (var j:uint = 0; j < child.children.length; j++)
+                    {
+                        var leaf:CategoryNode = child.children[j];
+                        if (!leaf.isDatSection)
+                            continue;
+                        items.push({
+                            label: LEAF_INDENT + dropdownLeafLabel(leaf.key, leaf.definition, true),
+                            data: leaf.key,
+                            enabled: true
+                        });
+                    }
+                }
+                else if (child.isDatSection)
+                {
+                    items.push({
+                        label: dropdownLeafLabel(child.key, child.definition, false),
+                        data: child.key,
+                        enabled: true
+                    });
+                }
+            }
+            return items;
+        }
+
+        private static function moveLeafLabel(key:String, def:CategoryDefinition, grouped:Boolean):String
+        {
+            if (grouped)
+                return dropdownLeafLabel(key, def, true);
+            if (key == ThingCategory.ITEM)
+                return locale("itemShort") || "All";
+            if (key == ThingCategory.OUTFIT)
+                return locale("outfitShort") || "Skins";
+            return dropdownLeafLabel(key, def, false);
         }
 
         /**

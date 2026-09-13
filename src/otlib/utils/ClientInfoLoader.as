@@ -194,7 +194,7 @@ package otlib.utils
 
             if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature))
             {
-                // Official PokeMyth 333 — 8 / 17 / 37 sections (first 8 counts share offsets)
+                // Official PokeMyth 333 — 36 / 37 sections (first 8 counts share offsets)
                 m_clientInfo.maxNpcId = thirdCount;
                 m_clientInfo.maxPokemonId = fourthCount;
                 m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
@@ -222,21 +222,31 @@ package otlib.utils
                     m_clientInfo.datSignature,
                     m_clientInfo.sprSignature);
 
+            if (ClientVersion.isRejectedPokeMythDatSignature(m_clientInfo.datSignature))
+            {
+                m_clientInfo.maxItemId = 0;
+                m_clientInfo.maxOutfitId = 0;
+                m_clientInfo.maxNpcId = 0;
+                m_clientInfo.maxPokemonId = 0;
+                m_clientInfo.maxPokemonAddonId = 0;
+                m_clientInfo.maxPokemonAbilityId = 0;
+                m_clientInfo.maxEffectId = 0;
+                m_clientInfo.maxMissileId = 0;
+                m_clientInfo.maxSpriteId = 0;
+
+                dispatchEvent(createErrorEvent(Resources.getString(
+                    "datSignatureRejected",
+                    m_clientInfo.datSignature.toString(16).toUpperCase())));
+                return;
+            }
+
             if (!version
                     && ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature)
                     && m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE)
             {
                 version = ClientVersion.createVersion();
-                if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_V0)
-                {
-                    version.datSignature = ClientVersion.DAT_SIGNATURE_V0;
-                    version.valueStr = ClientVersion.CURRENT_STR + " v0";
-                }
-                else if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_V1)
-                {
-                    version.datSignature = ClientVersion.DAT_SIGNATURE_V1;
-                    version.valueStr = ClientVersion.CURRENT_STR + " v1";
-                }
+                if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_PREV)
+                    version.datSignature = ClientVersion.DAT_SIGNATURE_PREV;
             }
 
             if (!version)
@@ -300,7 +310,7 @@ package otlib.utils
         private function metadataProgressHandler(event:ProgressEvent):void
         {
             var stream:FileStream = event.target as FileStream;
-            // Need enough for the largest header (333 = 20 bytes). Classic/legacy files are far larger.
+            // First 8 PokeMyth counts (20 bytes) are enough for the Open Assets preview.
             if (stream.bytesAvailable >= 20)
                 readMetadaInfo(stream);
 

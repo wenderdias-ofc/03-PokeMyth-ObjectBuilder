@@ -10,6 +10,7 @@ package otlib.things
     import nail.utils.isNullOrEmpty;
 
     import otlib.core.ClientVersion;
+    import otlib.resources.Resources;
 
     public final class ThingCategory
     {
@@ -30,7 +31,6 @@ package otlib.things
 
         public static const CORPSE_BASE:String = "corpseBase";
         public static const CORPSE_SHINY:String = "corpseShiny";
-        public static const CORPSE_REGIONAL:String = "corpseRegional";
         public static const CORPSE_POKEMYTH:String = "corpsePokeMyth";
         public static const POKEBALL:String = "pokeball";
         public static const POKEMON_ICON_ALIVE:String = "pokemonIconAlive";
@@ -59,7 +59,7 @@ package otlib.things
         public static const MISSILE_MOVE:String = "missileMove";
         public static const MISSILE_POKEBALL:String = "missilePokeball";
 
-        /** Native PokeMyth 333 DAT / protocol sections (37). */
+        /** Native PokeMyth 333 DAT / protocol sections (36). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {
@@ -68,7 +68,7 @@ package otlib.things
             return _pokemythCategories;
         }
 
-        /** Authoring / destination catalog — always the 37-section PokeMyth 333 table. */
+        /** Authoring / destination catalog — always the 36-section PokeMyth 333 table. */
         public static function getAuthoringCategories():Vector.<String>
         {
             return POKEMYTH_CATEGORIES;
@@ -210,7 +210,7 @@ package otlib.things
         }
 
         /**
-         * Protocol / PokeMyth 333 DAT section index (0–36).
+         * Protocol / PokeMyth 333 DAT section index (0–35).
          * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
@@ -219,13 +219,115 @@ package otlib.things
             return def ? def.key : null;
         }
 
-        /** Protocol / PokeMyth 333 DAT section index (0–36). */
+        /** Protocol / PokeMyth 333 DAT section index (0–35). */
         public static function getValue(category:String):uint
         {
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
             if (def && def.isDatSection)
                 return def.id;
             return 0xFF;
+        }
+
+        /** Sidebar root label (Items, Skins, Pokémon, Effect, Missile). */
+        public static function sidebarLabel(category:String):String
+        {
+            var key:String = sidebarRootFor(category);
+            switch (key)
+            {
+                case ITEM:
+                    return tr("items") || "Items";
+                case OUTFIT:
+                    return tr("outfitShort") || "Skins";
+                case POKEMON:
+                    return tr("pokemonShort") || "Pokémon";
+                case VISUAL_EFFECT:
+                    return tr("effect") || "Effect";
+                case MISSILE:
+                    return tr("missile") || "Missile";
+            }
+            return displayName(key);
+        }
+
+        /**
+         * Breadcrumb / title path: Corpses / Alolan, Items / All, Skins.
+         */
+        public static function breadcrumb(category:String):String
+        {
+            if (isNullOrEmpty(category))
+                return tr("itemsAll") || "Items / All";
+
+            var key:String = getCategory(category);
+            if (!key)
+                key = category;
+
+            if (key == ITEM)
+                return tr("itemsAll") || "Items / All";
+
+            var full:String = tr(key);
+            if (full && full.indexOf(" / ") >= 0)
+                return full;
+
+            var node:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, key);
+            if (node && node.showInSidebar && node.isDatSection)
+            {
+                var side:String = sidebarLabel(key);
+                var rootShort:String = shortLabel(key, node.definition);
+                if (rootShort && rootShort != side)
+                    return side + " / " + rootShort;
+                return side;
+            }
+
+            if (node && node.parentKey)
+            {
+                var parent:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, node.parentKey);
+                if (parent)
+                {
+                    var leaf:String = shortLabel(key, node.definition);
+                    if (parent.isGroup)
+                        return groupLabel(parent.key) + " / " + leaf;
+                    if (parent.showInSidebar)
+                        return sidebarLabel(parent.key) + " / " + leaf;
+                }
+            }
+
+            return full || displayName(key);
+        }
+
+        private static function shortLabel(key:String, def:CategoryDefinition):String
+        {
+            var shortName:String = tr(key + "Short");
+            if (shortName)
+                return shortName;
+            var full:String = tr(key);
+            if (full)
+            {
+                var sep:int = full.lastIndexOf(" / ");
+                if (sep >= 0 && sep + 3 < full.length)
+                    return full.substring(sep + 3);
+            }
+            return def && def.name ? def.name : key;
+        }
+
+        private static function groupLabel(groupKey:String):String
+        {
+            if (!groupKey)
+                return "";
+            var locKey:String = "itemFamilyGroup" + groupKey.charAt(0).toUpperCase() + groupKey.substring(1);
+            var trs:String = tr(locKey);
+            if (trs)
+                return trs;
+            var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, groupKey);
+            return def && def.name ? def.name : groupKey;
+        }
+
+        private static function tr(resourceName:String):String
+        {
+            if (!Resources.manager || !resourceName)
+                return null;
+            var value:String = Resources.getString(resourceName);
+            if (!value || value.length == 0 || value == resourceName)
+                return null;
+            return value;
         }
 
         /** Canonical camelCase lua/OTB key; defaults to item. */

@@ -8,6 +8,9 @@
 *  copies of the Software, and to permit persons to whom the Software is
 *  furnished to do so, subject to the following conditions:
 *
+*  The above copyright notice and this permission notice shall be included in
+*  all copies or substantial portions of the Software.
+*
 *  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 *  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 *  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -23,10 +26,6 @@ package otlib.things
 
     public final class MetadataFilePosition
     {
-        // --------------------------------------------------------------------------
-        // CONSTRUCTOR
-        // --------------------------------------------------------------------------
-
         public function MetadataFilePosition()
         {
             throw new AbstractClassError(MetadataFilePosition);
@@ -44,11 +43,10 @@ package otlib.things
         public static const CLASSIC_MISSILES_COUNT:uint = 10;
 
         // --------------------------------------------------------------------------
-        // STATIC — PokeMyth 333 revision 2: signature + 37 category counts = 78 bytes
+        // STATIC — Native PokeMyth 333: signature + 36 category counts = 76 bytes
         // Order: Item, Outfit, NPC, Pokemon, PokemonAddon, PokemonAbility, Effect, Missile,
-        // then item-family / effect / missile leaves (ids 8–36).
-        // Revision 1 (17 sections) header is 38 bytes (HEADER_SIZE_V1).
-        // Original 3.33 (8 sections) header is 20 bytes (HEADER_SIZE_V0).
+        // then item-family / effect / missile leaves (ids 8–35).
+        // Previous 37-section 0x504D2533 header is 78 bytes (HEADER_SIZE_PREV).
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;
@@ -60,8 +58,7 @@ package otlib.things
         public static const POKEMON_ABILITIES_COUNT:uint = 14;
         public static const EFFECTS_COUNT:uint = 16;
         public static const MISSILES_COUNT:uint = 18;
-        public static const HEADER_SIZE_V0:uint = 20;
-        public static const HEADER_SIZE_V1:uint = 38;
-        public static const HEADER_SIZE:uint = 78;
+        public static const HEADER_SIZE_PREV:uint = 78;
+        public static const HEADER_SIZE:uint = 76;
     }
 }

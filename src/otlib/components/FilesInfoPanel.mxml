@@ -288,13 +288,8 @@ THE SOFTWARE.
             {
                 if (!PokeMythContract.isCurrent(info.clientVersion))
                     return PokeMythContract.CLASSIC_DAT_SECTION_COUNT;
-                if (!info.upgradedFrom333v0)
-                {
-                    if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V0)
-                        return PokeMythContract.DAT_SECTION_COUNT_V0;
-                    if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V1)
-                        return PokeMythContract.DAT_SECTION_COUNT_V1;
-                }
+                if (!info.migratedFrom2533 && info.datSignature == PokeMythContract.DAT_SIGNATURE_PREV)
+                    return PokeMythContract.DAT_SECTION_COUNT_PREV;
                 return PokeMythContract.DAT_SECTION_COUNT;
             }
 
@@ -315,10 +310,7 @@ THE SOFTWARE.
 
             private function categoryLabel(key:String):String
             {
-                var label:String = resourceManager.getString("strings", key);
-                if (label && label.length > 0)
-                    return label;
-                return shortCategoryName(key);
+                return ThingCategory.breadcrumb(key);
             }
 
             private function shortCategoryName(key:String):String

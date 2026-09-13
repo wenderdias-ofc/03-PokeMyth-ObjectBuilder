@@ -96,8 +96,7 @@
             public function set sideLabel(value:String):void
             {
                 _sideLabel = value;
-                if (titleLabel)
-                    titleLabel.text = value;
+                updateTitleLabel();
             }
 
             public function get referenceMode():Boolean { return _referenceMode; }
@@ -211,6 +210,7 @@
                 _suppressCategoryEvent = false;
                 refreshSubCategoryDropDown();
                 updateSubCategoryVisibility();
+                updateTitleLabel();
 
                 if (dispatchChange)
                     dispatchEvent(new Event("categoryChanged"));
@@ -380,7 +380,7 @@
 
             private function creationCompleteHandler(event:FlexEvent):void
             {
-                titleLabel.text = _sideLabel;
+                updateTitleLabel();
                 thingList.referenceMode = _referenceMode;
                 thingGridList.referenceMode = _referenceMode;
                 thingGridList.viewMode = ThingList.VIEW_MODE_GRID;
@@ -477,13 +477,7 @@
                 for (var i:uint = 0; i < list.length; i++)
                 {
                     var cat:String = list[i];
-                    var key:String = cat;
-                    if (cat == ThingCategory.VISUAL_EFFECT)
-                        key = "visualEffect";
-                    var label:String = resourceManager.getString("strings", key);
-                    if (!label || label == key)
-                        label = cat;
-                    cats.push({label: label, data: cat});
+                    cats.push({label: ThingCategory.sidebarLabel(cat), data: cat});
 
                     var sidebarWant:String = previousCategory
                         ? ThingCategory.sidebarRootForVersion(previousCategory, versionValue)
@@ -732,19 +726,30 @@
 
             private function menuSubCategories():Array
             {
-                return ItemSubCategory.moveMenuData();
+                return ItemSubCategory.moveMenuData(ThingCategory.sidebarRootFor(_category));
+            }
+
+            private function updateTitleLabel():void
+            {
+                if (!titleLabel)
+                    return;
+                var path:String = ThingCategory.breadcrumb(_category);
+                if (_sideLabel && _sideLabel.length > 0)
+                    titleLabel.text = path && path.length > 0 ? (_sideLabel + " · " + path) : _sideLabel;
+                else
+                    titleLabel.text = path;
             }
 
             private function updatePreviewGroupLabel():void
             {
                 if (!previewPanel)
                     return;
-                if (!_thingData || !_thingData.thing || !ThingCategory.isItemFamily(_category))
+                if (!_thingData || !_thingData.thing)
                 {
                     previewPanel.setGroupLabel(null);
                     return;
                 }
-                previewPanel.setGroupLabel(resourceManager.getString("strings", _category));
+                previewPanel.setGroupLabel(ThingCategory.breadcrumb(_thingData.category || _category));
             }
 
             private function countOfSubCategory(key:String):uint
@@ -824,6 +829,7 @@
                 }
                 _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
                 _category = String(item.data);
+                updateTitleLabel();
                 updateStepperBounds();
                 dispatchEvent(new Event("subCategoryChanged"));
                 dispatchEvent(new Event("categoryChanged"));

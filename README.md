@@ -7,54 +7,71 @@ Object Builder is the PokeMyth asset editor for DAT/SPR/OTB (things and sprites)
 
 * **ServerID** — id in OTB / `items.lua` / map. Does not change when a sprite is moved to another DAT subcategory.
 * **ClientID** — id local to one DAT section (`ThingType.id`). Changes when the sprite changes section.
-* **datCategory** — lua/OTB key (`item`, `corpseBase`, …) and wire byte 0–36. Canonical lookup is the pair `(datCategory, clientId)`.
+* **datCategory** — lua/OTB key (`item`, `corpseBase`, …) and wire byte 0–35. Canonical lookup is the pair `(datCategory, clientId)`.
 
 Lua keys are always camelCase. C++ enums (`LOOK_CATEGORY_CORPSE_BASE`, `ThingCategoryCorpseBase`) keep the protocol names.
 
 ### Official profile — Version 3.33 (333)
 
-Native wire format. **37 DAT sections** (order fixed, append-only). Section 0 (Item) remains the map/shop default. A leaf is a DAT/SPR section with its own clientId space. Intermediate nodes (Corpses, Walls, Nature, Outfit group, …) are UI/`CategoryNode` groups only — not DAT sections.
+Native wire format. **36 DAT sections** (ids 0–35, order fixed). Section 0 (Item) remains the map/shop default. A leaf is a DAT/SPR section with its own clientId space. Intermediate nodes (Corpses, Walls, Nature, Outfit group, …) are UI/`CategoryNode` groups only — not DAT sections.
 
-Sidebar roots: Item, Outfit, Pokemon, Effect, Missile. Selecting a root shows its `CategoryNode` subtree in the Spark subcategory DropDownList (disabled group headers + short leaf labels).
+Sidebar roots: Items, Skins, Pokémon, Effect, Missile. Selecting a root shows its `CategoryNode` subtree in the Spark subcategory DropDownList (disabled group headers + short leaf labels).
 
-**0–16 STABLE** (never reorder/renumber):
+**Wire id → key (MUST MATCH):**
 
-0. `item` — ITEM / Items (legacy)  
-1. `outfit` — OUTFIT / Skins  
-2. `npc` — OUTFIT / NPCs  
-3. `pokemon` — POKEMON / Pokémon  
-4. `pokemonAddon` — POKEMON / Movement  
-5. `pokemonAbility` — POKEMON / Combat  
-6. `visualEffect` — EFFECT / Move FX  
-7. `missile` — MISSILE / Legacy  
+0. `item` — Items / All  
+1. `outfit` — Skins  
+2. `npc` — Skins / NPCs  
+3. `pokemon` — Pokémon  
+4. `pokemonAddon` — Pokémon / Movement  
+5. `pokemonAbility` — Pokémon / Combat  
+6. `visualEffect` — Move FX  
+7. `missile` — Missile / Legacy  
 8. `corpseBase` — Corpses / Base  
 9. `corpseShiny` — Corpses / Shiny  
-10. `corpseRegional` — Corpses / Regional  
-11. `corpsePokeMyth` — Corpses / Original  
-12. `pokeball` — Pokeballs  
-13. `pokemonIconAlive` — Pokémon Icons / Alive  
-14. `pokemonIconFainted` — Pokémon Icons / Fainted  
-15. `evolveStone` — Evo. Stones / Base Stones  
-16. `megaStone` — Evo. Stones / Mega Stones  
+10. `corpsePokeMyth` — Corpses / Original  
+11. `pokeball` — Pokeballs  
+12. `pokemonIconAlive` — Pokémon Icons / Alive  
+13. `pokemonIconFainted` — Pokémon Icons / Fainted  
+14. `evolveStone` — Evo. Stones / Base Stone  
+15. `megaStone` — Evo. Stones / Mega Stone  
+16. `corpseAlolan` — Corpses / Alolan  
+17. `corpseGalarian` — Corpses / Galarian  
+18. `corpseHisuian` — Corpses / Hisuian  
+19. `corpsePaldean` — Corpses / Paldean  
+20. `evolveStoneShiny` — Evo. Stones / Shiny Stone  
+21. `natureVegetation` — Nature / Vegetation  
+22. `natureWater` — Nature / Water  
+23. `natureTerrain` — Nature / Terrain  
+24. `floor` — Walls / Floor  
+25. `wall` — Walls / Wall  
+26. `door` — Walls / Door  
+27. `window` — Walls / Window  
+28. `decoration` — Decoration  
+29. `container` — Container  
+30. `food` — Food  
+31. `potion` — Potion  
+32. `held` — Held  
+33. `effectPokeball` — Pokéball FX  
+34. `missileMove` — Missile / Move  
+35. `missilePokeball` — Missile / Pokeball  
 
-**17–36 append-only empty leaves** (no sprite migration; no mega corpses):
+No `corpseRegional`. No `corpseMega`.
 
-17. `corpseAlolan`  18. `corpseGalarian`  19. `corpseHisuian`  20. `corpsePaldean`  
-21. `evolveStoneShiny`  
-22. `natureVegetation`  23. `natureWater`  24. `natureTerrain`  
-25. `floor`  26. `wall`  27. `door`  28. `window`  
-29. `decoration`  30. `container`  31. `food`  32. `potion`  33. `held`  
-34. `effectPokeball`  
-35. `missileMove`  36. `missilePokeball`  
+Corpses **UI order** (tree only; ids stay as above): Base, Shiny, Alolan, Galarian, Hisuian, Paldean, Original.
+
+Evo Stones **UI order** + labels: Base Stone, Shiny Stone, Mega Stone.
 
 Signatures:
 
-* DAT `0x504D2533` — current, **37 sections** (`"PM"` + `0x25` = 37 + `0x33`). Written by New / Compile. Files with this signature that do not contain 37 section counts are **rejected** with a clear error. Section ids are never remapped.
-* DAT `0x504D1333` — previous 17-section catalog. **Migrate-read only**: load sections 0–16 in place, append empty leaves 17–36, mark dirty. Compile writes `0x504D2533`. Not a silent remap.
-* DAT `0x504D0333` — original 8-section catalog. Same migrate-read policy (now promoted to 37).
+* DAT `0x504D2433` — native write, **36 sections** (`"PM"` + `0x24` = 36 + `0x33`). Written by New / Compile. Files with this signature that do not contain 36 section counts are **rejected** with a clear error.
+* DAT `0x504D2533` — previous 37-section catalog. **Migrate-read only**: drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, mark dirty. Compile writes `0x504D2433`.
+* DAT `0x504D1333` / `0x504D0333` — **rejected**. Classic/old 3.33 migrate paths are removed.
 * SPR `0x504D5350` (PMSP).
 
-OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase).
+Protocol revision **5** is Server / OTClient. Object Builder documents and writes **2433**.
+
+OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase). A 2533-era OTB wire byte is remapped with the DAT migrate.
 
 **Follow-up (not in this editor):** shop / use / equip still send only `spriteId`. The server resolves with `getItemIdByClientId(spriteId)` → Item section. When a shop item leaves Item, those packets need a category byte.
 
@@ -63,10 +80,10 @@ Hierarchy is first-class (`parentKey` / `isGroup`). Adding a future DAT section 
 
 ### Workflow
 
-* **New / Compile / Compile As** — always write PokeMyth 3.33 (37 sections, `0x504D2533`)  
-* **Open** — open a PokeMyth 3.33 catalog (37-section, or migrate-read 17/8-section), or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
+* **New / Compile / Compile As** — always write PokeMyth 3.33 (36 sections, `0x504D2433`)  
+* **Open** — open a native 36-section catalog, migrate-read a 37-section `0x504D2533` file, or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
 * **Open Dual** — open a second client as reference and copy items, outfits, effects, missiles (and PokeMyth categories) into the destination  
-* **Move to subcategory** — move item-family objects between Item and the leaves without changing ServerID  
+* **Move to subcategory** — move objects within the current sidebar root’s CategoryNode tree without changing ServerID; ClientID + `datCategory` update; loaded Server Items (items.xml / otb / lua) sync and Item Editor refreshes  
 * **Item Editor** — OTB flags + `items.lua` attributes, including `datCategory`  
 * **Object Viewer, Slicer, Sprites Optimizer**  
 * Import/export **OBD** and sprite sheets (PNG/BMP/JPG)  

@@ -1,3 +1,14 @@
+### 0.6.5
+
+* CategoryNode v1.1: native write `0x504D2433` (**36** DAT sections, ids 0–35). No `corpseRegional`. No `corpseMega`.
+* Migrate-read previous user DAT `0x504D2533` (37): drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, compile writes 2433. OTB attr `0x2E` remaps with the DAT.
+* Reject `0x504D1333` / `0x504D0333` (classic/old 3.33 migrate paths and version-list entries removed).
+* Protocol revision **5** is Server/OTClient; Object Builder documents 2433.
+* Corpses UI order: Base, Shiny, Alolan, Galarian, Hisuian, Paldean, Original. Evo stones: Base Stone, Shiny Stone, Mega Stone.
+* Breadcrumb / title shows the real path (`Corpses / Alolan`, `Items / All`, `Skins`). Items Legacy → All. `effectPokeball` → Pokéball FX.
+* Move to subcategory: CategoryNode tree for the current sidebar root (Items, Skins, Pokémon, Effect, Missile). Keeps ServerID; updates ClientID + `datCategory`; syncs loaded Server Items and refreshes Item Editor.
+* Sprites Optimizer walks all CategoryNode DAT leaves and guards null/OOB sprite ids on native 3.33 / 2433.
+
 ### 0.6.4
 
 * CategoryNode hierarchy v1: 37 DAT sections (ids 0–16 stable, 17–36 append-only empty leaves). No mega corpses. Intermediate nodes (Corpses, Walls, Nature, Outfit/Pokemon/Effect/Missile groups) are UI/registry only.

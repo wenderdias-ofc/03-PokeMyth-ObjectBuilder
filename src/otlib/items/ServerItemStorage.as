@@ -34,6 +34,7 @@ package otlib.items
     import otlib.events.ProgressEvent;
     import otlib.sprites.SpriteStorage;
     import otlib.storages.events.StorageEvent;
+    import otlib.things.Dat2533Migration;
     import otlib.things.ThingType;
     import otlib.utils.OTFormat;
 
@@ -216,6 +217,7 @@ package otlib.items
                     }
                 }
 
+                Dat2533Migration.active = false;
                 dispatchEvent(new StorageEvent(StorageEvent.LOAD));
                 dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
             }

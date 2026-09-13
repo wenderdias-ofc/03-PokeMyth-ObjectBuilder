@@ -55,15 +55,7 @@ package otlib.utils
 
         public static function toLocale(category:String):String
         {
-            var key:String = ThingCategory.getCategory(category);
-            if (!key)
-                return "";
-
-            var tr:String = Resources.getString(key);
-            if (tr && tr.length > 0)
-                return tr;
-
-            return ThingCategory.displayName(key);
+            return ThingCategory.breadcrumb(category);
         }
 
         public static function hundredFloor(value:uint):uint

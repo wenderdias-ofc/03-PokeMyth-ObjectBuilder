@@ -123,10 +123,13 @@ package otlib.utils
             dispatchProgress(step++, steps, Resources.getString("hasingSprites"));
             for (var id:uint = 1; id < length; id++)
             {
-                m_oldIDs[id] = m_sprites.getSprite(id);
+                var hashed:Sprite = m_sprites.getSprite(id);
+                m_oldIDs[id] = hashed;
                 m_newIDs[id] = id;
+                if (!hashed)
+                    continue;
 
-                var hash:String = m_oldIDs[id].getHash();
+                var hash:String = hashed.getHash();
                 if (hash == null)
                 {
                     m_newIDs[id] = id;
@@ -173,7 +176,7 @@ package otlib.utils
 
             for (i = 1; i < length; i++)
             {
-                if (!usedList[i] || m_oldIDs[i].isEmpty)
+                if (!usedList[i] || !m_oldIDs[i] || m_oldIDs[i].isEmpty)
                     freeIDs[i] = true;
             }
 
@@ -198,6 +201,8 @@ package otlib.utils
                     break;
 
                 var sprite:Sprite = m_oldIDs[index];
+                if (!sprite)
+                    continue;
                 sprite.id = i;
                 m_newIDs[i] = sprite;
             }
@@ -237,57 +242,54 @@ package otlib.utils
 
         private function scanList(list:Dictionary, usedList:Vector.<Boolean>):void
         {
-            for each (var thing:ThingType in list)
+            walkSpriteIds(list, function(sid:uint):uint
             {
-                for (var groupType:uint = FrameGroupType.DEFAULT; groupType <= FrameGroupType.WALKING; groupType++)
-                {
-                    var frameGroup:FrameGroup = thing.getFrameGroup(groupType);
-                    if (!frameGroup)
-                        continue;
-
-                    var spriteIDs:Vector.<uint> = frameGroup.spriteIndex;
-                    for (var i:int = spriteIDs.length - 1; i >= 0; i--)
-                        usedList[spriteIDs[i]] = true;
-                }
-            }
+                if (sid < usedList.length)
+                    usedList[sid] = true;
+                return sid;
+            });
         }
 
         private function setNewIDsAfterHashing(list:Dictionary):void
         {
-            for each (var thing:ThingType in list)
+            walkSpriteIds(list, function(sid:uint):uint
             {
-                for (var groupType:uint = FrameGroupType.DEFAULT; groupType <= FrameGroupType.WALKING; groupType++)
-                {
-                    var frameGroup:FrameGroup = thing.getFrameGroup(groupType);
-                    if (!frameGroup)
-                        continue;
-
-                    var spriteIDs:Vector.<uint> = frameGroup.spriteIndex;
-                    for (var i:int = spriteIDs.length - 1; i >= 0; i--)
-                    {
-                        if (spriteIDs[i] != 0)
-                            spriteIDs[i] = m_newIDs[spriteIDs[i]];
-                    }
-                }
-            }
+                if (sid == 0 || m_newIDs[sid] === undefined)
+                    return sid;
+                return uint(m_newIDs[sid]);
+            });
         }
 
         private function setNewIDs(list:Dictionary):void
         {
+            walkSpriteIds(list, function(sid:uint):uint
+            {
+                if (sid == 0 || sid >= m_oldIDs.length || !m_oldIDs[sid])
+                    return sid;
+                return m_oldIDs[sid].id;
+            });
+        }
+
+        /**
+         * Walk every DAT section thing (CategoryNode leaves included).
+         * mapper(oldId):newId — return the same id to only observe.
+         */
+        private function walkSpriteIds(list:Dictionary, mapper:Function):void
+        {
+            if (!list || mapper == null)
+                return;
             for each (var thing:ThingType in list)
             {
+                if (!thing)
+                    continue;
                 for (var groupType:uint = FrameGroupType.DEFAULT; groupType <= FrameGroupType.WALKING; groupType++)
                 {
                     var frameGroup:FrameGroup = thing.getFrameGroup(groupType);
-                    if (!frameGroup)
+                    if (!frameGroup || !frameGroup.spriteIndex)
                         continue;
-
                     var spriteIDs:Vector.<uint> = frameGroup.spriteIndex;
                     for (var i:int = spriteIDs.length - 1; i >= 0; i--)
-                    {
-                        if (spriteIDs[i] != 0)
-                            spriteIDs[i] = m_oldIDs[spriteIDs[i]].id;
-                    }
+                        spriteIDs[i] = uint(mapper(spriteIDs[i]));
                 }
             }
         }

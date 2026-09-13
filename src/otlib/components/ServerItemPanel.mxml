@@ -681,7 +681,15 @@
                 if (!_editing || !_editing.hasEntry)
                     return;
                 if (datCategoryDropDown && datCategoryDropDown.selectedItem)
-                    _editing.datCategory = String(datCategoryDropDown.selectedItem.data);
+                {
+                    var picked:Object = datCategoryDropDown.selectedItem;
+                    if (!picked.enabled || !picked.data)
+                    {
+                        syncDatCategoryDropDown();
+                        return;
+                    }
+                    _editing.datCategory = String(picked.data);
+                }
 
                 var cat:String = _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
                 var minId:uint = ThingCategory.getMinId(cat);
@@ -708,8 +716,7 @@
             {
                 if (!datCategoryDropDown)
                     return;
-                if (!datCategoryDropDown.dataProvider)
-                    datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.moveMenuData());
+                datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.datCategoryData());
                 var want:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
                 var dp:ArrayList = datCategoryDropDown.dataProvider as ArrayList;
                 if (!dp)
@@ -870,6 +877,8 @@
         <s:Label text="@Resource(key='datCategory', bundle='strings')" fontWeight="bold"/>
         <s:DropDownList id="datCategoryDropDown" width="240" height="22"
             labelField="label"
+            maxHeight="520"
+            open="ItemSubCategory.applyOpenListHeight(datCategoryDropDown)"
             change="datCategoryChangeHandler(event)"/>
     </s:HGroup>
 

@@ -665,7 +665,7 @@ package
 
         /**
          * After dest DAT/SPR have been read with their on-disk feature bands,
-         * switch the in-memory catalog to native 37-section PokeMyth 333.
+         * switch the in-memory catalog to native 36-section PokeMyth 333.
          * ITEM section ids stay put. Reference catalogs are not promoted.
          */
         private function promoteDestinationToPokeMyth333():void
@@ -683,7 +683,7 @@ package
             _features = LegacyVersionMigration.featuresForCurrent();
             _features.attributeServer = promotedServer;
             _attributeRegistry.loadServer(_features.attributeServer);
-            Log.info("Destination catalog promoted to PokeMyth 3.33 (37 DAT sections). Compile to write native assets.");
+            Log.info("Destination catalog promoted to PokeMyth 3.33 (36 DAT sections, 0x504D2433). Compile to write native assets.");
         }
 
         private function loadDualFilesCallback(destDatPath:String,
@@ -1038,7 +1038,7 @@ package
             if (!_sprites || !_sprites.loaded)
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
-            // Compile always writes native PokeMyth 3.33 (37 DAT sections, PMSP, 0x504D2533).
+            // Compile always writes native PokeMyth 3.33 (36 DAT sections, PMSP, 0x504D2433).
             version = ClientVersion.createVersion();
             features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);
@@ -1049,7 +1049,7 @@ package
             var spr:File = new File(sprPath);
             var structureChanged:Boolean = _features.differs(features);
 
-            var wasUpgrade:Boolean = _things && _things.upgradedFrom333v0;
+            var wasUpgrade:Boolean = _things && _things.migratedFrom2533;
 
             if (otbLoaded && _items && _items.changed)
                 saveServerItems = true;
@@ -2640,6 +2640,8 @@ package
                             }
                         }
                     }
+                    if (remappedSids.length > 0)
+                        _items.invalidate();
                 }
                 else if (otbLoaded && sourceCategory == ThingCategory.ITEM)
                 {
@@ -4199,10 +4201,21 @@ package
 
         private function optimizeSpritesCallback():void
         {
-            var optimizer:SpritesOptimizer = new SpritesOptimizer(_things, _sprites);
-            optimizer.addEventListener(ProgressEvent.PROGRESS, progressHandler);
-            optimizer.addEventListener(Event.COMPLETE, completeHandler);
-            optimizer.start();
+            try
+            {
+                var optimizer:SpritesOptimizer = new SpritesOptimizer(_things, _sprites);
+                optimizer.addEventListener(ProgressEvent.PROGRESS, progressHandler);
+                optimizer.addEventListener(Event.COMPLETE, completeHandler);
+                optimizer.start();
+            }
+            catch (error:Error)
+            {
+                Log.error("Sprites Optimizer failed: " + error.message);
+                if (error.getStackTrace())
+                    Log.error(error.getStackTrace());
+                sendCommand(new OptimizeSpritesResultCommand(0, 0, 0));
+                return;
+            }
 
             function progressHandler(event:ProgressEvent):void
             {
@@ -4353,7 +4366,7 @@ package
                 }
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();
-                info.upgradedFrom333v0 = _things.upgradedFrom333v0;
+                info.migratedFrom2533 = _things.migratedFrom2533;
                 info.showCompileUpgradeNotice = _showCompileUpgradeNotice;
                 _showCompileUpgradeNotice = false;
 

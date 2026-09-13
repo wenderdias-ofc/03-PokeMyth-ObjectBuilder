@@ -2,7 +2,7 @@ package otlib.core
 {
     /**
      * Official client version constants (Version 333 / 3.33).
-     * Unique PokeMyth format: 37 DAT sections, exclusive signatures.
+     * Native write: 36 DAT sections, signature 0x504D2433 / PMSP.
      * Legacy catalog is classic Tibia 7.10–13.10 (4 DAT sections).
      */
     public final class ClientVersion
@@ -17,16 +17,22 @@ package otlib.core
         public static const LEGACY_MAX:uint = 1310;
 
         /**
-         * DAT signature — PokeMyth 333 revision 2, 37 sections.
-         * "PM" (0x504D) + 0x25 (37 sections) + 0x33 (3.33).
+         * DAT signature — native PokeMyth 333, 36 sections.
+         * "PM" (0x504D) + 0x24 (36 sections) + 0x33 (3.33).
          */
-        public static const DAT_SIGNATURE:uint = 0x504D2533;
+        public static const DAT_SIGNATURE:uint = 0x504D2433;
 
-        /** DAT signature — PokeMyth 333 revision 1, 17 sections ("PM" + 0x1333). Migrate-read only. */
-        public static const DAT_SIGNATURE_V1:uint = 0x504D1333;
+        /**
+         * DAT signature — previous 37-section catalog ("PM" + 0x25 + 0x33).
+         * Migrate-read only: drop empty corpseRegional, remap ids 11–36 → 10–35.
+         */
+        public static const DAT_SIGNATURE_PREV:uint = 0x504D2533;
 
-        /** DAT signature — original PokeMyth 333, 8 sections ("PM" + 0x0333). Migrate-read only. */
-        public static const DAT_SIGNATURE_V0:uint = 0x504D0333;
+        /** Rejected former 17-section 3.33 signature. Not migrated. */
+        public static const DAT_SIGNATURE_REJECTED_17:uint = 0x504D1333;
+
+        /** Rejected former 8-section 3.33 signature. Not migrated. */
+        public static const DAT_SIGNATURE_REJECTED_8:uint = 0x504D0333;
 
         /** SPR signature — exclusive PokeMyth 333 ("PMSP"). */
         public static const SPR_SIGNATURE:uint = 0x504D5350;
@@ -34,9 +40,8 @@ package otlib.core
         /** OTB catalog minor written on save. */
         public static const OTB_VERSION:uint = 59;
 
-        public static const DAT_SECTION_COUNT:uint = 37;
-        public static const DAT_SECTION_COUNT_V1:uint = 17;
-        public static const DAT_SECTION_COUNT_V0:uint = 8;
+        public static const DAT_SECTION_COUNT:uint = 36;
+        public static const DAT_SECTION_COUNT_PREV:uint = 37;
 
         public static function createVersion():Version
         {
@@ -62,9 +67,12 @@ package otlib.core
 
         public static function isPokeMythDatSignature(signature:uint):Boolean
         {
-            return signature == DAT_SIGNATURE
-                || signature == DAT_SIGNATURE_V1
-                || signature == DAT_SIGNATURE_V0;
+            return signature == DAT_SIGNATURE || signature == DAT_SIGNATURE_PREV;
+        }
+
+        public static function isRejectedPokeMythDatSignature(signature:uint):Boolean
+        {
+            return signature == DAT_SIGNATURE_REJECTED_17 || signature == DAT_SIGNATURE_REJECTED_8;
         }
 
         /** Section count implied by a PokeMyth DAT signature. 0 if unknown. */
@@ -72,10 +80,8 @@ package otlib.core
         {
             if (signature == DAT_SIGNATURE)
                 return DAT_SECTION_COUNT;
-            if (signature == DAT_SIGNATURE_V1)
-                return DAT_SECTION_COUNT_V1;
-            if (signature == DAT_SIGNATURE_V0)
-                return DAT_SECTION_COUNT_V0;
+            if (signature == DAT_SIGNATURE_PREV)
+                return DAT_SECTION_COUNT_PREV;
             return 0;
         }
 

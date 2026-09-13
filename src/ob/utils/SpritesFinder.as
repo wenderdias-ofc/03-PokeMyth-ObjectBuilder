@@ -166,10 +166,16 @@ package ob.utils
                         continue;
 
                     var spriteIDs:Vector.<uint> = frameGroup.spriteIndex;
+                    if (!spriteIDs)
+                        continue;
                     var length:uint = spriteIDs.length;
 
                     for (var i:int = 0; i < length; i++)
-                        usedList[spriteIDs[i]] = true;
+                    {
+                        var sid:uint = spriteIDs[i];
+                        if (sid < usedList.length)
+                            usedList[sid] = true;
+                    }
                 }
             }
         }

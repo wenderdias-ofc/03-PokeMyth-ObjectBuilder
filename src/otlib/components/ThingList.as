@@ -641,14 +641,18 @@ package otlib.components
             }
 
             var isItem:Boolean = false;
+            var canMove:Boolean = false;
             if (index >= 0 && dataProvider && index < dataProvider.length)
             {
                 var listItem:ThingListItem = dataProvider.getItemAt(index) as ThingListItem;
                 if (listItem && listItem.thing)
+                {
                     isItem = ThingCategory.isItemFamily(listItem.thing.category);
+                    canMove = ThingCategory.hasSubcategoryTree(listItem.thing.category);
+                }
             }
             var attrEnabled:Boolean = isItem && otbLoaded;
-            rebuildMoveToSubcategoryMenu(menu, index, isItem);
+            rebuildMoveToSubcategoryMenu(menu, index, canMove);
 
             function setEnabled(data:String, enabled:Boolean):void
             {
@@ -671,7 +675,7 @@ package otlib.components
 
             setEnabled(ThingListEvent.MIGRATE_REPLACE, false);
             setEnabled(ThingListEvent.MIGRATE_NEW, false);
-            setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, isItem && subCategoryProvider != null && !referenceMode);
+            setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
 
             if (this.multipleSelected)
             {
@@ -849,32 +853,46 @@ package otlib.components
             }
         }
 
-        private function rebuildMoveToSubcategoryMenu(menu:ContextMenu, itemIndex:int, isItem:Boolean):void
+        private function rebuildMoveToSubcategoryMenu(menu:ContextMenu, itemIndex:int, canMove:Boolean):void
         {
             var moveItem:NativeMenuItem = ThingRendererBase.findMenuItemByData(menu, ThingListEvent.MOVE_TO_SUBCATEGORY);
             if (!moveItem)
                 return;
 
             var sub:NativeMenu = new NativeMenu();
-            if (isItem && subCategoryProvider != null && !referenceMode)
+            if (canMove && subCategoryProvider != null && !referenceMode)
             {
                 var groups:Array = subCategoryProvider();
                 if (groups)
-                {
-                    for (var i:int = 0; i < groups.length; i++)
-                    {
-                        var info:Object = groups[i];
-                        if (!info)
-                            continue;
-                        var item:NativeMenuItem = new NativeMenuItem(String(info.label));
-                        item.data = ThingListEvent.MOVE_TO_SUBCATEGORY + ":" + String(info.data);
-                        item.addEventListener(Event.SELECT, moveToSubcategorySelectHandler);
-                        sub.addItem(item);
-                    }
-                }
+                    appendMoveMenuRows(sub, groups);
             }
             moveItem.submenu = sub;
             _moveMenuIndex = itemIndex;
+        }
+
+        private function appendMoveMenuRows(menu:NativeMenu, rows:Array):void
+        {
+            if (!menu || !rows)
+                return;
+            for (var i:int = 0; i < rows.length; i++)
+            {
+                var info:Object = rows[i];
+                if (!info)
+                    continue;
+                var item:NativeMenuItem = new NativeMenuItem(String(info.label));
+                if (info.children)
+                {
+                    var childMenu:NativeMenu = new NativeMenu();
+                    appendMoveMenuRows(childMenu, info.children as Array);
+                    item.submenu = childMenu;
+                }
+                else if (info.data)
+                {
+                    item.data = ThingListEvent.MOVE_TO_SUBCATEGORY + ":" + String(info.data);
+                    item.addEventListener(Event.SELECT, moveToSubcategorySelectHandler);
+                }
+                menu.addItem(item);
+            }
         }
 
         private var _moveMenuIndex:int = -1;

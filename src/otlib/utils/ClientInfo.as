@@ -66,7 +66,7 @@ package otlib.utils
         public var loadedFileName:String;
         /** Max client id per DAT category key (includes item-family leaves). */
         public var categoryMaxIds:Object;
-        public var upgradedFrom333v0:Boolean;
+        public var migratedFrom2533:Boolean;
         public var showCompileUpgradeNotice:Boolean;
 
         [Bindable]

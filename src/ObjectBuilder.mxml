@@ -1589,8 +1589,8 @@ THE SOFTWARE.
                 appendLog(StringUtil.format(
                         resourceManager.getString("strings", "changeCategoryLogSending"),
                         ids.length,
-                        resourceManager.getString("strings", sourceCategory),
-                        resourceManager.getString("strings", targetCategory)));
+                        ThingCategory.breadcrumb(sourceCategory),
+                        ThingCategory.breadcrumb(targetCategory)));
 
                 sendCommand(new ChangeThingCategoryCommand(ids, sourceCategory, targetCategory, targetIds));
                 selectCategoryTab(targetCategory);
@@ -2241,13 +2241,13 @@ THE SOFTWARE.
                 _currentServerPrevPageId = prevPageId;
                 _currentServerNextPageId = nextPageId;
 
-                if (itemEditorPage && mainPageStack && mainPageStack.selectedIndex == 1)
+                if (itemEditorPage)
                     itemEditorPage.applyServerItemList(selectedIds, items, forceUpdate, prevPageId, nextPageId);
             }
 
             private function setServerItemDataCallback(data:ServerItemData):void
             {
-                if (!itemEditorPage || !mainPageStack || mainPageStack.selectedIndex != 1)
+                if (!itemEditorPage)
                     return;
                 var wantSid:uint = itemEditorPage.pendingServerId > 0
                         ? itemEditorPage.pendingServerId
@@ -2743,10 +2743,7 @@ THE SOFTWARE.
 
                     if (objectListGroupBox)
                     {
-                        var titleKey:String = category;
-                        var title:String = resourceManager.getString("strings", titleKey);
-                        if (!title || title == titleKey)
-                            title = resourceManager.getString("strings", titleKey + "s");
+                        var title:String = ThingCategory.breadcrumb(category);
                         if (title && title.length > 0)
                             objectListGroupBox.label = title;
                     }
@@ -2839,6 +2836,7 @@ THE SOFTWARE.
                 thingGridList.viewMode = ThingList.VIEW_MODE_GRID;
                 thingList.subCategoryProvider = destSubCategoryMenu;
                 thingGridList.subCategoryProvider = destSubCategoryMenu;
+                foundThingsList.subCategoryProvider = destSubCategoryMenu;
                 refreshSubCategoryDropDown();
                 updateSubCategoryVisibility();
                 foundThingsList.addEventListener(ResizeEvent.RESIZE, foundListResizeHandler);
@@ -3297,7 +3295,7 @@ THE SOFTWARE.
                 var list:Vector.<String> = getCurrentCategoryList();
                 var labels:Array = [];
                 for (var i:uint = 0; i < list.length; i++)
-                    labels.push(resourceManager.getString("strings", list[i]));
+                    labels.push(ThingCategory.sidebarLabel(list[i]));
 
                 var previous:int = categoryDropDownList.selectedIndex;
                 categoryDropDownList.dataProvider = new ArrayList(labels);
@@ -3976,20 +3974,19 @@ THE SOFTWARE.
 
             private function destSubCategoryMenu():Array
             {
-                return ItemSubCategory.moveMenuData();
+                return ItemSubCategory.moveMenuData(ThingCategory.sidebarRootFor(resolveWorkingCategory()));
             }
 
             private function updatePreviewGroupLabel(data:ThingData):void
             {
                 if (!thingPreview)
                     return;
-                if (!data || !data.thing || !ThingCategory.isItemFamily(data.category))
+                if (!data || !data.thing)
                 {
                     thingPreview.setGroupLabel(null);
                     return;
                 }
-                var label:String = resourceManager.getString("strings", data.category);
-                thingPreview.setGroupLabel(label);
+                thingPreview.setGroupLabel(ThingCategory.breadcrumb(data.category));
             }
 
             private function countOfSubCategory(key:String):uint
@@ -4058,7 +4055,7 @@ THE SOFTWARE.
 
             private function moveToSubcategoryHandler(event:ThingListEvent):void
             {
-                if (!clientLoaded || !ThingCategory.isItemFamily(resolveWorkingCategory()))
+                if (!clientLoaded)
                     return;
                 var src:ThingList = resolveThingListSource(event);
                 if (!src)
