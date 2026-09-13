@@ -1898,14 +1898,14 @@ package otlib.things
                 return true;
             }
 
-            if (sig == ClientVersion.DAT_SIGNATURE_PREV)
+            if (sig == Dat2533Migration.SIGNATURE)
             {
                 if (!tryLoadPokeMyth2533Migrate(reader))
                 {
                     throw new Error(Resources.getString(
                         "datSignatureSectionCountMismatch",
                         sig.toString(16).toUpperCase(),
-                        String(ClientVersion.DAT_SECTION_COUNT_PREV)));
+                        String(Dat2533Migration.SECTION_COUNT)));
                 }
                 return true;
             }
@@ -1968,7 +1968,7 @@ package otlib.things
 
                 resetCategoryDictionaries();
                 var sig:uint = reader.readSignature();
-                if (sig != ClientVersion.DAT_SIGNATURE_PREV)
+                if (sig != Dat2533Migration.SIGNATURE)
                     return false;
 
                 var oldCounts:Vector.<uint> = reader.readSectionCounts(Dat2533Migration.SECTION_COUNT);

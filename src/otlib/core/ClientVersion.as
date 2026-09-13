@@ -75,16 +75,6 @@ package otlib.core
             return signature == DAT_SIGNATURE_REJECTED_17 || signature == DAT_SIGNATURE_REJECTED_8;
         }
 
-        /** Section count implied by a PokeMyth DAT signature. 0 if unknown. */
-        public static function expectedDatSectionCount(signature:uint):uint
-        {
-            if (signature == DAT_SIGNATURE)
-                return DAT_SECTION_COUNT;
-            if (signature == DAT_SIGNATURE_PREV)
-                return DAT_SECTION_COUNT_PREV;
-            return 0;
-        }
-
         public static function categoryFor(value:uint):String
         {
             if (isCurrent(value))

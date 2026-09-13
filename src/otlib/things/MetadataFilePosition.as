@@ -44,21 +44,11 @@ package otlib.things
 
         // --------------------------------------------------------------------------
         // STATIC — Native PokeMyth 333: signature + 36 category counts = 76 bytes
-        // Order: Item, Outfit, NPC, Pokemon, PokemonAddon, PokemonAbility, Effect, Missile,
-        // then item-family / effect / missile leaves (ids 8–35).
-        // Previous 37-section 0x504D2533 header is 78 bytes (HEADER_SIZE_PREV).
+        // Wire order 0–35 is CategoryRegistry.pokemyth333(). 2533 migrate header is 78 bytes
+        // (Dat2533Migration.HEADER_SIZE).
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;
-        public static const ITEMS_COUNT:uint = 4;
-        public static const OUTFITS_COUNT:uint = 6;
-        public static const NPCS_COUNT:uint = 8;
-        public static const POKEMONS_COUNT:uint = 10;
-        public static const POKEMON_ADDONS_COUNT:uint = 12;
-        public static const POKEMON_ABILITIES_COUNT:uint = 14;
-        public static const EFFECTS_COUNT:uint = 16;
-        public static const MISSILES_COUNT:uint = 18;
-        public static const HEADER_SIZE_PREV:uint = 78;
         public static const HEADER_SIZE:uint = 76;
     }
 }

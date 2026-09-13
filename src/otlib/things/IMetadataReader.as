@@ -35,12 +35,6 @@ package otlib.things
         function set features(value:ClientFeatures):void;
 
         function readSignature():uint;
-        function readItemsCount():uint;
-        function readOutfitsCount():uint;
-        function readNpcsCount():uint;
-        function readPokemonsCount():uint;
-        function readEffectsCount():uint;
-        function readMissilesCount():uint;
         function readProperties(type:ThingType):Boolean;
         function readTexturePatterns(type:ThingType):Boolean;
     }

@@ -685,7 +685,7 @@
                     var picked:Object = datCategoryDropDown.selectedItem;
                     if (!picked.enabled || !picked.data)
                     {
-                        syncDatCategoryDropDown();
+                        selectDatCategoryRow(_editing.datCategory ? _editing.datCategory : ThingCategory.ITEM);
                         return;
                     }
                     _editing.datCategory = String(picked.data);
@@ -717,14 +717,20 @@
                 if (!datCategoryDropDown)
                     return;
                 datCategoryDropDown.dataProvider = new ArrayList(ItemSubCategory.datCategoryData());
-                var want:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
+                selectDatCategoryRow(_editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM);
+            }
+
+            private function selectDatCategoryRow(want:String):void
+            {
+                if (!datCategoryDropDown)
+                    return;
                 var dp:ArrayList = datCategoryDropDown.dataProvider as ArrayList;
                 if (!dp)
                     return;
                 for (var i:int = 0; i < dp.length; i++)
                 {
                     var row:Object = dp.getItemAt(i);
-                    if (row && String(row.data) == want)
+                    if (row && row.enabled && String(row.data) == want)
                     {
                         datCategoryDropDown.selectedIndex = i;
                         return;

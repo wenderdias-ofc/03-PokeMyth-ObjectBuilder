@@ -91,54 +91,6 @@ package otlib.things
             return counts;
         }
 
-        public function readItemsCount():uint
-        {
-            position = MetadataFilePosition.ITEMS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readOutfitsCount():uint
-        {
-            position = MetadataFilePosition.OUTFITS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readNpcsCount():uint
-        {
-            position = MetadataFilePosition.NPCS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readPokemonsCount():uint
-        {
-            position = MetadataFilePosition.POKEMONS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readPokemonAddonsCount():uint
-        {
-            position = MetadataFilePosition.POKEMON_ADDONS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readPokemonAbilitiesCount():uint
-        {
-            position = MetadataFilePosition.POKEMON_ABILITIES_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readEffectsCount():uint
-        {
-            position = MetadataFilePosition.EFFECTS_COUNT;
-            return readUnsignedShort();
-        }
-
-        public function readMissilesCount():uint
-        {
-            position = MetadataFilePosition.MISSILES_COUNT;
-            return readUnsignedShort();
-        }
-
         /** Classic 4-section header counts. */
         public function readClassicItemsCount():uint
         {
