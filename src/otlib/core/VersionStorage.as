@@ -111,6 +111,8 @@ package otlib.core
             {
                 var version:Version = new Version();
                 version.unserialize(versionXML);
+                if (ClientVersion.isRejectedPokeMythDatSignature(version.datSignature))
+                    continue;
                 version.valueStr = uniqueValueStr(version.valueStr);
                 _versions[version.valueStr] = version;
             }
@@ -130,6 +132,9 @@ package otlib.core
 
             if (dat == 0)
                 throw new ArgumentError("VersionStorage.addVersion: Invalid dat.");
+
+            if (ClientVersion.isRejectedPokeMythDatSignature(dat))
+                throw new ArgumentError("VersionStorage.addVersion: PokeMyth DAT signature is no longer supported.");
 
             if (spr == 0)
                 throw new ArgumentError("VersionStorage.addVersion: Invalid spr.");
@@ -244,7 +249,15 @@ package otlib.core
 
         public function getNewList():Array
         {
-            return getListByCategory(ClientVersion.CATEGORY_NEW);
+            var list:Array = getListByCategory(ClientVersion.CATEGORY_NEW);
+            var nativeOnly:Array = [];
+            for (var i:uint = 0; i < list.length; i++)
+            {
+                var version:Version = list[i] as Version;
+                if (version && ClientVersion.isPokeMythDatSignature(version.datSignature))
+                    nativeOnly[nativeOnly.length] = version;
+            }
+            return nativeOnly;
         }
 
         public function getLegacyList():Array
