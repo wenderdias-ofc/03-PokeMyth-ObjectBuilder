@@ -227,7 +227,7 @@ package otlib.things
                     def(7, ThingCategory.MISSILE, "Legacy", 1, false, false, "missile", "browseOnly", false, false, true, "", ""),
                     def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
                     def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(10, ThingCategory.CORPSE_POKEMYTH, "Original", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(10, ThingCategory.CORPSE_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
                     def(11, ThingCategory.POKEBALL, "Pokeballs", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
                     def(12, ThingCategory.POKEMON_ICON_ALIVE, "Alive", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons", "pokemonIcons"),
                     def(13, ThingCategory.POKEMON_ICON_FAINTED, "Fainted", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons", "pokemonIcons"),
@@ -301,7 +301,7 @@ package otlib.things
                 ThingCategory.CORPSE_BASE, ThingCategory.CORPSE_SHINY,
                 ThingCategory.CORPSE_ALOLAN, ThingCategory.CORPSE_GALARIAN,
                 ThingCategory.CORPSE_HISUIAN, ThingCategory.CORPSE_PALDEAN,
-                ThingCategory.CORPSE_POKEMYTH
+                ThingCategory.CORPSE_ORIGINAL
             ]));
             item.addChild(leaf(ThingCategory.POKEBALL));
             item.addChild(groupWithLeaves("pokemonIcons", [
@@ -478,11 +478,13 @@ package otlib.things
                 case "corpseshiny":
                 case "corpse_shiny":
                     return ThingCategory.CORPSE_SHINY;
+                case "corpseoriginal":
+                case "corpse_original":
                 case "corpsepokemyth":
                 case "corpsepokemonmyth":
                 case "corpse_pokemyth":
                 case "corpse_poke_myth":
-                    return ThingCategory.CORPSE_POKEMYTH;
+                    return ThingCategory.CORPSE_ORIGINAL;
                 case "pokeball":
                     return ThingCategory.POKEBALL;
                 case "pokemoniconalive":

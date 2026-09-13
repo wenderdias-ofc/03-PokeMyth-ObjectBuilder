@@ -31,7 +31,7 @@ package otlib.things
 
         public static const CORPSE_BASE:String = "corpseBase";
         public static const CORPSE_SHINY:String = "corpseShiny";
-        public static const CORPSE_POKEMYTH:String = "corpsePokeMyth";
+        public static const CORPSE_ORIGINAL:String = "corpseOriginal";
         public static const POKEBALL:String = "pokeball";
         public static const POKEMON_ICON_ALIVE:String = "pokemonIconAlive";
         public static const POKEMON_ICON_FAINTED:String = "pokemonIconFainted";

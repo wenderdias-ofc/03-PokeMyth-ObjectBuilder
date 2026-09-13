@@ -29,7 +29,7 @@ Sidebar roots: Items, Skins, Pokémon, Effect, Missile. Selecting a root shows i
 7. `missile` — Missile / Legacy  
 8. `corpseBase` — Corpses / Base  
 9. `corpseShiny` — Corpses / Shiny  
-10. `corpsePokeMyth` — Corpses / Original  
+10. `corpseOriginal` — Corpses / Original  
 11. `pokeball` — Pokeballs  
 12. `pokemonIconAlive` — Pokémon Icons / Alive  
 13. `pokemonIconFainted` — Pokémon Icons / Fainted  

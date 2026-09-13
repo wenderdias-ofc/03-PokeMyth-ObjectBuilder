@@ -5,6 +5,7 @@
 * Removed `Dat2533Migration`, 2533 OTB attr `0x2E` remapping, and the `.bak333` compile-upgrade path.
 * Classic Tibia 7.10–13.10 DAT/SPR import (`DatProfile.CLASSIC_4` / `LegacyVersionMigration`) unchanged.
 * Client Versions / `versions.xml`: New Version is only `3.33` (`0x504D2433`). Rejected PokeMyth signatures are not loaded as selectable versions. All Classic/Legacy rows stay.
+* Renamed DAT/lua/OTB key `corpsePokeMyth` → `corpseOriginal` (wire id 10 unchanged; UI stays Original). Old lua aliases still normalize to the new key.
 
 ### 0.6.5
 
