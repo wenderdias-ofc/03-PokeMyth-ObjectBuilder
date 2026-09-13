@@ -3,7 +3,7 @@
 * Native catalog is `0x504D2433` only (36 DAT sections). Open and write no longer migrate-read `0x504D2533`.
 * Reject `0x504D2533`, `0x504D1333`, `0x504D0333`, and `0x504D2633` with a clear error.
 * Removed `Dat2533Migration`, 2533 OTB attr `0x2E` remapping, and the `.bak333` compile-upgrade path.
-* Classic Tibia 7.10–13.10 DAT/SPR import (`DatProfile.CLASSIC_4` / `LegacyVersionMigration`) unchanged.
+* KEEP Classic Dual (not a native-only purge): `CLASSIC_4`, `LegacyVersionMigration`, MetadataReader 1–5, Dual migrate, and all `versions.xml` legacy rows (7.10–13.10, including 10.56).
 * Client Versions / `versions.xml`: New Version is only `3.33` (`0x504D2433`). Rejected PokeMyth signatures are not loaded as selectable versions. All Classic/Legacy rows stay.
 * Renamed DAT/lua/OTB key `corpsePokeMyth` → `corpseOriginal` (wire id 10 unchanged; UI stays Original). Old lua aliases still normalize to the new key.
 

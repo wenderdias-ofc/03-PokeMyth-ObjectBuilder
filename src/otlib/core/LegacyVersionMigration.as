@@ -10,9 +10,9 @@ package otlib.core
 
     /**
      * Classic Tibia 7.10–13.10 is IMPORT-ONLY (Open / Open Dual).
-     * Native authoring always writes MetadataWriter6 + 36 DAT sections.
+     * KEEP this class. Native authoring always writes MetadataWriter6 + 36 DAT sections.
      *
-     * Quarantined read stack (do not add compile/write APIs here):
+     * Quarantined read stack (do not add compile/write APIs here; do not delete):
      *   MetadataReader1–5 + MetadataFlags1–5
      *   ThingSerializer.readProperties1–5 (OBD import)
      *   DatProfile.CLASSIC_4 + CategoryRegistry.classic4()

@@ -24,7 +24,7 @@ package otlib.things
 
         /**
          * Import-only classic Tibia layout: item, outfit, effect, missile.
-         * Used when reading a reference/source catalog. Never written.
+         * KEEP for Open / Open Dual. Used when reading a reference/source catalog. Never written.
          */
         public static const CLASSIC_4:String = "classic4";
     }
