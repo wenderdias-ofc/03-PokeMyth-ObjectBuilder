@@ -28,7 +28,6 @@ package otlib.items
     import flash.utils.ByteArray;
     import flash.utils.Endian;
 
-    import otlib.things.Dat2533Migration;
     import otlib.things.ThingCategory;
 
     /**
@@ -249,8 +248,6 @@ package otlib.items
                             var catId:uint = (attrLen >= 1) ? node.readUnsignedByte() : 0;
                             if (attrLen > 1)
                                 node.position += (attrLen - 1);
-                            if (Dat2533Migration.active)
-                                catId = Dat2533Migration.remapWireId(catId);
                             item.datCategory = ThingCategory.luaKey(ThingCategory.getCategoryByValue(catId));
                             break;
 

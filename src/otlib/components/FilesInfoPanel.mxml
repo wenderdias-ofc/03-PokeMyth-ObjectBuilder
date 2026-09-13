@@ -288,8 +288,6 @@ THE SOFTWARE.
             {
                 if (!PokeMythContract.isCurrent(info.clientVersion))
                     return PokeMythContract.CLASSIC_DAT_SECTION_COUNT;
-                if (!info.migratedFrom2533 && info.datSignature == PokeMythContract.DAT_SIGNATURE_PREV)
-                    return PokeMythContract.DAT_SECTION_COUNT_PREV;
                 return PokeMythContract.DAT_SECTION_COUNT;
             }
 

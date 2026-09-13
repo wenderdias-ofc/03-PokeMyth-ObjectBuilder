@@ -478,9 +478,6 @@ package otlib.things
                 case "corpseshiny":
                 case "corpse_shiny":
                     return ThingCategory.CORPSE_SHINY;
-                case "corpseregional":
-                case "corpse_regional":
-                    return ThingCategory.ITEM;
                 case "corpsepokemyth":
                 case "corpsepokemonmyth":
                 case "corpse_pokemyth":

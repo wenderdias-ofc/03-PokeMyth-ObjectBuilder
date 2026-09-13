@@ -44,8 +44,7 @@ package otlib.things
 
         // --------------------------------------------------------------------------
         // STATIC — Native PokeMyth 333: signature + 36 category counts = 76 bytes
-        // Wire order 0–35 is CategoryRegistry.pokemyth333(). 2533 migrate header is 78 bytes
-        // (Dat2533Migration.HEADER_SIZE).
+        // Wire order 0–35 is CategoryRegistry.pokemyth333().
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;

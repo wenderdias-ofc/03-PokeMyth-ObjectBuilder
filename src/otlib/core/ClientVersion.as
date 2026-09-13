@@ -2,7 +2,7 @@ package otlib.core
 {
     /**
      * Official client version constants (Version 333 / 3.33).
-     * Native write: 36 DAT sections, signature 0x504D2433 / PMSP.
+     * Native write/open: 36 DAT sections, signature 0x504D2433 / PMSP.
      * Legacy catalog is classic Tibia 7.10–13.10 (4 DAT sections).
      */
     public final class ClientVersion
@@ -22,17 +22,17 @@ package otlib.core
          */
         public static const DAT_SIGNATURE:uint = 0x504D2433;
 
-        /**
-         * DAT signature — previous 37-section catalog ("PM" + 0x25 + 0x33).
-         * Migrate-read only: drop empty corpseRegional, remap ids 11–36 → 10–35.
-         */
-        public static const DAT_SIGNATURE_PREV:uint = 0x504D2533;
+        /** Rejected former 37-section catalog. Not migrated. */
+        public static const DAT_SIGNATURE_REJECTED_37:uint = 0x504D2533;
 
         /** Rejected former 17-section 3.33 signature. Not migrated. */
         public static const DAT_SIGNATURE_REJECTED_17:uint = 0x504D1333;
 
         /** Rejected former 8-section 3.33 signature. Not migrated. */
         public static const DAT_SIGNATURE_REJECTED_8:uint = 0x504D0333;
+
+        /** Rejected unused PokeMyth signature. Not migrated. */
+        public static const DAT_SIGNATURE_REJECTED_38:uint = 0x504D2633;
 
         /** SPR signature — exclusive PokeMyth 333 ("PMSP"). */
         public static const SPR_SIGNATURE:uint = 0x504D5350;
@@ -41,7 +41,6 @@ package otlib.core
         public static const OTB_VERSION:uint = 59;
 
         public static const DAT_SECTION_COUNT:uint = 36;
-        public static const DAT_SECTION_COUNT_PREV:uint = 37;
 
         public static function createVersion():Version
         {
@@ -67,12 +66,15 @@ package otlib.core
 
         public static function isPokeMythDatSignature(signature:uint):Boolean
         {
-            return signature == DAT_SIGNATURE || signature == DAT_SIGNATURE_PREV;
+            return signature == DAT_SIGNATURE;
         }
 
         public static function isRejectedPokeMythDatSignature(signature:uint):Boolean
         {
-            return signature == DAT_SIGNATURE_REJECTED_17 || signature == DAT_SIGNATURE_REJECTED_8;
+            return signature == DAT_SIGNATURE_REJECTED_37
+                || signature == DAT_SIGNATURE_REJECTED_17
+                || signature == DAT_SIGNATURE_REJECTED_8
+                || signature == DAT_SIGNATURE_REJECTED_38;
         }
 
         public static function categoryFor(value:uint):String

@@ -183,6 +183,23 @@ package otlib.utils
         private function readMetadaInfo(stream:FileStream):void
         {
             m_clientInfo.datSignature = stream.readUnsignedInt();
+
+            if (ClientVersion.isRejectedPokeMythDatSignature(m_clientInfo.datSignature))
+            {
+                m_clientInfo.maxItemId = 0;
+                m_clientInfo.maxOutfitId = 0;
+                m_clientInfo.maxNpcId = 0;
+                m_clientInfo.maxPokemonId = 0;
+                m_clientInfo.maxPokemonAddonId = 0;
+                m_clientInfo.maxPokemonAbilityId = 0;
+                m_clientInfo.maxEffectId = 0;
+                m_clientInfo.maxMissileId = 0;
+                dispatchEvent(createErrorEvent(Resources.getString(
+                    "datSignatureRejected",
+                    m_clientInfo.datSignature.toString(16).toUpperCase())));
+                return;
+            }
+
             m_clientInfo.maxItemId = stream.readUnsignedShort();
             m_clientInfo.maxOutfitId = stream.readUnsignedShort();
 
@@ -194,7 +211,7 @@ package otlib.utils
 
             if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature))
             {
-                // Official PokeMyth 333 — 36 / 37 sections (first 8 counts share offsets)
+                // Official PokeMyth 333 — 36 sections (first 8 counts share offsets)
                 m_clientInfo.maxNpcId = thirdCount;
                 m_clientInfo.maxPokemonId = fourthCount;
                 m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
@@ -245,8 +262,6 @@ package otlib.utils
                     && m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE)
             {
                 version = ClientVersion.createVersion();
-                if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_PREV)
-                    version.datSignature = ClientVersion.DAT_SIGNATURE_PREV;
             }
 
             if (!version)

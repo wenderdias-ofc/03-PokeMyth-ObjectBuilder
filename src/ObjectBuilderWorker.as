@@ -220,7 +220,6 @@ package
         private var _refThingListFilterMode:uint = 0;
         private var _refThingListFilterIds:Vector.<uint> = null;
         private var _settings:ObjectBuilderSettings;
-        private var _showCompileUpgradeNotice:Boolean;
 
         public function get referenceLoaded():Boolean
         {
@@ -1049,20 +1048,8 @@ package
             var spr:File = new File(sprPath);
             var structureChanged:Boolean = _features.differs(features);
 
-            var wasUpgrade:Boolean = _things && _things.migratedFrom2533;
-
             if (otbLoaded && _items && _items.changed)
                 saveServerItems = true;
-
-            if (wasUpgrade)
-            {
-                backupAsBak333(_datFile);
-                backupAsBak333(_sprFile);
-                backupAsBak333(dat);
-                backupAsBak333(spr);
-                if (saveServerItems && _items && _items.file)
-                    backupAsBak333(_items.file);
-            }
 
             // Update attribute server in registry using the features passed to compile
             if (features.attributeServer)
@@ -1152,13 +1139,6 @@ package
                 clientCompileComplete();
                 hideOverlay = false;
 
-                if (wasUpgrade)
-                {
-                    _showCompileUpgradeNotice = true;
-                    sendClientInfo();
-                    Log.warn(Resources.getString("compileUpgradeBackup"));
-                }
-
                 if (structureChanged)
                 {
                     sendCommand(new NeedToReloadCommand(features));
@@ -1174,23 +1154,6 @@ package
             {
                 if (hideOverlay)
                     sendCommand(new HideProgressBarCommand(ProgressBarID.METADATA));
-            }
-        }
-
-        private function backupAsBak333(file:File):void
-        {
-            if (!file || !file.exists)
-                return;
-            try
-            {
-                var bak:File = new File(file.nativePath + ".bak333");
-                if (bak.exists)
-                    return;
-                file.copyTo(bak, false);
-            }
-            catch (error:Error)
-            {
-                Log.warn("Could not write .bak333 for " + file.nativePath + ": " + error.message);
             }
         }
 
@@ -4366,9 +4329,6 @@ package
                 }
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();
-                info.migratedFrom2533 = _things.migratedFrom2533;
-                info.showCompileUpgradeNotice = _showCompileUpgradeNotice;
-                _showCompileUpgradeNotice = false;
 
                 if (_datFile)
                 {

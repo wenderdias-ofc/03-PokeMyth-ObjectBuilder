@@ -1,3 +1,10 @@
+### 0.6.6
+
+* Native catalog is `0x504D2433` only (36 DAT sections). Open and write no longer migrate-read `0x504D2533`.
+* Reject `0x504D2533`, `0x504D1333`, `0x504D0333`, and `0x504D2633` with a clear error.
+* Removed `Dat2533Migration`, 2533 OTB attr `0x2E` remapping, and the `.bak333` compile-upgrade path.
+* Classic Tibia 7.10–13.10 DAT/SPR import (`DatProfile.CLASSIC_4` / `LegacyVersionMigration`) unchanged.
+
 ### 0.6.5
 
 * CategoryNode v1.1: native write `0x504D2433` (**36** DAT sections, ids 0–35). No `corpseRegional`. No `corpseMega`.
