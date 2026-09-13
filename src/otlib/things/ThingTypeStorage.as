@@ -211,7 +211,7 @@ package otlib.things
                 case ThingCategory.MISSILE:
                     return _missiles;
             }
-            if (ThingCategory.isItemFamilyLeaf(category))
+            if (ThingCategory.usesExtraStorage(category))
                 return ensureExtraSection(category);
             return null;
         }
@@ -628,7 +628,7 @@ package otlib.things
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                // Native product write: always 17-section PokeMyth 333.
+                // Native product write: always 37-section PokeMyth 333 (0x504D2533).
                 var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
@@ -750,7 +750,7 @@ package otlib.things
                     case ThingCategory.MISSILE:
                         return (_missiles[id] !== undefined);
                 }
-                if (ThingCategory.isItemFamilyLeaf(category))
+                if (ThingCategory.usesExtraStorage(category))
                 {
                     var extra:Dictionary = ensureExtraSection(category);
                     return extra[id] !== undefined;
@@ -791,7 +791,7 @@ package otlib.things
                     case ThingCategory.MISSILE:
                         return getMissileType(id);
                 }
-                if (ThingCategory.isItemFamilyLeaf(category))
+                if (ThingCategory.usesExtraStorage(category))
                     return getExtraThingType(id, category);
             }
 
@@ -936,7 +936,7 @@ package otlib.things
 
         public function getExtraThingType(id:uint, category:String):ThingType
         {
-            if (!_loaded || !ThingCategory.isItemFamilyLeaf(category))
+            if (!_loaded || !ThingCategory.usesExtraStorage(category))
                 return null;
 
             var maxId:uint = extraCount(category);
@@ -1074,7 +1074,7 @@ package otlib.things
                     break;
 
                 default:
-                    if (ThingCategory.isItemFamilyLeaf(category))
+                    if (ThingCategory.usesExtraStorage(category))
                     {
                         list = ensureExtraSection(category);
                         total = extraCount(category);
@@ -1227,8 +1227,9 @@ package otlib.things
         }
 
         /**
-         * Promote an imported classic / 8-section catalog to the native 17-section
-         * PokeMyth 333 in-memory model. ITEM section ids are left intact.
+         * Promote an imported classic / 8-section / 17-section catalog to the native
+         * 37-section PokeMyth 333 in-memory model. Section ids 0–16 are left intact;
+         * new leaves stay empty. This is not a remap.
          * @return true if the catalog was promoted (caller should treat it as dirty).
          */
         public function promoteToPokeMyth333():Boolean
@@ -1242,14 +1243,16 @@ package otlib.things
             if (alreadyNative)
                 return false;
 
-            var wasV0:Boolean = _upgradedFrom333v0 || _signature == ClientVersion.DAT_SIGNATURE_V0;
+            var wasPrior:Boolean = _upgradedFrom333v0
+                    || _signature == ClientVersion.DAT_SIGNATURE_V0
+                    || _signature == ClientVersion.DAT_SIGNATURE_V1;
             ensurePokeMyth333Sections();
             _signature = ClientVersion.DAT_SIGNATURE;
             if (!ClientVersion.isCurrent(_version ? _version.value : 0))
                 _version = ClientVersion.createVersion();
             else if (_version)
                 _version.datSignature = ClientVersion.DAT_SIGNATURE;
-            _upgradedFrom333v0 = wasV0;
+            _upgradedFrom333v0 = wasPrior;
             _changed = true;
             updateThingsCount();
             return true;
@@ -1311,7 +1314,7 @@ package otlib.things
                     break;
 
                 default:
-                    if (!ThingCategory.isItemFamilyLeaf(category))
+                    if (!ThingCategory.usesExtraStorage(category))
                         return result.update(null, false, Resources.getString("invalidCategory"));
                     var extraAdd:Dictionary = ensureExtraSection(category);
                     id = extraCount(category) + 1;
@@ -1425,7 +1428,7 @@ package otlib.things
                     break;
 
                 default:
-                    if (!ThingCategory.isItemFamilyLeaf(category))
+                    if (!ThingCategory.usesExtraStorage(category))
                         return result.update(null, false, Resources.getString("invalidCategory"));
                     var extraReplace:Dictionary = ensureExtraSection(category);
                     thingReplaced = extraReplace[replaceId];
@@ -1567,7 +1570,7 @@ package otlib.things
                     _pokemonAbilities[id] = ThingType.create(id, category, _currentFeatures.frameGroups, duration);
                 }
             }
-            else if (ThingCategory.isEffect(category))
+            else if (category == ThingCategory.EFFECT || category == ThingCategory.VISUAL_EFFECT)
             {
                 removedThing = _effects[id];
 
@@ -1595,7 +1598,7 @@ package otlib.things
                     _missiles[id] = ThingType.create(id, category, _currentFeatures.frameGroups, duration);
                 }
             }
-            else if (ThingCategory.isItemFamilyLeaf(category))
+            else if (ThingCategory.usesExtraStorage(category))
             {
                 var extraRemove:Dictionary = ensureExtraSection(category);
                 var extraMax:uint = extraCount(category);
@@ -1682,20 +1685,20 @@ package otlib.things
         {
             _extraSections = new Dictionary();
             _extraCounts = new Dictionary();
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
+            var leaves:Vector.<String> = CategoryRegistry.extraSectionKeys(DatProfile.POKEMYTH_333);
             for (var i:uint = 0; i < leaves.length; i++)
                 ensureExtraSection(leaves[i]);
         }
 
         /**
-         * Empty item-family leaves get the same ID 1 stub as Outfit/NPC.
+         * Empty extra-section leaves get the same ID 1 stub as Outfit/NPC.
          * @return true if at least one placeholder was created.
          */
         private function ensureItemFamilyLeafPlaceholders():Boolean
         {
             var added:Boolean = false;
             var frameGroups:Boolean = _currentFeatures ? _currentFeatures.frameGroups : false;
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
+            var leaves:Vector.<String> = CategoryRegistry.extraSectionKeys(DatProfile.POKEMYTH_333);
             for (var i:uint = 0; i < leaves.length; i++)
             {
                 var key:String = leaves[i];
@@ -1752,12 +1755,48 @@ package otlib.things
             _missilesCount = reader.readMissilesCount();
         }
 
-        private function readPokeMyth333Rev1Counts(reader:MetadataReader):void
+        private function applySectionCounts(counts:Vector.<uint>):void
         {
-            reader.position = MetadataFilePosition.HEADER_SIZE_V0;
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
-            for (var i:uint = 0; i < leaves.length; i++)
-                setExtraCount(leaves[i], reader.readUnsignedShort());
+            var keys:Vector.<String> = CategoryRegistry.sectionKeys(DatProfile.POKEMYTH_333);
+            for (var i:uint = 0; i < keys.length; i++)
+            {
+                var n:uint = (counts && i < counts.length) ? counts[i] : 0;
+                setCategoryCount(keys[i], n);
+            }
+        }
+
+        private function setCategoryCount(key:String, value:uint):void
+        {
+            switch (key)
+            {
+                case ThingCategory.ITEM:
+                    _itemsCount = value;
+                    return;
+                case ThingCategory.OUTFIT:
+                    _outfitsCount = value;
+                    return;
+                case ThingCategory.NPC:
+                    _npcsCount = value;
+                    return;
+                case ThingCategory.POKEMON:
+                    _pokemonsCount = value;
+                    return;
+                case ThingCategory.POKEMON_ADDON:
+                    _pokemonAddonsCount = value;
+                    return;
+                case ThingCategory.POKEMON_ABILITY:
+                    _pokemonAbilitiesCount = value;
+                    return;
+                case ThingCategory.EFFECT:
+                case ThingCategory.VISUAL_EFFECT:
+                    _effectsCount = value;
+                    return;
+                case ThingCategory.MISSILE:
+                    _missilesCount = value;
+                    return;
+            }
+            if (ThingCategory.usesExtraStorage(key))
+                setExtraCount(key, value);
         }
 
         private function readClassicHeader(reader:MetadataReader):void
@@ -1787,7 +1826,7 @@ package otlib.things
                 case ThingCategory.VISUAL_EFFECT: return _effectsCount;
                 case ThingCategory.MISSILE: return _missilesCount;
             }
-            if (ThingCategory.isItemFamilyLeaf(key))
+            if (ThingCategory.usesExtraStorage(key))
                 return extraCount(key);
             return 0;
         }
@@ -1827,20 +1866,60 @@ package otlib.things
         {
             _thingsCount = _itemsCount + _outfitsCount + _npcsCount + _pokemonsCount +
                 _pokemonAddonsCount + _pokemonAbilitiesCount + _effectsCount + _missilesCount;
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
+            var leaves:Vector.<String> = CategoryRegistry.extraSectionKeys(DatProfile.POKEMYTH_333);
             for (var i:uint = 0; i < leaves.length; i++)
                 _thingsCount += extraCount(leaves[i]);
         }
 
+        /**
+         * Signature policy:
+         *   0x504D2533 (current, 37 sections) — required layout; reject mismatches.
+         *   0x504D1333 (v1, 17 sections) — migrate-read: load ids 0–16 in place,
+         *     append empty leaves 17–36. Not a remap. Compile writes 0x504D2533.
+         *   0x504D0333 (v0, 8 sections) — same migrate-read as before, now to 37.
+         * Classic 4-section catalogs stay import-only.
+         */
         private function loadDatFromReader(reader:MetadataReader):Boolean
         {
             _upgradedFrom333v0 = false;
+            reader.position = 0;
+            if (reader.bytesAvailable < 4)
+                return false;
 
-            if (tryLoadPokeMyth333Rev1Format(reader))
-                return true;
+            var sig:uint = reader.readSignature();
+            reader.position = 0;
 
-            if (tryLoadPokeMyth333Format(reader))
+            if (sig == ClientVersion.DAT_SIGNATURE)
+            {
+                if (!tryLoadPokeMyth37Format(reader))
+                {
+                    throw new Error(Resources.getString(
+                        "datSignatureSectionCountMismatch",
+                        sig.toString(16).toUpperCase(),
+                        String(ClientVersion.DAT_SECTION_COUNT)));
+                }
                 return true;
+            }
+
+            if (sig == ClientVersion.DAT_SIGNATURE_V1)
+            {
+                if (tryLoadPokeMythPriorFormat(reader, ClientVersion.DAT_SECTION_COUNT_V1, MetadataFilePosition.HEADER_SIZE_V1))
+                    return true;
+                throw new Error(Resources.getString(
+                    "datSignatureSectionCountMismatch",
+                    sig.toString(16).toUpperCase(),
+                    String(ClientVersion.DAT_SECTION_COUNT_V1)));
+            }
+
+            if (sig == ClientVersion.DAT_SIGNATURE_V0)
+            {
+                if (tryLoadPokeMythPriorFormat(reader, ClientVersion.DAT_SECTION_COUNT_V0, MetadataFilePosition.HEADER_SIZE_V0))
+                    return true;
+                throw new Error(Resources.getString(
+                    "datSignatureSectionCountMismatch",
+                    sig.toString(16).toUpperCase(),
+                    String(ClientVersion.DAT_SECTION_COUNT_V0)));
+            }
 
             if (tryLoadClassicFormat(reader))
                 return true;
@@ -1848,7 +1927,7 @@ package otlib.things
             return false;
         }
 
-        private function tryLoadPokeMyth333Rev1Format(reader:MetadataReader):Boolean
+        private function tryLoadPokeMyth37Format(reader:MetadataReader):Boolean
         {
             try
             {
@@ -1861,16 +1940,15 @@ package otlib.things
                 if (sig != ClientVersion.DAT_SIGNATURE)
                     return false;
 
-                reader.position = 0;
-                readPokeMyth333Header(reader);
-                readPokeMyth333Rev1Counts(reader);
+                applySectionCounts(reader.readSectionCounts(ClientVersion.DAT_SECTION_COUNT));
+                _signature = sig;
 
                 if (!loadPokeMyth333Categories(reader))
                     return false;
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMyth333Rev1: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMyth37: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
@@ -1880,32 +1958,35 @@ package otlib.things
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMyth333Rev1: " + error.message);
+                Log.debug("tryLoadPokeMyth37: " + error.message);
                 return false;
             }
             return false;
         }
 
-        private function tryLoadPokeMyth333Format(reader:MetadataReader):Boolean
+        /**
+         * Documented migrate-read for 17-section (v1) and 8-section (v0) catalogs.
+         * Existing section ids stay put; missing trailing leaves stay empty.
+         */
+        private function tryLoadPokeMythPriorFormat(reader:MetadataReader, sectionCount:uint, headerSize:uint):Boolean
         {
             try
             {
                 reader.position = 0;
-                resetCategoryDictionaries();
-                var sig:uint = reader.readSignature();
-                if (sig != ClientVersion.DAT_SIGNATURE_V0)
+                if (reader.bytesAvailable < headerSize)
                     return false;
 
-                reader.position = 0;
-                readPokeMyth333Header(reader);
+                resetCategoryDictionaries();
+                var sig:uint = reader.readSignature();
+                applySectionCounts(reader.readSectionCounts(sectionCount));
+                _signature = sig;
 
-                // Leaves are count 0 after reset; loadCategoriesFromProfile skips their bodies.
                 if (!loadPokeMyth333Categories(reader))
                     return false;
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMyth333: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMythPrior(" + sectionCount + "): leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
@@ -1915,7 +1996,7 @@ package otlib.things
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMyth333: " + error.message);
+                Log.debug("tryLoadPokeMythPrior(" + sectionCount + "): " + error.message);
                 return false;
             }
             return false;

@@ -1,8 +1,8 @@
 /*
 *  Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
 *
-*  Native ITEMS subcategory tree (PokeMyth 333 registry).
-*  Labels come from CategoryRegistry + locale (strings.properties).
+*  Spark DropDownList rows for a CategoryNode subtree (PokeMyth 333).
+*  Disabled group headers + short leaf labels. Do not use a custom Spark List.
 */
 
 package otlib.things
@@ -11,8 +11,8 @@ package otlib.things
 
     public final class ItemSubCategory
     {
-        /** Open-list height for the ITEMS subcategory DropDownList (all rows visible). */
-        public static const DROPDOWN_MAX_HEIGHT:Number = 320;
+        /** Open-list height for the subcategory DropDownList. */
+        public static const DROPDOWN_MAX_HEIGHT:Number = 520;
 
         /** ASCII prefix for grouped leaves. Shown in the list and the closed button. */
         private static const LEAF_INDENT:String = "- ";
@@ -22,39 +22,63 @@ package otlib.things
         }
 
         /**
-         * Dropdown rows: selectable leaves/Items plus disabled group headers.
+         * Dropdown rows for the selected sidebar root's CategoryNode subtree.
          * countOf(key:String):uint
          *
          * Grouped leaves use short names (Base, not Corpses / Base) under a
          * disabled group header. moveMenuData() keeps the full locale names.
          */
-        public static function dropdownData(countOf:Function):Array
+        public static function dropdownData(countOf:Function, rootKey:String = null, profile:String = null):Array
         {
+            if (!profile || profile.length == 0)
+                profile = DatProfile.POKEMYTH_333;
+            if (!rootKey || rootKey.length == 0)
+                rootKey = ThingCategory.ITEM;
+
+            var root:CategoryNode = CategoryRegistry.nodeByKey(profile, CategoryRegistry.sidebarRootKey(profile, rootKey));
+            if (!root)
+                return [row(locale("items"), ThingCategory.ITEM, true, uint(countOf(ThingCategory.ITEM)))];
+
             var items:Array = [];
-            items.push(row(locale("items"), ThingCategory.ITEM, true, uint(countOf(ThingCategory.ITEM))));
-
-            var leaves:Vector.<String> = CategoryRegistry.itemFamilyLeafKeys(DatProfile.POKEMYTH_333);
-            var lastGroup:String = "";
-            for (var i:uint = 0; i < leaves.length; i++)
+            if (root.isDatSection)
             {
-                var key:String = leaves[i];
-                var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, key);
-                if (!def)
-                    continue;
+                items.push(row(
+                    dropdownLeafLabel(root.key, root.definition, false),
+                    root.key,
+                    true,
+                    uint(countOf(root.key))));
+            }
 
-                var group:String = def.uiGroup ? def.uiGroup : "";
-                if (group.length > 0 && group != lastGroup)
+            if (!root.children)
+                return items;
+
+            for (var i:uint = 0; i < root.children.length; i++)
+            {
+                var child:CategoryNode = root.children[i];
+                if (child.isGroup)
                 {
-                    var groupKeys:Array = keysInGroup(leaves, group);
-                    items.push(header(groupLocale(group), sumCounts(countOf, groupKeys)));
-                    lastGroup = group;
+                    var groupKeys:Array = datChildKeys(child);
+                    items.push(header(groupLocale(child.key), sumCounts(countOf, groupKeys)));
+                    for (var j:uint = 0; j < child.children.length; j++)
+                    {
+                        var leaf:CategoryNode = child.children[j];
+                        if (!leaf.isDatSection)
+                            continue;
+                        items.push(row(
+                            LEAF_INDENT + dropdownLeafLabel(leaf.key, leaf.definition, true),
+                            leaf.key,
+                            true,
+                            uint(countOf(leaf.key))));
+                    }
                 }
-
-                var grouped:Boolean = group.length > 0;
-                var leafLabel:String = dropdownLeafLabel(key, def, grouped);
-                if (grouped)
-                    leafLabel = LEAF_INDENT + leafLabel;
-                items.push(row(leafLabel, key, true, uint(countOf(key))));
+                else if (child.isDatSection)
+                {
+                    items.push(row(
+                        dropdownLeafLabel(child.key, child.definition, false),
+                        child.key,
+                        true,
+                        uint(countOf(child.key))));
+                }
             }
 
             return items;
@@ -79,7 +103,7 @@ package otlib.things
         }
 
         /**
-         * Raise the Spark DropDownList popup so every subcategory row can show.
+         * Raise the Spark DropDownList popup so subcategory rows can show.
          * Uses the skin's dropDown List only — no custom popup or renderer.
          */
         public static function applyOpenListHeight(dropDownList:*):void
@@ -90,14 +114,27 @@ package otlib.things
             dropDownList.dropDown.invalidateSize();
         }
 
+        private static function datChildKeys(group:CategoryNode):Array
+        {
+            var keys:Array = [];
+            if (!group || !group.children)
+                return keys;
+            for (var i:uint = 0; i < group.children.length; i++)
+            {
+                if (group.children[i].isDatSection)
+                    keys.push(group.children[i].key);
+            }
+            return keys;
+        }
+
         private static function dropdownLeafLabel(key:String, def:CategoryDefinition, grouped:Boolean):String
         {
+            var shortLabel:String = localeOrNull(key + "Short");
+            if (shortLabel)
+                return shortLabel;
+
             if (grouped)
             {
-                var shortLabel:String = localeOrNull(key + "Short");
-                if (shortLabel)
-                    return shortLabel;
-
                 var full:String = localeOrNull(key);
                 if (full)
                 {
@@ -118,18 +155,6 @@ package otlib.things
             if (!label || label == key)
                 label = def && def.name ? def.name : key;
             return label;
-        }
-
-        private static function keysInGroup(leaves:Vector.<String>, group:String):Array
-        {
-            var keys:Array = [];
-            for (var i:uint = 0; i < leaves.length; i++)
-            {
-                var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, leaves[i]);
-                if (def && def.uiGroup == group)
-                    keys.push(leaves[i]);
-            }
-            return keys;
         }
 
         private static function row(label:String, data:String, enabled:Boolean, count:uint):Object
@@ -164,11 +189,18 @@ package otlib.things
             return tr;
         }
 
-        private static function groupLocale(uiGroup:String):String
+        private static function groupLocale(groupKey:String):String
         {
-            var key:String = "itemFamilyGroup" + uiGroup.replace(/ /g, "");
+            if (!groupKey)
+                return "";
+            var key:String = "itemFamilyGroup" + groupKey.charAt(0).toUpperCase() + groupKey.substring(1);
             var tr:String = ResourceManager.getInstance().getString("strings", key);
-            return tr ? tr : uiGroup;
+            if (tr && tr != key)
+                return tr;
+
+            var spaced:String = "itemFamilyGroup" + groupKey.replace(/ /g, "");
+            tr = ResourceManager.getInstance().getString("strings", spaced);
+            return tr ? tr : groupKey;
         }
     }
 }

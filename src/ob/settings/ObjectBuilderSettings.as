@@ -289,6 +289,10 @@ package ob.settings
 
             if (ThingCategory.isItemFamily(category))
                 return itemsDuration;
+            if (ThingCategory.isEffect(category))
+                return effectsDuration;
+            if (ThingCategory.isMissileFamily(category))
+                return missilesDuration;
 
             return 0;
         }

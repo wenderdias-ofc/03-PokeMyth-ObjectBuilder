@@ -1809,8 +1809,9 @@ THE SOFTWARE.
                     _showPanelChanged = false;
                 }
             
-                if (_categoryChanged)
+                    if (_categoryChanged)
                 {
+                    refreshSubCategoryDropDown();
                     onSetCategory(_category);
                     _categoryChanged = false;
                 }
@@ -2527,12 +2528,8 @@ THE SOFTWARE.
             {
                 if (clientLoaded && _clientInfo)
                 {
-                    if (ThingCategory.isItemFamilyLeaf(category))
-                    {
-                        if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[category] !== undefined)
-                            return uint(_clientInfo.categoryMaxIds[category]);
-                        return 0;
-                    }
+                    if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[category] !== undefined)
+                        return uint(_clientInfo.categoryMaxIds[category]);
                     switch (category)
                     {
                         case ThingCategory.ITEM:
@@ -2553,8 +2550,6 @@ THE SOFTWARE.
                         case ThingCategory.MISSILE:
                             return _clientInfo.maxMissileId;
                     }
-                    if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[category] !== undefined)
-                        return uint(_clientInfo.categoryMaxIds[category]);
                 }
                 return 0;
             }
@@ -2563,8 +2558,8 @@ THE SOFTWARE.
             {
                 if (clientLoaded)
                 {
-                    if (ThingCategory.isItemFamilyLeaf(category))
-                        return 1;
+                    if (ThingCategory.usesExtraStorage(category) || ThingCategory.isItemFamilyLeaf(category))
+                        return ThingCategory.getMinId(category);
                     switch (category)
                     {
                         case ThingCategory.ITEM:
@@ -2748,8 +2743,12 @@ THE SOFTWARE.
 
                     if (objectListGroupBox)
                     {
-                        var titleKey:String = ThingCategory.isItemFamilyLeaf(category) ? category : category + "s";
-                        objectListGroupBox.label = resourceManager.getString("strings", titleKey);
+                        var titleKey:String = category;
+                        var title:String = resourceManager.getString("strings", titleKey);
+                        if (!title || title == titleKey)
+                            title = resourceManager.getString("strings", titleKey + "s");
+                        if (title && title.length > 0)
+                            objectListGroupBox.label = title;
                     }
                     updateSubCategoryVisibility();
                 }
@@ -3269,7 +3268,7 @@ THE SOFTWARE.
             private function selectCategoryTab(category:String):void
             {
                 refreshCategoryDropDown();
-                var sidebar:String = ThingCategory.isItemFamily(category) ? ThingCategory.ITEM : category;
+                var sidebar:String = ThingCategory.sidebarRootFor(category);
                 var list:Vector.<String> = getCurrentCategoryList();
                 for (var i:uint = 0; i < list.length; i++)
                 {
@@ -4002,11 +4001,12 @@ THE SOFTWARE.
             {
                 if (!subCategoryDropDown)
                     return;
-                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
+                var rootKey:String = ThingCategory.sidebarRootFor(currentCategory);
+                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory, rootKey);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
                 subCategoryDropDown.maxHeight = ItemSubCategory.DROPDOWN_MAX_HEIGHT;
                 ItemSubCategory.applyOpenListHeight(subCategoryDropDown);
-                var want:String = ThingCategory.isItemFamily(currentCategory) ? currentCategory : ThingCategory.ITEM;
+                var want:String = currentCategory;
                 var idx:int = 0;
                 for (var i:int = 0; i < items.length; i++)
                 {
@@ -4022,7 +4022,7 @@ THE SOFTWARE.
 
             private function updateSubCategoryVisibility():void
             {
-                var show:Boolean = clientLoaded && ThingCategory.isItemFamily(currentCategory) && !_dualMode;
+                var show:Boolean = clientLoaded && ThingCategory.hasSubcategoryTree(currentCategory) && !_dualMode;
                 if (subCategoryRow)
                 {
                     subCategoryRow.visible = show;
@@ -5592,7 +5592,7 @@ THE SOFTWARE.
                         verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
                         <s:DropDownList id="subCategoryDropDown"
                             width="100%" height="22"
-                            maxHeight="320"
+                            maxHeight="520"
                             labelField="label"
                             open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown)"
                             change="subCategoryChangeHandler(event)"/>

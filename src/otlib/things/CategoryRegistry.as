@@ -3,11 +3,14 @@
 *
 *  Native category table for PokeMyth 3.33. CLASSIC_4 is import-only.
 *  Lua/OTB keys are camelCase (corpseBase). UI labels come from locale.
-*  Item-family leaves are DAT sections that stay under the Items family in the UI.
+*  Hierarchy is first-class CategoryNode (groups are not DAT sections).
+*  Wire order of DAT sections 0–36 is append-only — do not reorder/renumber.
 */
 
 package otlib.things
 {
+    import flash.utils.Dictionary;
+
     import nail.errors.AbstractClassError;
     import nail.utils.StringUtil;
     import nail.utils.isNullOrEmpty;
@@ -17,7 +20,12 @@ package otlib.things
     public final class CategoryRegistry
     {
         private static var _pokemyth333:Vector.<CategoryDefinition>;
+        private static var _pokemythGroups:Vector.<CategoryDefinition>;
         private static var _classic4:Vector.<CategoryDefinition>;
+        private static var _pokemythTree:Vector.<CategoryNode>;
+        private static var _pokemythNodes:Dictionary;
+        private static var _classicTree:Vector.<CategoryNode>;
+        private static var _classicNodes:Dictionary;
 
         public function CategoryRegistry()
         {
@@ -74,6 +82,16 @@ package otlib.things
                 if (list[i].key == normalized)
                     return list[i];
             }
+
+            if (profile == DatProfile.POKEMYTH_333)
+            {
+                var groups:Vector.<CategoryDefinition> = pokemythGroups();
+                for (i = 0; i < groups.length; i++)
+                {
+                    if (groups[i].key == normalized)
+                        return groups[i];
+                }
+            }
             return null;
         }
 
@@ -102,15 +120,15 @@ package otlib.things
             return count;
         }
 
-        /** Ordered keys shown in the left-hand category dropdown. */
+        /** Ordered keys shown in the left-hand category dropdown (sidebar roots). */
         public static function sidebarKeys(profile:String):Vector.<String>
         {
-            var list:Vector.<CategoryDefinition> = forProfile(profile);
+            var roots:Vector.<CategoryNode> = tree(profile);
             var keys:Vector.<String> = new Vector.<String>();
-            for (var i:uint = 0; i < list.length; i++)
+            for (var i:uint = 0; i < roots.length; i++)
             {
-                if (list[i].isDatSection && list[i].showInSidebar)
-                    keys.push(list[i].key);
+                if (roots[i].showInSidebar)
+                    keys.push(roots[i].key);
             }
             return keys;
         }
@@ -127,8 +145,70 @@ package otlib.things
             return keys;
         }
 
+        /**
+         * DAT sections stored in the extra-section dictionary (wire id >= 8).
+         * Not a dedicated items/outfits/npc/pokemon/effect/missile map.
+         */
+        public static function extraSectionKeys(profile:String):Vector.<String>
+        {
+            var list:Vector.<CategoryDefinition> = forProfile(profile);
+            var keys:Vector.<String> = new Vector.<String>();
+            for (var i:uint = 0; i < list.length; i++)
+            {
+                if (list[i].isDatSection && list[i].id >= 8)
+                    keys.push(list[i].key);
+            }
+            return keys;
+        }
+
+        /** Sidebar roots as CategoryNode trees. */
+        public static function tree(profile:String):Vector.<CategoryNode>
+        {
+            if (profile == DatProfile.CLASSIC_4)
+                return classicTree();
+            return pokemythTree();
+        }
+
+        public static function nodeByKey(profile:String, key:String):CategoryNode
+        {
+            if (isNullOrEmpty(key))
+                return null;
+            var nodes:Dictionary = (profile == DatProfile.CLASSIC_4) ? classicNodes() : pokemythNodes();
+            var node:CategoryNode = nodes[key] as CategoryNode;
+            if (node)
+                return node;
+            var normalized:String = normalizeKey(key);
+            return nodes[normalized] as CategoryNode;
+        }
+
+        /** Sidebar root key for a leaf or group (Item / Outfit / Pokemon / Effect / Missile). */
+        public static function sidebarRootKey(profile:String, category:String):String
+        {
+            var node:CategoryNode = nodeByKey(profile, category);
+            while (node)
+            {
+                if (node.showInSidebar)
+                    return node.key;
+                if (!node.parentKey || node.parentKey.length == 0)
+                    break;
+                node = nodeByKey(profile, node.parentKey);
+            }
+
+            var def:CategoryDefinition = getByKey(profile, category);
+            if (def && def.isItemFamily)
+                return ThingCategory.ITEM;
+            return category;
+        }
+
+        public static function hasSubcategoryTree(profile:String, category:String):Boolean
+        {
+            var rootKey:String = sidebarRootKey(profile, category);
+            var root:CategoryNode = nodeByKey(profile, rootKey);
+            return root != null && root.children && root.children.length > 0;
+        }
+
         // ------------------------------------------------------------------
-        // Profiles (wire tables — do not reorder)
+        // Profiles (wire tables — do not reorder DAT ids)
         // ------------------------------------------------------------------
 
         private static function pokemyth333():Vector.<CategoryDefinition>
@@ -136,26 +216,63 @@ package otlib.things
             if (!_pokemyth333)
             {
                 _pokemyth333 = Vector.<CategoryDefinition>([
-                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, ""),
-                    def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false),
-                    def(2, ThingCategory.NPC, "Npc", 1, true, false, "creatureLook", "creatureNpc", false),
-                    def(3, ThingCategory.POKEMON, "Pokemon", 1, true, false, "creatureLook", "creaturePokemon", true),
-                    def(4, ThingCategory.POKEMON_ADDON, "PokemonAddon", 1, true, false, "creatureLook", "browseOnly", true),
-                    def(5, ThingCategory.POKEMON_ABILITY, "PokemonAbility", 1, true, false, "creatureLook", "browseOnly", true),
-                    def(6, ThingCategory.VISUAL_EFFECT, "VisualEffect", 1, false, false, "effect", "browseOnly", false),
-                    def(7, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false),
-                    def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
-                    def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
-                    def(10, ThingCategory.CORPSE_REGIONAL, "Regional", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
-                    def(11, ThingCategory.CORPSE_POKEMYTH, "PokeMyth", 1, false, true, "item", "mapItem", false, true, false, "Corpses"),
-                    def(12, ThingCategory.POKEBALL, "Pokeball", 1, false, true, "item", "mapItem", false, true, false, ""),
-                    def(13, ThingCategory.POKEMON_ICON_ALIVE, "Alive", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons"),
-                    def(14, ThingCategory.POKEMON_ICON_FAINTED, "Fainted", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons"),
-                    def(15, ThingCategory.EVOLVE_STONE, "Stone", 1, false, true, "item", "mapItem", false, true, false, "Evolution Stones"),
-                    def(16, ThingCategory.MEGA_STONE, "Mega Stone", 1, false, true, "item", "mapItem", false, true, false, "Evolution Stones")
+                    // 0–16 STABLE — never reorder/renumber
+                    def(0, ThingCategory.ITEM, "Items (legacy)", 100, false, true, "item", "mapItem", false, true, true, "", ""),
+                    def(1, ThingCategory.OUTFIT, "Skins", 1, true, false, "outfitColorized", "browseOnly", false, false, true, "", ""),
+                    def(2, ThingCategory.NPC, "NPCs", 1, true, false, "creatureLook", "creatureNpc", false, false, false, "", "outfit"),
+                    def(3, ThingCategory.POKEMON, "Pokémon", 1, true, false, "creatureLook", "creaturePokemon", true, false, true, "", ""),
+                    def(4, ThingCategory.POKEMON_ADDON, "Movement", 1, true, false, "creatureLook", "browseOnly", true, false, false, "", "pokemon"),
+                    def(5, ThingCategory.POKEMON_ABILITY, "Combat", 1, true, false, "creatureLook", "browseOnly", true, false, false, "", "pokemon"),
+                    def(6, ThingCategory.VISUAL_EFFECT, "Move FX", 1, false, false, "effect", "browseOnly", false, false, true, "", ""),
+                    def(7, ThingCategory.MISSILE, "Legacy", 1, false, false, "missile", "browseOnly", false, false, true, "", ""),
+                    def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(10, ThingCategory.CORPSE_REGIONAL, "Regional", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(11, ThingCategory.CORPSE_POKEMYTH, "Original", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(12, ThingCategory.POKEBALL, "Pokeballs", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(13, ThingCategory.POKEMON_ICON_ALIVE, "Alive", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons", "pokemonIcons"),
+                    def(14, ThingCategory.POKEMON_ICON_FAINTED, "Fainted", 1, false, true, "item", "mapItem", false, true, false, "Pokemon Icons", "pokemonIcons"),
+                    def(15, ThingCategory.EVOLVE_STONE, "Base Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
+                    def(16, ThingCategory.MEGA_STONE, "Mega Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
+                    // 17–36 append-only empty leaves (no corpseMega)
+                    def(17, ThingCategory.CORPSE_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(18, ThingCategory.CORPSE_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(19, ThingCategory.CORPSE_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(20, ThingCategory.CORPSE_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(21, ThingCategory.EVOLVE_STONE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
+                    def(22, ThingCategory.NATURE_VEGETATION, "Vegetation", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(23, ThingCategory.NATURE_WATER, "Water", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(24, ThingCategory.NATURE_TERRAIN, "Terrain", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(25, ThingCategory.FLOOR, "Floor", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
+                    def(26, ThingCategory.WALL, "Wall", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
+                    def(27, ThingCategory.DOOR, "Door", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
+                    def(28, ThingCategory.WINDOW, "Window", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
+                    def(29, ThingCategory.DECORATION, "Decoration", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(30, ThingCategory.CONTAINER, "Container", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(31, ThingCategory.FOOD, "Food", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(32, ThingCategory.POTION, "Potion", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(33, ThingCategory.HELD, "Held", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
+                    def(34, ThingCategory.EFFECT_POKEBALL, "Pokeball", 1, false, false, "effect", "browseOnly", false, false, false, "", "visualEffect"),
+                    def(35, ThingCategory.MISSILE_MOVE, "Move", 1, false, false, "missile", "browseOnly", false, false, false, "", "missile"),
+                    def(36, ThingCategory.MISSILE_POKEBALL, "Pokeball", 1, false, false, "missile", "browseOnly", false, false, false, "", "missile")
                 ]);
             }
             return _pokemyth333;
+        }
+
+        private static function pokemythGroups():Vector.<CategoryDefinition>
+        {
+            if (!_pokemythGroups)
+            {
+                _pokemythGroups = Vector.<CategoryDefinition>([
+                    group("corpses", "Corpses", "item"),
+                    group("pokemonIcons", "Pokémon Icons", "item"),
+                    group("evoStones", "Evo. Stones", "item"),
+                    group("nature", "Nature", "item"),
+                    group("walls", "Walls", "item")
+                ]);
+            }
+            return _pokemythGroups;
         }
 
         private static function classic4():Vector.<CategoryDefinition>
@@ -163,13 +280,142 @@ package otlib.things
             if (!_classic4)
             {
                 _classic4 = Vector.<CategoryDefinition>([
-                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, ""),
+                    def(0, ThingCategory.ITEM, "Item", 100, false, true, "item", "mapItem", false, true, true, "", ""),
                     def(1, ThingCategory.OUTFIT, "Outfit", 1, true, false, "outfitColorized", "browseOnly", false),
                     def(2, ThingCategory.EFFECT, "Effect", 1, false, false, "effect", "browseOnly", false),
                     def(3, ThingCategory.MISSILE, "Missile", 1, false, false, "missile", "browseOnly", false)
                 ]);
             }
             return _classic4;
+        }
+
+        private static function pokemythTree():Vector.<CategoryNode>
+        {
+            if (_pokemythTree)
+                return _pokemythTree;
+
+            pokemyth333();
+            pokemythGroups();
+            _pokemythNodes = new Dictionary();
+
+            var item:CategoryNode = rootLeaf(ThingCategory.ITEM);
+            item.addChild(groupWithLeaves("corpses", [
+                ThingCategory.CORPSE_BASE, ThingCategory.CORPSE_SHINY, ThingCategory.CORPSE_REGIONAL,
+                ThingCategory.CORPSE_POKEMYTH, ThingCategory.CORPSE_ALOLAN,
+                ThingCategory.CORPSE_GALARIAN, ThingCategory.CORPSE_HISUIAN, ThingCategory.CORPSE_PALDEAN
+            ]));
+            item.addChild(leaf(ThingCategory.POKEBALL));
+            item.addChild(groupWithLeaves("pokemonIcons", [
+                ThingCategory.POKEMON_ICON_ALIVE, ThingCategory.POKEMON_ICON_FAINTED
+            ]));
+            item.addChild(groupWithLeaves("evoStones", [
+                ThingCategory.EVOLVE_STONE, ThingCategory.MEGA_STONE, ThingCategory.EVOLVE_STONE_SHINY
+            ]));
+            item.addChild(groupWithLeaves("nature", [
+                ThingCategory.NATURE_VEGETATION, ThingCategory.NATURE_WATER, ThingCategory.NATURE_TERRAIN
+            ]));
+            item.addChild(groupWithLeaves("walls", [
+                ThingCategory.FLOOR, ThingCategory.WALL, ThingCategory.DOOR, ThingCategory.WINDOW
+            ]));
+            item.addChild(leaf(ThingCategory.DECORATION));
+            item.addChild(leaf(ThingCategory.CONTAINER));
+            item.addChild(leaf(ThingCategory.FOOD));
+            item.addChild(leaf(ThingCategory.POTION));
+            item.addChild(leaf(ThingCategory.HELD));
+
+            var outfit:CategoryNode = rootLeaf(ThingCategory.OUTFIT);
+            outfit.addChild(leaf(ThingCategory.NPC));
+
+            var pokemon:CategoryNode = rootLeaf(ThingCategory.POKEMON);
+            pokemon.addChild(leaf(ThingCategory.POKEMON_ADDON));
+            pokemon.addChild(leaf(ThingCategory.POKEMON_ABILITY));
+
+            var effect:CategoryNode = rootLeaf(ThingCategory.VISUAL_EFFECT);
+            effect.addChild(leaf(ThingCategory.EFFECT_POKEBALL));
+
+            var missile:CategoryNode = rootLeaf(ThingCategory.MISSILE);
+            missile.addChild(leaf(ThingCategory.MISSILE_MOVE));
+            missile.addChild(leaf(ThingCategory.MISSILE_POKEBALL));
+
+            _pokemythTree = Vector.<CategoryNode>([item, outfit, pokemon, effect, missile]);
+            return _pokemythTree;
+        }
+
+        private static function pokemythNodes():Dictionary
+        {
+            pokemythTree();
+            return _pokemythNodes;
+        }
+
+        private static function classicTree():Vector.<CategoryNode>
+        {
+            if (_classicTree)
+                return _classicTree;
+
+            classic4();
+            _classicNodes = new Dictionary();
+            _classicTree = new Vector.<CategoryNode>();
+            var list:Vector.<CategoryDefinition> = classic4();
+            for (var i:uint = 0; i < list.length; i++)
+            {
+                var node:CategoryNode = new CategoryNode(
+                    list[i].key, "", false, true, true, list[i]);
+                _classicNodes[node.key] = node;
+                _classicTree.push(node);
+            }
+            return _classicTree;
+        }
+
+        private static function classicNodes():Dictionary
+        {
+            classicTree();
+            return _classicNodes;
+        }
+
+        private static function rootLeaf(key:String):CategoryNode
+        {
+            var node:CategoryNode = leaf(key);
+            node.showInSidebar = true;
+            node.parentKey = "";
+            remember(node);
+            return node;
+        }
+
+        private static function leaf(key:String):CategoryNode
+        {
+            var defn:CategoryDefinition = getByKey(DatProfile.POKEMYTH_333, key);
+            var node:CategoryNode = new CategoryNode(
+                key,
+                defn ? defn.parentKey : "",
+                false,
+                true,
+                defn ? defn.showInSidebar : false,
+                defn);
+            remember(node);
+            return node;
+        }
+
+        private static function groupWithLeaves(groupKey:String, leafKeys:Array):CategoryNode
+        {
+            var gdef:CategoryDefinition = getByKey(DatProfile.POKEMYTH_333, groupKey);
+            var node:CategoryNode = new CategoryNode(
+                groupKey,
+                gdef ? gdef.parentKey : "",
+                true,
+                false,
+                false,
+                gdef);
+            remember(node);
+            for (var i:uint = 0; i < leafKeys.length; i++)
+                node.addChild(leaf(String(leafKeys[i])));
+            return node;
+        }
+
+        private static function remember(node:CategoryNode):void
+        {
+            if (!_pokemythNodes)
+                _pokemythNodes = new Dictionary();
+            _pokemythNodes[node.key] = node;
         }
 
         private static function def(
@@ -184,12 +430,21 @@ package otlib.things
             isPokemonFamily:Boolean,
             isItemFamily:Boolean = false,
             showInSidebar:Boolean = true,
-            uiGroup:String = ""):CategoryDefinition
+            uiGroup:String = "",
+            parentKey:String = ""):CategoryDefinition
         {
             return new CategoryDefinition(
                 id, key, name, firstClientId, true, true, true,
                 hasDirection, usesOtbClientId, renderMode, paletteType,
-                isPokemonFamily, isItemFamily, showInSidebar, uiGroup);
+                isPokemonFamily, isItemFamily, showInSidebar, uiGroup, parentKey, false);
+        }
+
+        private static function group(key:String, name:String, parentKey:String):CategoryDefinition
+        {
+            return new CategoryDefinition(
+                0xFF, key, name, 0, false, false, false,
+                false, false, "none", "none",
+                false, false, false, "", parentKey, true);
         }
 
         private static function normalizeKey(value:String):String
@@ -246,6 +501,69 @@ package otlib.things
                 case "megastone":
                 case "mega_stone":
                     return ThingCategory.MEGA_STONE;
+                case "corpsealolan":
+                case "corpse_alolan":
+                    return ThingCategory.CORPSE_ALOLAN;
+                case "corpsegalarian":
+                case "corpse_galarian":
+                    return ThingCategory.CORPSE_GALARIAN;
+                case "corpsehisuian":
+                case "corpse_hisuian":
+                    return ThingCategory.CORPSE_HISUIAN;
+                case "corpsepaldean":
+                case "corpse_paldean":
+                    return ThingCategory.CORPSE_PALDEAN;
+                case "evolvestoneshiny":
+                case "evolve_stone_shiny":
+                    return ThingCategory.EVOLVE_STONE_SHINY;
+                case "naturevegetation":
+                case "nature_vegetation":
+                    return ThingCategory.NATURE_VEGETATION;
+                case "naturewater":
+                case "nature_water":
+                    return ThingCategory.NATURE_WATER;
+                case "natureterrain":
+                case "nature_terrain":
+                    return ThingCategory.NATURE_TERRAIN;
+                case "floor":
+                    return ThingCategory.FLOOR;
+                case "wall":
+                    return ThingCategory.WALL;
+                case "door":
+                    return ThingCategory.DOOR;
+                case "window":
+                    return ThingCategory.WINDOW;
+                case "decoration":
+                    return ThingCategory.DECORATION;
+                case "container":
+                    return ThingCategory.CONTAINER;
+                case "food":
+                    return ThingCategory.FOOD;
+                case "potion":
+                    return ThingCategory.POTION;
+                case "held":
+                    return ThingCategory.HELD;
+                case "effectpokeball":
+                case "effect_pokeball":
+                    return ThingCategory.EFFECT_POKEBALL;
+                case "missilemove":
+                case "missile_move":
+                    return ThingCategory.MISSILE_MOVE;
+                case "missilepokeball":
+                case "missile_pokeball":
+                    return ThingCategory.MISSILE_POKEBALL;
+                case "corpses":
+                    return "corpses";
+                case "pokemonicons":
+                case "pokemon_icons":
+                    return "pokemonIcons";
+                case "evostones":
+                case "evo_stones":
+                    return "evoStones";
+                case "nature":
+                    return "nature";
+                case "walls":
+                    return "walls";
             }
             return value;
         }

@@ -194,7 +194,7 @@ package otlib.utils
 
             if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature))
             {
-                // Official PokeMyth 333 — 8 or 17 sections (first 8 counts share offsets)
+                // Official PokeMyth 333 — 8 / 17 / 37 sections (first 8 counts share offsets)
                 m_clientInfo.maxNpcId = thirdCount;
                 m_clientInfo.maxPokemonId = fourthCount;
                 m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
@@ -231,6 +231,11 @@ package otlib.utils
                 {
                     version.datSignature = ClientVersion.DAT_SIGNATURE_V0;
                     version.valueStr = ClientVersion.CURRENT_STR + " v0";
+                }
+                else if (m_clientInfo.datSignature == ClientVersion.DAT_SIGNATURE_V1)
+                {
+                    version.datSignature = ClientVersion.DAT_SIGNATURE_V1;
+                    version.valueStr = ClientVersion.CURRENT_STR + " v1";
                 }
             }
 

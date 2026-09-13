@@ -288,8 +288,13 @@ THE SOFTWARE.
             {
                 if (!PokeMythContract.isCurrent(info.clientVersion))
                     return PokeMythContract.CLASSIC_DAT_SECTION_COUNT;
-                if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V0 && !info.upgradedFrom333v0)
-                    return PokeMythContract.DAT_SECTION_COUNT_V0;
+                if (!info.upgradedFrom333v0)
+                {
+                    if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V0)
+                        return PokeMythContract.DAT_SECTION_COUNT_V0;
+                    if (info.datSignature == PokeMythContract.DAT_SIGNATURE_V1)
+                        return PokeMythContract.DAT_SECTION_COUNT_V1;
+                }
                 return PokeMythContract.DAT_SECTION_COUNT;
             }
 

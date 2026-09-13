@@ -81,6 +81,16 @@ package otlib.things
             return readUnsignedInt();
         }
 
+        /** Read `sectionCount` uint16 counts immediately after the signature. */
+        public function readSectionCounts(sectionCount:uint):Vector.<uint>
+        {
+            position = 4;
+            var counts:Vector.<uint> = new Vector.<uint>(sectionCount, true);
+            for (var i:uint = 0; i < sectionCount; i++)
+                counts[i] = readUnsignedShort();
+            return counts;
+        }
+
         public function readItemsCount():uint
         {
             position = MetadataFilePosition.ITEMS_COUNT;

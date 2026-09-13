@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <versions>
-	<version value="333" string="3.33" dat="504D1333" spr="504D5350" otb="59" category="new" />
+	<version value="333" string="3.33" dat="504D2533" spr="504D5350" otb="59" category="new" />
+	<version value="333" string="3.33 v1" dat="504D1333" spr="504D5350" otb="59" category="new" />
 	<version value="333" string="3.33 v0" dat="504D0333" spr="504D5350" otb="59" category="new" />
 	<version value="710" string="7.10" dat="3DFF4B2A" spr="3DFF4AEB" otb="0" category="legacy" />
 	<version value="730" string="7.30" dat="411A6233" spr="411A6279" otb="0" category="legacy" />

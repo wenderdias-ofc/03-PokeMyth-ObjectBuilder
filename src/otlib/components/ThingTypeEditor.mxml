@@ -1219,7 +1219,7 @@ THE SOFTWARE.
             
                 if (_thingBinding && _filesInfo && _filesInfo.improvedAnimations && _frameGroup.frames > 1 && _frameGroup.type == FrameGroupType.DEFAULT)
                 {
-                    if (ThingCategory.isItemFamily(category) || category == ThingCategory.EFFECT || (ThingCategory.hasDirectionalSprites(category) && (_thingBinding.animateAlways || _thingBinding.groups > 1)))
+                    if (ThingCategory.isItemFamily(category) || ThingCategory.isEffect(category) || (ThingCategory.hasDirectionalSprites(category) && (_thingBinding.animateAlways || _thingBinding.groups > 1)))
                     {
                         visible = true;
                     }

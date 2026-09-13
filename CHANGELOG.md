@@ -1,3 +1,10 @@
+### 0.6.4
+
+* CategoryNode hierarchy v1: 37 DAT sections (ids 0–16 stable, 17–36 append-only empty leaves). No mega corpses. Intermediate nodes (Corpses, Walls, Nature, Outfit/Pokemon/Effect/Missile groups) are UI/registry only.
+* New DAT signature `0x504D2533` (37 sections: `"PM"` + `0x25` + `0x33`). New / Compile always write this. A `0x504D2533` file that is not 37 sections is rejected with a clear error (no remap).
+* Previous 17-section `0x504D1333` and 8-section `0x504D0333` are migrate-read only: load existing sections in place, append empty new leaves, compile writes `0x504D2533`.
+* Sidebar roots: Item, Outfit, Pokemon, Effect, Missile. Spark DropDownList shows the CategoryNode subtree (disabled group headers + short leaf labels). Corpses: Base, Shiny, Regional, Original, Alolan, Galarian, Hisuian, Paldean. `corpsePokeMyth` display is Original; `evolveStone` is Base Stones.
+
 ### 0.6.3
 
 * ITEMS subcategory DropDownList: grouped leaves use short names (`Base`, not `Corpses / Base`) under disabled group headers, with a light `- ` indent. Same Spark DropDownList and category keys; move-to-subcategory menus keep full names.

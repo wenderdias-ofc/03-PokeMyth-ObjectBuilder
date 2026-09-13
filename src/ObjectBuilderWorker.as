@@ -665,7 +665,7 @@ package
 
         /**
          * After dest DAT/SPR have been read with their on-disk feature bands,
-         * switch the in-memory catalog to native 17-section PokeMyth 333.
+         * switch the in-memory catalog to native 37-section PokeMyth 333.
          * ITEM section ids stay put. Reference catalogs are not promoted.
          */
         private function promoteDestinationToPokeMyth333():void
@@ -683,7 +683,7 @@ package
             _features = LegacyVersionMigration.featuresForCurrent();
             _features.attributeServer = promotedServer;
             _attributeRegistry.loadServer(_features.attributeServer);
-            Log.info("Destination catalog promoted to PokeMyth 3.33 (17 DAT sections). Compile to write native assets.");
+            Log.info("Destination catalog promoted to PokeMyth 3.33 (37 DAT sections). Compile to write native assets.");
         }
 
         private function loadDualFilesCallback(destDatPath:String,
@@ -1038,7 +1038,7 @@ package
             if (!_sprites || !_sprites.loaded)
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
-            // Compile always writes native PokeMyth 3.33 (17 DAT sections, PMSP).
+            // Compile always writes native PokeMyth 3.33 (37 DAT sections, PMSP, 0x504D2533).
             version = ClientVersion.createVersion();
             features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);

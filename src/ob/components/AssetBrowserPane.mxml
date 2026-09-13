@@ -61,6 +61,7 @@
             import otlib.components.ThingList;
             import otlib.core.ClientVersion;
             import otlib.events.ThingListEvent;
+            import otlib.things.CategoryRegistry;
             import otlib.things.ThingCategory;
             import otlib.things.ThingData;
             import otlib.things.ItemSubCategory;
@@ -178,7 +179,10 @@
                     return;
                 }
 
-                var sidebar:String = ThingCategory.isItemFamily(category) ? ThingCategory.ITEM : category;
+                var versionValue:uint = (_clientInfo && _clientInfo.clientVersion > 0)
+                    ? _clientInfo.clientVersion
+                    : ClientVersion.CURRENT;
+                var sidebar:String = ThingCategory.sidebarRootForVersion(category, versionValue);
                 var dp:ArrayList = categoryDropDownList.dataProvider as ArrayList;
                 if (!dp)
                 {
@@ -481,7 +485,10 @@
                         label = cat;
                     cats.push({label: label, data: cat});
 
-                    if (previousCategory && cat == previousCategory)
+                    var sidebarWant:String = previousCategory
+                        ? ThingCategory.sidebarRootForVersion(previousCategory, versionValue)
+                        : "";
+                    if (previousCategory && (cat == previousCategory || cat == sidebarWant))
                     {
                         restoreIndex = int(i);
                         restoredCategory = cat;
@@ -513,7 +520,10 @@
                 _suppressCategoryEvent = true;
                 categoryDropDownList.dataProvider = new ArrayList(cats);
                 categoryDropDownList.selectedIndex = restoreIndex;
-                _category = restoredCategory;
+                if (previousCategory && ThingCategory.getCategory(previousCategory))
+                    _category = previousCategory;
+                else
+                    _category = restoredCategory;
                 _suppressCategoryEvent = false;
             }
 
@@ -558,14 +568,14 @@
                         idStepper.maximum = _clientInfo.maxMissileId;
                         break;
                     default:
-                        if (ThingCategory.isItemFamilyLeaf(_category))
+                        if (ThingCategory.usesExtraStorage(_category))
                         {
-                            idStepper.minimum = 1;
+                            idStepper.minimum = ThingCategory.getMinId(_category);
                             var leafMax:uint = 1;
                             if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[_category] !== undefined)
                                 leafMax = uint(_clientInfo.categoryMaxIds[_category]);
-                            if (leafMax < 1)
-                                leafMax = 1;
+                            if (leafMax < idStepper.minimum)
+                                leafMax = idStepper.minimum;
                             idStepper.maximum = leafMax;
                         }
                         break;
@@ -741,14 +751,24 @@
             {
                 if (!_clientInfo)
                     return 0;
-                if (ThingCategory.isItemFamilyLeaf(key))
-                {
-                    if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[key] !== undefined)
-                        return uint(_clientInfo.categoryMaxIds[key]);
-                    return 0;
-                }
+                if (_clientInfo.categoryMaxIds && _clientInfo.categoryMaxIds[key] !== undefined)
+                    return uint(_clientInfo.categoryMaxIds[key]);
                 if (key == ThingCategory.ITEM)
                     return _clientInfo.maxItemId;
+                if (key == ThingCategory.OUTFIT)
+                    return _clientInfo.maxOutfitId;
+                if (key == ThingCategory.NPC)
+                    return _clientInfo.maxNpcId;
+                if (key == ThingCategory.POKEMON)
+                    return _clientInfo.maxPokemonId;
+                if (key == ThingCategory.POKEMON_ADDON)
+                    return _clientInfo.maxPokemonAddonId;
+                if (key == ThingCategory.POKEMON_ABILITY)
+                    return _clientInfo.maxPokemonAbilityId;
+                if (key == ThingCategory.EFFECT || key == ThingCategory.VISUAL_EFFECT)
+                    return _clientInfo.maxEffectId;
+                if (key == ThingCategory.MISSILE)
+                    return _clientInfo.maxMissileId;
                 return 0;
             }
 
@@ -756,11 +776,16 @@
             {
                 if (!subCategoryDropDown)
                     return;
-                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory);
+                var versionValue:uint = (_clientInfo && _clientInfo.clientVersion > 0)
+                    ? _clientInfo.clientVersion
+                    : ClientVersion.CURRENT;
+                var profile:String = CategoryRegistry.profileForVersion(versionValue);
+                var rootKey:String = ThingCategory.sidebarRootForVersion(_category, versionValue);
+                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory, rootKey, profile);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
                 subCategoryDropDown.maxHeight = ItemSubCategory.DROPDOWN_MAX_HEIGHT;
                 ItemSubCategory.applyOpenListHeight(subCategoryDropDown);
-                var want:String = ThingCategory.isItemFamily(_category) ? _category : ThingCategory.ITEM;
+                var want:String = _category;
                 var idx:int = 0;
                 for (var i:int = 0; i < items.length; i++)
                 {
@@ -776,7 +801,10 @@
 
             private function updateSubCategoryVisibility():void
             {
-                var show:Boolean = ThingCategory.isItemFamily(_category);
+                var versionValue:uint = (_clientInfo && _clientInfo.clientVersion > 0)
+                    ? _clientInfo.clientVersion
+                    : ClientVersion.CURRENT;
+                var show:Boolean = ThingCategory.hasSubcategoryTree(_category, versionValue);
                 if (subCategoryRow)
                 {
                     subCategoryRow.visible = show;
@@ -842,7 +870,7 @@
             verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
             <s:DropDownList id="subCategoryDropDown"
                 width="100%" height="22"
-                maxHeight="320"
+                maxHeight="520"
                 labelField="label"
                 open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown)"
                 change="subCategoryChangeHandler(event)"/>

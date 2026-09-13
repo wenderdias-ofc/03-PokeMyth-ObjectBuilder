@@ -52,6 +52,15 @@ package otlib.things
         /** Dropdown group label for item-family leaves ("Corpses", ""). */
         public var uiGroup:String;
 
+        /**
+         * Parent CategoryNode key. Empty for sidebar roots.
+         * Groups (Corpses, Walls, Nature, …) and non-root leaves set this.
+         */
+        public var parentKey:String;
+
+        /** UI/registry group only — never a DAT section. */
+        public var isGroup:Boolean;
+
         public function CategoryDefinition(
             id:uint = 0,
             key:String = null,
@@ -67,7 +76,9 @@ package otlib.things
             isPokemonFamily:Boolean = false,
             isItemFamily:Boolean = false,
             showInSidebar:Boolean = true,
-            uiGroup:String = "")
+            uiGroup:String = "",
+            parentKey:String = "",
+            isGroup:Boolean = false)
         {
             this.id = id;
             this.key = key;
@@ -84,6 +95,8 @@ package otlib.things
             this.isItemFamily = isItemFamily;
             this.showInSidebar = showInSidebar;
             this.uiGroup = uiGroup ? uiGroup : "";
+            this.parentKey = parentKey ? parentKey : "";
+            this.isGroup = isGroup;
         }
 
         public function clone():CategoryDefinition
@@ -91,7 +104,8 @@ package otlib.things
             return new CategoryDefinition(
                 id, key, name, firstClientId, isDatSection, hasSprites, hasAnimation,
                 hasDirection, usesOtbClientId, renderMode, paletteType,
-                isPokemonFamily, isItemFamily, showInSidebar, uiGroup);
+                isPokemonFamily, isItemFamily, showInSidebar, uiGroup,
+                parentKey, isGroup);
         }
     }
 }

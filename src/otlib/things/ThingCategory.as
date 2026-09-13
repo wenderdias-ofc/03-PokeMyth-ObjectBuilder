@@ -38,7 +38,28 @@ package otlib.things
         public static const EVOLVE_STONE:String = "evolveStone";
         public static const MEGA_STONE:String = "megaStone";
 
-        /** Native PokeMyth 333 DAT / protocol sections (17). */
+        public static const CORPSE_ALOLAN:String = "corpseAlolan";
+        public static const CORPSE_GALARIAN:String = "corpseGalarian";
+        public static const CORPSE_HISUIAN:String = "corpseHisuian";
+        public static const CORPSE_PALDEAN:String = "corpsePaldean";
+        public static const EVOLVE_STONE_SHINY:String = "evolveStoneShiny";
+        public static const NATURE_VEGETATION:String = "natureVegetation";
+        public static const NATURE_WATER:String = "natureWater";
+        public static const NATURE_TERRAIN:String = "natureTerrain";
+        public static const FLOOR:String = "floor";
+        public static const WALL:String = "wall";
+        public static const DOOR:String = "door";
+        public static const WINDOW:String = "window";
+        public static const DECORATION:String = "decoration";
+        public static const CONTAINER:String = "container";
+        public static const FOOD:String = "food";
+        public static const POTION:String = "potion";
+        public static const HELD:String = "held";
+        public static const EFFECT_POKEBALL:String = "effectPokeball";
+        public static const MISSILE_MOVE:String = "missileMove";
+        public static const MISSILE_POKEBALL:String = "missilePokeball";
+
+        /** Native PokeMyth 333 DAT / protocol sections (37). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {
@@ -47,7 +68,7 @@ package otlib.things
             return _pokemythCategories;
         }
 
-        /** Authoring / destination catalog — always the 17-section PokeMyth 333 table. */
+        /** Authoring / destination catalog — always the 37-section PokeMyth 333 table. */
         public static function getAuthoringCategories():Vector.<String>
         {
             return POKEMYTH_CATEGORIES;
@@ -71,6 +92,29 @@ package otlib.things
         public static function getSidebarCategoriesForVersion(versionValue:uint):Vector.<String>
         {
             return CategoryRegistry.sidebarKeys(CategoryRegistry.profileForVersion(versionValue));
+        }
+
+        public static function sidebarRootFor(category:String):String
+        {
+            if (isNullOrEmpty(category))
+                return ITEM;
+            return CategoryRegistry.sidebarRootKey(DatProfile.POKEMYTH_333, category);
+        }
+
+        public static function hasSubcategoryTree(category:String, versionValue:uint = 0):Boolean
+        {
+            var profile:String = (versionValue == 0)
+                ? DatProfile.POKEMYTH_333
+                : CategoryRegistry.profileForVersion(versionValue);
+            return CategoryRegistry.hasSubcategoryTree(profile, category);
+        }
+
+        public static function sidebarRootForVersion(category:String, versionValue:uint):String
+        {
+            var profile:String = CategoryRegistry.profileForVersion(versionValue);
+            if (isNullOrEmpty(category))
+                return ITEM;
+            return CategoryRegistry.sidebarRootKey(profile, category);
         }
 
         public static function isPokemon(category:String):Boolean
@@ -100,7 +144,7 @@ package otlib.things
             return def != null && def.hasDirection;
         }
 
-        /** Pokemon-like single-layer look (no trainer color mask). */
+        /** Pokemon / PokemonAddon / PokemonAbility (no trainer color mask). */
         public static function isPokemonFamily(category:String):Boolean
         {
             var def:CategoryDefinition = definitionForAny(category);
@@ -119,9 +163,24 @@ package otlib.things
             return isItemFamily(category) && category != ITEM;
         }
 
+        /**
+         * DAT sections stored in ThingTypeStorage extra maps (wire id >= 8).
+         * Includes item-family leaves plus effectPokeball / missileMove / missilePokeball.
+         */
+        public static function usesExtraStorage(category:String):Boolean
+        {
+            var def:CategoryDefinition = definitionForAny(category);
+            return def != null && def.isDatSection && def.id >= 8;
+        }
+
         public static function isEffect(category:String):Boolean
         {
-            return category == EFFECT || category == VISUAL_EFFECT;
+            return category == EFFECT || category == VISUAL_EFFECT || category == EFFECT_POKEBALL;
+        }
+
+        public static function isMissileFamily(category:String):Boolean
+        {
+            return category == MISSILE || category == MISSILE_MOVE || category == MISSILE_POKEBALL;
         }
 
         public static function isValid(category:String):Boolean
@@ -143,15 +202,15 @@ package otlib.things
                 return null;
 
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, value);
-            if (def)
+            if (def && def.isDatSection)
                 return def.key;
 
             def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, value);
-            return def ? def.key : null;
+            return (def && def.isDatSection) ? def.key : null;
         }
 
         /**
-         * Protocol / PokeMyth 333 DAT section index (0–16).
+         * Protocol / PokeMyth 333 DAT section index (0–36).
          * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
@@ -160,11 +219,13 @@ package otlib.things
             return def ? def.key : null;
         }
 
-        /** Protocol / PokeMyth 333 DAT section index (0–16). */
+        /** Protocol / PokeMyth 333 DAT section index (0–36). */
         public static function getValue(category:String):uint
         {
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
-            return def ? def.id : 0xFF;
+            if (def && def.isDatSection)
+                return def.id;
+            return 0xFF;
         }
 
         /** Canonical camelCase lua/OTB key; defaults to item. */
@@ -186,10 +247,10 @@ package otlib.things
                 return null;
 
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
-            if (def)
+            if (def && def.isDatSection)
                 return def;
             def = CategoryRegistry.getByKey(DatProfile.CLASSIC_4, category);
-            return def;
+            return (def && def.isDatSection) ? def : null;
         }
     }
 }

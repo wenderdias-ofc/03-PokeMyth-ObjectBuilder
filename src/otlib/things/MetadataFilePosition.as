@@ -44,10 +44,11 @@ package otlib.things
         public static const CLASSIC_MISSILES_COUNT:uint = 10;
 
         // --------------------------------------------------------------------------
-        // STATIC — PokeMyth 333 revision 1: signature + 17 category counts = 38 bytes
+        // STATIC — PokeMyth 333 revision 2: signature + 37 category counts = 78 bytes
         // Order: Item, Outfit, NPC, Pokemon, PokemonAddon, PokemonAbility, Effect, Missile,
-        // then 9 item-family leaves.
-        // Original 3.33 (8 sections) header is still 20 bytes (HEADER_SIZE_V0).
+        // then item-family / effect / missile leaves (ids 8–36).
+        // Revision 1 (17 sections) header is 38 bytes (HEADER_SIZE_V1).
+        // Original 3.33 (8 sections) header is 20 bytes (HEADER_SIZE_V0).
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;
@@ -60,6 +61,7 @@ package otlib.things
         public static const EFFECTS_COUNT:uint = 16;
         public static const MISSILES_COUNT:uint = 18;
         public static const HEADER_SIZE_V0:uint = 20;
-        public static const HEADER_SIZE:uint = 38;
+        public static const HEADER_SIZE_V1:uint = 38;
+        public static const HEADER_SIZE:uint = 78;
     }
 }

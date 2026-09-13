@@ -45,7 +45,6 @@ THE SOFTWARE.
             import mx.collections.ArrayList;
 
             import otlib.things.ThingCategory;
-            import otlib.things.ItemSubCategory;
             import otlib.utils.OtlibUtils;
 
             private var _detail:uint = DialogDetail.CANCEL;
@@ -106,24 +105,9 @@ THE SOFTWARE.
             private function getAvailableCategories():Array
             {
                 var result:Array = [];
-                var seen:Object = {};
-                var sidebar:Vector.<String> = ThingCategory.getAuthoringSidebarCategories();
-                var i:uint;
-                for (i = 0; i < sidebar.length; i++)
-                {
-                    result.push(sidebar[i]);
-                    seen[sidebar[i]] = true;
-                }
-                var leaves:Array = ItemSubCategory.moveMenuData();
-                for (i = 0; i < leaves.length; i++)
-                {
-                    var key:String = String(leaves[i].data);
-                    if (!seen[key])
-                    {
-                        result.push(key);
-                        seen[key] = true;
-                    }
-                }
+                var list:Vector.<String> = ThingCategory.getAuthoringCategories();
+                for (var i:uint = 0; i < list.length; i++)
+                    result.push(list[i]);
                 return result;
             }
 
