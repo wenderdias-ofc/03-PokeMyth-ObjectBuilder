@@ -1,17 +1,14 @@
 ### 0.6.6
 
-* Native catalog is `0x504D2433` only (36 DAT sections). Open and write no longer migrate-read `0x504D2533`.
-* Reject `0x504D2533`, `0x504D1333`, `0x504D0333`, and `0x504D2633` with a clear error.
-* Removed `Dat2533Migration`, 2533 OTB attr `0x2E` remapping, and the `.bak333` compile-upgrade path.
+* Native catalog is `0x504D2433` only (36 DAT sections). Previous catalogs are rejected (no migrate-read).
 * KEEP Classic Dual (not a native-only purge): `CLASSIC_4`, `LegacyVersionMigration`, MetadataReader 1–5, Dual migrate, and all `versions.xml` legacy rows (7.10–13.10, including 10.56).
-* Client Versions / `versions.xml`: New Version is only `3.33` (`0x504D2433`). Rejected PokeMyth signatures are not loaded as selectable versions. All Classic/Legacy rows stay.
-* Renamed DAT/lua/OTB key `corpsePokeMyth` → `corpseOriginal` (wire id 10 unchanged; UI stays Original). Old lua aliases still normalize to the new key.
+* Client Versions / `versions.xml`: New Version is only `3.33` (`0x504D2433`). Previous catalogs are not loaded as selectable versions. All Classic/Legacy rows stay.
+* DAT/lua/OTB key for Corpses / Original is `corpseOriginal` (wire id 10). No retired-key aliases.
 
 ### 0.6.5
 
-* CategoryNode v1.1: native write `0x504D2433` (**36** DAT sections, ids 0–35). No `corpseRegional`. No `corpseMega`.
-* Migrate-read previous user DAT `0x504D2533` (37): drop empty `corpseRegional` (old id 10), remap former ids 11–36 → 10–35, compile writes 2433. OTB attr `0x2E` remaps with the DAT.
-* Reject `0x504D1333` / `0x504D0333` (classic/old 3.33 migrate paths and version-list entries removed).
+* CategoryNode v1.1: native write `0x504D2433` (**36** DAT sections, ids 0–35).
+* Previous catalogs rejected; compile writes 2433.
 * Protocol revision **5** is Server/OTClient; Object Builder documents 2433.
 * Corpses UI order: Base, Shiny, Alolan, Galarian, Hisuian, Paldean, Original. Evo stones: Base Stone, Shiny Stone, Mega Stone.
 * Breadcrumb / title shows the real path (`Corpses / Alolan`, `Items / All`, `Skins`). Items Legacy → All. `effectPokeball` → Pokéball FX.
@@ -20,10 +17,10 @@
 
 ### 0.6.4
 
-* CategoryNode hierarchy v1: 37 DAT sections (ids 0–16 stable, 17–36 append-only empty leaves). No mega corpses. Intermediate nodes (Corpses, Walls, Nature, Outfit/Pokemon/Effect/Missile groups) are UI/registry only.
-* New DAT signature `0x504D2533` (37 sections: `"PM"` + `0x25` + `0x33`). New / Compile always write this. A `0x504D2533` file that is not 37 sections is rejected with a clear error (no remap).
-* Previous 17-section `0x504D1333` and 8-section `0x504D0333` are migrate-read only: load existing sections in place, append empty new leaves, compile writes `0x504D2533`.
-* Sidebar roots: Item, Outfit, Pokemon, Effect, Missile. Spark DropDownList shows the CategoryNode subtree (disabled group headers + short leaf labels). Corpses: Base, Shiny, Regional, Original, Alolan, Galarian, Hisuian, Paldean. `corpsePokeMyth` display is Original; `evolveStone` is Base Stones.
+* CategoryNode hierarchy v1: expanded DAT sections. Intermediate nodes (Corpses, Walls, Nature, Outfit/Pokemon/Effect/Missile groups) are UI/registry only.
+* New / Compile write the then-current native catalog. Mismatched section count is rejected with a clear error (no remap).
+* Previous catalogs were migrate-read only at the time (load existing sections, append empty new leaves).
+* Sidebar roots: Item, Outfit, Pokemon, Effect, Missile. Spark DropDownList shows the CategoryNode subtree (disabled group headers + short leaf labels). Corpses: Base, Shiny, Original, Alolan, Galarian, Hisuian, Paldean. `evolveStone` is Base Stones.
 
 ### 0.6.3
 
@@ -42,7 +39,7 @@ Phase 1 category-system audit (no dropdown redesign):
 
 Native PokeMyth 3.33 category model:
 
-* New / Compile always write 17-section DAT `0x504D1333` + SPR `PMSP`.
+* New / Compile always write 17-section DAT + SPR `PMSP`.
 * Item-family leaves stay registry-driven subcategories under Items (ITEM section ids unchanged).
 * OTB attr `0x2E` and lua `datCategory` (camelCase) always round-trip.
 * Removed unused `DatCategoryMigrator`, unused classic write APIs, and the unused `sharesEffectStorage` flag.

@@ -480,10 +480,6 @@ package otlib.things
                     return ThingCategory.CORPSE_SHINY;
                 case "corpseoriginal":
                 case "corpse_original":
-                case "corpsepokemyth":
-                case "corpsepokemonmyth":
-                case "corpse_pokemyth":
-                case "corpse_poke_myth":
                     return ThingCategory.CORPSE_ORIGINAL;
                 case "pokeball":
                     return ThingCategory.POKEBALL;

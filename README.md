@@ -56,8 +56,6 @@ Sidebar roots: Items, Skins, Pokémon, Effect, Missile. Selecting a root shows i
 34. `missileMove` — Missile / Move  
 35. `missilePokeball` — Missile / Pokeball  
 
-No `corpseRegional`. No `corpseMega`.
-
 Corpses **UI order** (tree only; ids stay as above): Base, Shiny, Alolan, Galarian, Hisuian, Paldean, Original.
 
 Evo Stones **UI order** + labels: Base Stone, Shiny Stone, Mega Stone.
@@ -65,7 +63,7 @@ Evo Stones **UI order** + labels: Base Stone, Shiny Stone, Mega Stone.
 Signatures:
 
 * DAT `0x504D2433` — native write/open, **36 sections** (`"PM"` + `0x24` = 36 + `0x33`). Written by New / Compile. Files with this signature that do not contain 36 section counts are **rejected** with a clear error.
-* DAT `0x504D2533` / `0x504D1333` / `0x504D0333` / `0x504D2633` — **rejected**. Former PokeMyth migrate paths are removed.
+* Previous catalogs are **rejected** (no migrate-read). Open a native `0x504D2433` file or import a classic Tibia DAT.
 * SPR `0x504D5350` (PMSP).
 
 Protocol revision **5** is Server / OTClient. Object Builder documents and writes **2433**.

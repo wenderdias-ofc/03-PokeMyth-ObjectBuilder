@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 	New Version: only PokeMyth 3.33 (dat 504D2433, 36 sections).
-	Do not add 504D2533 / 504D1333 / 504D0333 / 504D2633 as selectable new versions.
+	Previous PokeMyth catalogs are rejected and are not selectable.
 	Legacy: classic Tibia 7.10–13.10 for Open / Open Dual.
 -->
 <versions>

@@ -1844,7 +1844,7 @@ package otlib.things
         /**
          * Signature policy:
          *   0x504D2433 (native, 36 sections) — required layout; reject mismatches.
-         *   0x504D2533 / 0x504D1333 / 0x504D0333 / 0x504D2633 — rejected.
+         *   Previous PokeMyth catalogs are rejected (no migrate-read).
          * Classic 4-section catalogs stay import-only.
          */
         private function loadDatFromReader(reader:MetadataReader):Boolean

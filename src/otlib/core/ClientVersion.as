@@ -22,18 +22,6 @@ package otlib.core
          */
         public static const DAT_SIGNATURE:uint = 0x504D2433;
 
-        /** Rejected former 37-section catalog. Not migrated. */
-        public static const DAT_SIGNATURE_REJECTED_37:uint = 0x504D2533;
-
-        /** Rejected former 17-section 3.33 signature. Not migrated. */
-        public static const DAT_SIGNATURE_REJECTED_17:uint = 0x504D1333;
-
-        /** Rejected former 8-section 3.33 signature. Not migrated. */
-        public static const DAT_SIGNATURE_REJECTED_8:uint = 0x504D0333;
-
-        /** Rejected unused PokeMyth signature. Not migrated. */
-        public static const DAT_SIGNATURE_REJECTED_38:uint = 0x504D2633;
-
         /** SPR signature — exclusive PokeMyth 333 ("PMSP"). */
         public static const SPR_SIGNATURE:uint = 0x504D5350;
 
@@ -69,12 +57,13 @@ package otlib.core
             return signature == DAT_SIGNATURE;
         }
 
+        /**
+         * Previous PokeMyth catalogs: "PM" (0x504D) prefix that is not native 0x504D2433.
+         * Classic Tibia signatures are not PM-prefixed and stay import-only.
+         */
         public static function isRejectedPokeMythDatSignature(signature:uint):Boolean
         {
-            return signature == DAT_SIGNATURE_REJECTED_37
-                || signature == DAT_SIGNATURE_REJECTED_17
-                || signature == DAT_SIGNATURE_REJECTED_8
-                || signature == DAT_SIGNATURE_REJECTED_38;
+            return (signature >>> 16) == 0x504D && signature != DAT_SIGNATURE;
         }
 
         public static function categoryFor(value:uint):String
