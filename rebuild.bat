@@ -3,13 +3,14 @@ setlocal EnableExtensions
 
 title Object Builder - Rebuild
 
-set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot"
+rem Apache Flex/AIR (mxmlc) nao funciona no JDK 21+. Use JDK 17.
+set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot"
 set "SDK_PATH=C:\PokeTibiaProject\SDKs\apache-flex-4.16.1-air-51.2"
 set "NODE_PATH=C:\PokeTibiaProject\SDKs\node-v20.18.1-win-x64"
 set "ANT_PATH=C:\PokeTibiaProject\SDKs\apache-ant-1.10.14\bin"
 set "CERT_PASSWORD=objectbuilder"
 
-set "PATH=%NODE_PATH%;%ANT_PATH%;%PATH%"
+set "PATH=%JAVA_HOME%\bin;%NODE_PATH%;%ANT_PATH%;%PATH%"
 
 cd /d "%~dp0"
 
@@ -71,14 +72,14 @@ if errorlevel 1 (
     echo   Nenhum processo ObjectBuilder.exe em execucao.
 ) else (
     echo   ObjectBuilder.exe encerrado.
-    timeout /t 1 /nobreak >nul
+    ping -n 2 127.0.0.1 >nul
 )
 echo.
 
 echo Compilando...
 echo.
 
-asconfigc --sdk "%SDK_PATH%" --debug=false --air bundle --storepass %CERT_PASSWORD%
+call "%NODE_PATH%\asconfigc.cmd" --sdk "%SDK_PATH%" --debug=false --air bundle --storepass %CERT_PASSWORD% --jvmargs="-Xmx2048m"
 set "BUILD_EXIT=%ERRORLEVEL%"
 
 echo.
