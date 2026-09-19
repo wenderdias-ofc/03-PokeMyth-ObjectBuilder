@@ -1359,7 +1359,33 @@ package
         }
 
         /**
+         * Updates existing OTB rows for this Thing look. Never creates a ServerID.
+         * Used for update / move / swap / recategorize of Things that already exist.
+         */
+        private function syncExistingOtbForThing(thingId:uint, category:String):void
+        {
+            if (!otbLoaded || !ThingCategory.isItemFamily(category))
+                return;
+
+            var thing:ThingType = _things.getThingType(thingId, category);
+            if (!thing)
+                return;
+
+            _items.updateItemsFromThing(thing, _version.value, _sprites);
+        }
+
+        private function syncExistingOtbForThings(ids:Vector.<uint>, category:String):void
+        {
+            if (!ids || ids.length == 0)
+                return;
+            for each (var id:uint in ids)
+                syncExistingOtbForThing(id, category);
+        }
+
+        /**
          * Syncs an item with OTB if it exists, or creates a single entry if missing.
+         * Only for genuinely new Things (New Thing, import add, duplicate, migrate-new)
+         * when syncOtbOnAdd is on. Do not use on update/move/swap/recategorize.
          */
         private function syncOrCreateItem(thingId:uint, category:String):void
         {
@@ -1814,8 +1840,8 @@ package
                 setSelectedSpriteIds(spritesIds);
             }
 
-            // Sync with Server Item
-            syncOrCreateItem(thing.id, thingData.category);
+            // Sync flags on existing OTB only — never invent a ServerID for an unbound Thing.
+            syncExistingOtbForThing(thing.id, thingData.category);
 
             // Sync XML attributes to ServerItem (from Attributes tab edits)
             if (otbLoaded && ThingCategory.isItemFamily(thingData.category) && thingData.xmlAttributes)
@@ -2093,8 +2119,8 @@ package
 
             var category:String = list[0].thing.category;
 
-            // Sync with OTB first (before sending list to UI)
-            syncItemsHelper(thingsIds, category);
+            // Replace updates existing Things — do not create OTB for unbound looks.
+            syncExistingOtbForThings(thingsIds, category);
 
             // Now send updated list to UI
             sendClientInfo();
@@ -2590,6 +2616,7 @@ package
                 var addedThings:Array = result.list;
                 length = addedThings.length;
                 var remappedSids:Vector.<uint> = new Vector.<uint>();
+                var remappedItemFamilyLooks:Boolean = false;
 
                 if (otbLoaded && ThingCategory.isItemFamily(sourceCategory) && ThingCategory.isItemFamily(targetCategory))
                 {
@@ -2610,6 +2637,7 @@ package
                             }
                         }
                     }
+                    remappedItemFamilyLooks = true;
                     if (remappedSids.length > 0)
                         _items.invalidate();
                 }
@@ -2650,24 +2678,16 @@ package
                             _items.items.add(newServerItem);
                             anyAdded = true;
                         }
-                        else
-                        {
-                            var newThing:ThingType = addedThings[i] as ThingType;
-                            if (newThing)
-                            {
-                                var freshItem:ServerItem = OtbSync.createFromThingType(
-                                        newThing, _items.items.maxId + 1, _version.value, _sprites);
-                                _items.items.add(freshItem);
-                                anyAdded = true;
-                            }
-                        }
+                        // No source ServerItem: recategorize must not invent an empty OTB row.
                     }
                     if (anyAdded)
                         _items.invalidate();
                 }
-                else
+                else if (!remappedItemFamilyLooks)
                 {
-                    syncItemsHelper(addedIds, targetCategory);
+                    // Item-family leaf moves already remapped existing looks.
+                    // Other recategorizes only touch OTB that already existed.
+                    syncExistingOtbForThings(addedIds, targetCategory);
                 }
 
                 sendClientInfo();
@@ -2803,6 +2823,8 @@ package
                 }
 
                 var remapped:Vector.<uint> = new Vector.<uint>();
+                // Retarget existing OTB rows only. Unbound Things stay unbound
+                // (do not create empty ServerID / placeholder OTB entries).
                 applyOtbLooks(sourceSnaps, targetCategory, targetId, remapped);
                 applyOtbLooks(targetSnaps, sourceCategory, sourceId, remapped);
 
@@ -2930,8 +2952,8 @@ package
                 if (result.done)
                 {
                     updatedCount++;
-                    // Sync ThingType flags to ServerItem (OTB)
-                    syncOrCreateItem(ids[i], category);
+                    // Sync ThingType flags to existing ServerItem (OTB) only.
+                    syncExistingOtbForThing(ids[i], category);
                 }
             }
 
@@ -3275,8 +3297,8 @@ package
             // Mark as changed
             _things.invalidate();
 
-            // Sync with OTB first (before sending list to UI)
-            syncOrCreateItem(targetId, category);
+            // Sync existing OTB only (paste must not create a blank ServerID).
+            syncExistingOtbForThing(targetId, category);
 
             // Notify UI
             sendClientInfo();
@@ -3522,7 +3544,7 @@ package
                     return;
                 }
 
-                syncOrCreateItem(destId, destCategory);
+                syncExistingOtbForThing(destId, destCategory);
                 sendClientInfo();
                 setSelectedThingIds(Vector.<uint>([destId]), destCategory, true);
                 Log.info("Migrated " + sourceCategory + " " + sourceId +
