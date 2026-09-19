@@ -676,15 +676,15 @@ package otlib.components
                 setEnabled(ThingListEvent.MIGRATE_REPLACE, !this.multipleSelected);
                 setEnabled(ThingListEvent.MIGRATE_NEW, true);
                 setEnabled(ThingListEvent.COPY_CLIENT_ID, true);
-                ThingRendererBase.setMenuItemVisible(menu, ThingListEvent.SWAP_WITH_ID, false);
+                ThingRendererBase.setSwapWithIdPresent(menu, false);
                 return;
             }
 
             setEnabled(ThingListEvent.MIGRATE_REPLACE, false);
             setEnabled(ThingListEvent.MIGRATE_NEW, false);
             setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
-            ThingRendererBase.setMenuItemVisible(menu, ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled);
-            setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled && !referenceMode && !this.multipleSelected);
+            ThingRendererBase.setSwapWithIdPresent(menu, pokeMythDatEnabled);
+            setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled && !this.multipleSelected);
 
             if (this.multipleSelected)
             {

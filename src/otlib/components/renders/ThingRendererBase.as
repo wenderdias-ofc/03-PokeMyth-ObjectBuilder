@@ -116,10 +116,6 @@ package otlib.components.renders
             moveToSubcategoryMenu.data = ThingListEvent.MOVE_TO_SUBCATEGORY;
             moveToSubcategoryMenu.submenu = new NativeMenu();
 
-            var swapWithIdMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "swapWithId") || "Trocar com ID…");
-            swapWithIdMenu.data = ThingListEvent.SWAP_WITH_ID;
-
             var menu:ContextMenu = new ContextMenu();
             menu.customItems = [
                     replaceMenu, exportMenu, editMenu, duplicateMenu, bulkEditMenu, changeCategoryMenu,
@@ -128,7 +124,7 @@ package otlib.components.renders
                     copyPropertiesMenu, pastePropertiesMenu,
                     copyAttributesMenu, pasteAttributesMenu,
                     removeMenu, migrateReplaceMenu, migrateNewMenu, copyIdMenu, copyServerIdMenu,
-                    moveToSubcategoryMenu, swapWithIdMenu
+                    moveToSubcategoryMenu
                 ];
 
             return menu;
@@ -155,11 +151,46 @@ package otlib.components.renders
                 item.enabled = enabled;
         }
 
-        public static function setMenuItemVisible(menu:ContextMenu, data:String, visible:Boolean):void
+        /**
+         * AIR NativeMenuItem has no <code>visible</code>. Add/remove Trocar com ID…
+         * from customItems so Classic DAT never shows the action.
+         */
+        public static function setSwapWithIdPresent(menu:ContextMenu, present:Boolean):void
         {
-            var item:NativeMenuItem = findMenuItemByData(menu, data);
-            if (item)
-                item.visible = visible;
+            if (!menu)
+                return;
+
+            var existing:NativeMenuItem = findMenuItemByData(menu, ThingListEvent.SWAP_WITH_ID);
+            if (present)
+            {
+                if (existing)
+                    return;
+
+                var resource:IResourceManager = ResourceManager.getInstance();
+                var caption:String = resource.getString("strings", "swapWithId");
+                if (!caption)
+                    caption = "Trocar com ID...";
+                var swapWithIdMenu:ContextMenuItem = new ContextMenuItem(caption);
+                swapWithIdMenu.data = ThingListEvent.SWAP_WITH_ID;
+
+                var added:Array = [];
+                for each (var keep:* in menu.customItems)
+                    added.push(keep);
+                added.push(swapWithIdMenu);
+                menu.customItems = added;
+            }
+            else if (existing)
+            {
+                var filtered:Array = [];
+                for each (var entry:* in menu.customItems)
+                {
+                    var menuItem:NativeMenuItem = entry as NativeMenuItem;
+                    if (menuItem && String(menuItem.data) == ThingListEvent.SWAP_WITH_ID)
+                        continue;
+                    filtered.push(entry);
+                }
+                menu.customItems = filtered;
+            }
         }
 
         /**
