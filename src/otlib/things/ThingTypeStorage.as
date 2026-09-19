@@ -1948,24 +1948,6 @@ package otlib.things
             return 0;
         }
 
-        private function setCategoryCount(key:String, value:uint):void
-        {
-            switch (key)
-            {
-                case ThingCategory.ITEM: _itemsCount = value; return;
-                case ThingCategory.OUTFIT: _outfitsCount = value; return;
-                case ThingCategory.NPC: _npcsCount = value; return;
-                case ThingCategory.POKEMON: _pokemonsCount = value; return;
-                case ThingCategory.POKEMON_ADDON: _pokemonAddonsCount = value; return;
-                case ThingCategory.POKEMON_ABILITY: _pokemonAbilitiesCount = value; return;
-                case ThingCategory.EFFECT:
-                case ThingCategory.VISUAL_EFFECT: _effectsCount = value; return;
-                case ThingCategory.MISSILE: _missilesCount = value; return;
-            }
-            if (ThingCategory.usesExtraStorage(key))
-                setExtraCount(key, value);
-        }
-
         /** Load category bodies in registry order for the given DAT profile. */
         private function loadCategoriesFromProfile(reader:MetadataReader, profile:String):Boolean
         {
