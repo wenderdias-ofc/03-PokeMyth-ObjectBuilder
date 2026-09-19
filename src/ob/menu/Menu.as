@@ -325,6 +325,9 @@ package ob.menu
                     case Keyboard.F:
                         ev = new MenuEvent(MenuEvent.SELECTED, TOOLS_FIND);
                         break;
+                    case Keyboard.Z:
+                        ev = new MenuEvent(MenuEvent.SELECTED, EDIT_UNDO_SWAP);
+                        break;
                 }
             }
             else if (!event.ctrlKey && !event.shiftKey)
@@ -370,6 +373,7 @@ package ob.menu
         public static const TOOLS_SLICER:String = "toolsSlicer";
         public static const TOOLS_SPRITES_OPTIMIZER:String = "toolsSpritesOptimizer";
         public static const TOOLS_QUICK_SAVE:String = "toolsQuickSave";
+        public static const EDIT_UNDO_SWAP:String = "editUndoSwap";
         public static const WINDOW_LOG:String = "windowLog";
         public static const WINDOW_VERSIONS:String = "windowVersions";
         public static const HELP_ABOUT:String = "helpAbout";

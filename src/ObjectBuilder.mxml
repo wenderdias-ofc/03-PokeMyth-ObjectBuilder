@@ -126,6 +126,9 @@ THE SOFTWARE.
             import ob.commands.sprites.ReplaceSpritesFromFilesCommand;
             import ob.commands.sprites.SetSpriteListCommand;
             import ob.commands.things.ChangeThingCategoryCommand;
+            import ob.commands.things.SwapOrMoveThingCommand;
+            import ob.commands.things.UndoSwapOrMoveThingCommand;
+            import ob.commands.things.SwapOrMoveThingDoneCommand;
             import ob.commands.things.DuplicateThingCommand;
             import ob.commands.things.ExportThingCommand;
             import ob.commands.things.GetThingCommand;
@@ -202,6 +205,7 @@ THE SOFTWARE.
             import otlib.components.SpriteList;
             import otlib.components.ThingList;
             import ob.components.ChangeCategoryWindow;
+            import ob.components.SwapWithIdWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
             import otlib.core.PokeMythContract;
@@ -279,6 +283,7 @@ THE SOFTWARE.
             private var _spriteCandidatesWindow:SpriteCandidatesWindow;
             private var _bulkEditWindow:BulkEditWindow;
             private var _changeCategoryWindow:ChangeCategoryWindow;
+            private var _swapWithIdWindow:SwapWithIdWindow;
             private var _autosave:Boolean;
             private var _autosaveChanged:Boolean;
             private var _showPreviewPanel:Boolean = true;
@@ -1774,6 +1779,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetSpriteListCommand, setSpriteListCallback);
                 _communicator.registerCallback(NeedToReloadCommand, needToReloadCallback);
                 _communicator.registerCallback(SetSpriteCandidatesCommand, setSpriteCandidatesCallback);
+                _communicator.registerCallback(SwapOrMoveThingDoneCommand, swapOrMoveThingDoneCallback);
             }
             
             // --------------------------------------
@@ -2036,6 +2042,10 @@ THE SOFTWARE.
                 thingList.otbLoaded = _otbLoaded;
                 thingGridList.otbLoaded = _otbLoaded;
                 foundThingsList.otbLoaded = _otbLoaded;
+                var pokeMyth:Boolean = info.loaded && ClientVersion.isPokeMythDatSignature(info.datSignature);
+                thingList.pokeMythDatEnabled = pokeMyth;
+                thingGridList.pokeMythDatEnabled = pokeMyth;
+                foundThingsList.pokeMythDatEnabled = pokeMyth;
 
                 refreshCategoryDropDown();
                 infoPanel.setFilesInfo(info);
@@ -4063,6 +4073,76 @@ THE SOFTWARE.
                 changeThingsCategory(ids, resolveWorkingCategory(), targetCat);
             }
 
+            private function swapWithIdHandler(event:ThingListEvent):void
+            {
+                if (!clientLoaded)
+                    return;
+                if (!_clientInfo || !ClientVersion.isPokeMythDatSignature(_clientInfo.datSignature))
+                {
+                    Alert.show(
+                            resourceManager.getString("strings", "swapWithIdClassicBlocked"),
+                            resourceManager.getString("strings", "error"),
+                            Alert.OK, this);
+                    return;
+                }
+                var src:ThingList = resolveThingListSource(event);
+                if (!src || src.multipleSelected)
+                    return;
+                var thing:ThingType = src.selectedThing;
+                if (!thing)
+                    return;
+                if (_swapWithIdWindow)
+                {
+                    _swapWithIdWindow.removeEventListener(Event.CLOSE, swapWithIdCloseHandler);
+                    _swapWithIdWindow = null;
+                }
+                _swapWithIdWindow = new SwapWithIdWindow();
+                _swapWithIdWindow.configure(resolveWorkingCategory(), thing.id);
+                _swapWithIdWindow.addEventListener(Event.CLOSE, swapWithIdCloseHandler);
+                _swapWithIdWindow.open(this);
+            }
+
+            private function swapWithIdCloseHandler(event:Event):void
+            {
+                _swapWithIdWindow.removeEventListener(Event.CLOSE, swapWithIdCloseHandler);
+                if (_swapWithIdWindow.detail == DialogDetail.OK)
+                {
+                    var sourceCategory:String = _swapWithIdWindow.sourceCategory;
+                    var sourceId:uint = _swapWithIdWindow.sourceId;
+                    var targetCategory:String = _swapWithIdWindow.targetCategory;
+                    var targetId:uint = _swapWithIdWindow.targetId;
+                    if (!ThingCategory.sameFamily(sourceCategory, targetCategory))
+                    {
+                        Alert.show(
+                                resourceManager.getString("strings", "swapWithIdCrossFamily"),
+                                resourceManager.getString("strings", "error"),
+                                Alert.OK, this);
+                    }
+                    else if (sourceId > 0 && targetId > 0)
+                    {
+                        sendCommand(new SwapOrMoveThingCommand(sourceCategory, sourceId, targetCategory, targetId));
+                        selectCategoryTab(targetCategory);
+                    }
+                }
+                _swapWithIdWindow = null;
+            }
+
+            private function undoSwapWithIdHandler(event:ThingListEvent = null):void
+            {
+                if (!clientLoaded)
+                    return;
+                sendCommand(new UndoSwapOrMoveThingCommand());
+            }
+
+            private function swapOrMoveThingDoneCallback(category:String, id:uint):void
+            {
+                if (!category)
+                    return;
+                selectCategoryTab(category);
+                if (id > 0)
+                    requestThingList(id, category);
+            }
+
             private function dualDestSubCategoryChangedHandler(event:Event):void
             {
                 if (!_dualMode || !dualModeView || !clientLoaded)
@@ -5087,6 +5167,10 @@ THE SOFTWARE.
                         quickSaveThing();
                         break;
 
+                    case Menu.EDIT_UNDO_SWAP:
+                        undoSwapWithIdHandler();
+                        break;
+
                     case Menu.VIEW_SHOW_OBJECTS_GRID:
                         toggleObjectsGridView();
                         break;
@@ -5622,7 +5706,9 @@ THE SOFTWARE.
                                 change="thingListChangeHandler(event)"
                                 nativeDragEnter="thingDataNativeDragEnterHandler(event)"
                                 nativeDragDrop="thingDataNativeDragDropHandler(event)"
-                                moveToSubcategory="moveToSubcategoryHandler(event)"/>
+                                moveToSubcategory="moveToSubcategoryHandler(event)"
+                                swapWithId="swapWithIdHandler(event)"
+                                undoSwapWithId="undoSwapWithIdHandler(event)"/>
                         </s:NavigatorContent>
 
                         <s:NavigatorContent width="100%" height="100%">
@@ -5656,7 +5742,9 @@ THE SOFTWARE.
                                 gridMetricsChanged="thingGridMetricsChangedHandler(event)"
                                 nativeDragEnter="thingDataNativeDragEnterHandler(event)"
                                 nativeDragDrop="thingDataNativeDragDropHandler(event)"
-                                moveToSubcategory="moveToSubcategoryHandler(event)"/>
+                                moveToSubcategory="moveToSubcategoryHandler(event)"
+                                swapWithId="swapWithIdHandler(event)"
+                                undoSwapWithId="undoSwapWithIdHandler(event)"/>
                         </s:NavigatorContent>
 
                         <s:NavigatorContent width="100%" height="100%">
@@ -5688,7 +5776,9 @@ THE SOFTWARE.
                                 doubleClick="thingListDoubleClickHandler(event)"
                                 change="foundThingsListChangeHandler(event)"
                                 nativeDragEnter="thingDataNativeDragEnterHandler(event)"
-                                nativeDragDrop="thingDataNativeDragDropHandler(event)"/>
+                                nativeDragDrop="thingDataNativeDragDropHandler(event)"
+                                swapWithId="swapWithIdHandler(event)"
+                                undoSwapWithId="undoSwapWithIdHandler(event)"/>
                         </s:NavigatorContent>
                     </mx:ViewStack>
                 </nail:GroupBox>
@@ -5982,7 +6072,9 @@ THE SOFTWARE.
                         pasteProperties="pastePropertiesHandler(event)"
                         copyAttributes="copyAttributesHandler(event)"
                         pasteAttributes="pasteAttributesHandler(event)"
-                        moveToSubcategory="moveToSubcategoryHandler(event)"/>
+                        moveToSubcategory="moveToSubcategoryHandler(event)"
+                        swapWithId="swapWithIdHandler(event)"
+                        undoSwapWithId="undoSwapWithIdHandler(event)"/>
                 </s:NavigatorContent>
 
                 </mx:ViewStack>

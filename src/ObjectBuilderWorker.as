@@ -86,6 +86,9 @@ package
     import ob.commands.sprites.ReplaceSpritesFromFilesCommand;
     import ob.commands.sprites.SetSpriteListCommand;
     import ob.commands.things.ChangeThingCategoryCommand;
+    import ob.commands.things.SwapOrMoveThingCommand;
+    import ob.commands.things.UndoSwapOrMoveThingCommand;
+    import ob.commands.things.SwapOrMoveThingDoneCommand;
     import ob.commands.things.DuplicateThingCommand;
     import ob.commands.things.ExportThingCommand;
     import ob.commands.things.FindThingCommand;
@@ -232,6 +235,7 @@ package
         private var _knownAttributeKeys:Array;
 
         private var _batchSize:uint = 50;
+        private var _otbSwapUndo:Array;
 
         /** Safe page size for sprite list payloads (full pixels per ID over MessageChannel). */
         private static const MAX_SPRITE_LIST_AMOUNT:uint = 500;
@@ -397,6 +401,8 @@ package
             _communicator.registerCallback(ReplaceThingsFromFilesCommand, replaceThingsFromFilesCallback);
             _communicator.registerCallback(DuplicateThingCommand, duplicateThingCallback);
             _communicator.registerCallback(ChangeThingCategoryCommand, changeThingCategoryCallback);
+            _communicator.registerCallback(SwapOrMoveThingCommand, swapOrMoveThingCallback);
+            _communicator.registerCallback(UndoSwapOrMoveThingCommand, undoSwapOrMoveThingCallback);
             _communicator.registerCallback(BulkUpdateThingsCommand, bulkUpdateThingsCallback);
             _communicator.registerCallback(MigrateReplaceCommand, migrateReplaceCallback);
             _communicator.registerCallback(MigrateNewCommand, migrateNewCallback);
@@ -1159,6 +1165,7 @@ package
 
         private function unloadDestinationOnly():void
         {
+            _otbSwapUndo = null;
             if (_things)
             {
                 _things.unload();
@@ -2687,6 +2694,159 @@ package
             catch (error:Error)
             {
                 Log.error(Resources.getString("changeCategoryLogError", error.message));
+                if (error.getStackTrace())
+                    Log.error(error.getStackTrace());
+            }
+        }
+
+        private function snapshotOtbLooks(category:String, clientId:uint):Array
+        {
+            var snaps:Array = [];
+            if (!otbLoaded || !_items)
+                return snaps;
+            var items:Array = _items.getItemsByLook(category, clientId);
+            if (!items)
+                return snaps;
+            for (var i:int = 0; i < items.length; i++)
+            {
+                var item:ServerItem = items[i] as ServerItem;
+                if (!item)
+                    continue;
+                snaps.push({
+                    item: item,
+                    id: item.id,
+                    clientId: item.clientId,
+                    datCategory: item.datCategory
+                });
+            }
+            return snaps;
+        }
+
+        private function applyOtbLooks(snaps:Array, category:String, clientId:uint, remappedSids:Vector.<uint>):void
+        {
+            if (!snaps || !otbLoaded || !_items)
+                return;
+            for (var i:int = 0; i < snaps.length; i++)
+            {
+                var item:ServerItem = snaps[i].item as ServerItem;
+                if (!item)
+                    continue;
+                _items.setItemLook(item, category, clientId);
+                remappedSids.push(item.id);
+            }
+        }
+
+        private function restoreOtbLooks(snaps:Array, remappedSids:Vector.<uint>):void
+        {
+            if (!snaps || !otbLoaded || !_items)
+                return;
+            for (var i:int = 0; i < snaps.length; i++)
+            {
+                var rec:Object = snaps[i];
+                var item:ServerItem = rec.item as ServerItem;
+                if (!item)
+                    item = _items.getItem(uint(rec.id));
+                if (!item)
+                    continue;
+                _items.setItemLook(item, String(rec.datCategory), uint(rec.clientId));
+                remappedSids.push(item.id);
+            }
+        }
+
+        private function finishSwapOrMove(selectCategory:String, selectId:uint, remappedSids:Vector.<uint>, logKey:String, args:Array):void
+        {
+            sendClientInfo();
+            var ids:Vector.<uint> = new Vector.<uint>();
+            ids.push(selectId);
+            setSelectedThingIds(ids, selectCategory, true);
+            sendCommand(new SwapOrMoveThingDoneCommand(selectCategory, selectId));
+            if (remappedSids && remappedSids.length > 0)
+            {
+                _items.invalidate();
+                sendServerItemList(remappedSids, true);
+                for (var i:uint = 0; i < remappedSids.length; i++)
+                    getServerItemCallback(remappedSids[i]);
+            }
+            Log.info(StringUtil.format(Resources.getString(logKey), args[0], args[1], args[2], args[3]));
+        }
+
+        private function swapOrMoveThingCallback(sourceCategory:String, sourceId:uint, targetCategory:String, targetId:uint):void
+        {
+            try
+            {
+                if (!clientLoaded || !_things)
+                    return;
+                if (!ClientVersion.isPokeMythDatSignature(_things.signature))
+                {
+                    Log.error(Resources.getString("swapWithIdClassicBlocked"));
+                    return;
+                }
+                if (!ThingCategory.sameFamily(sourceCategory, targetCategory))
+                {
+                    Log.error(Resources.getString("swapWithIdCrossFamily"));
+                    return;
+                }
+
+                var sourceSnaps:Array = snapshotOtbLooks(sourceCategory, sourceId);
+                var targetSnaps:Array = snapshotOtbLooks(targetCategory, targetId);
+                _otbSwapUndo = sourceSnaps.concat(targetSnaps);
+
+                var targetBefore:ThingType = _things.getThingType(targetId, targetCategory);
+                var swapped:Boolean = targetBefore != null && !targetBefore.isEmpty();
+
+                var result:ChangeResult = _things.swapOrMoveThing(sourceCategory, sourceId, targetCategory, targetId);
+                if (!result.done)
+                {
+                    _otbSwapUndo = null;
+                    Log.error(result.message);
+                    return;
+                }
+
+                var remapped:Vector.<uint> = new Vector.<uint>();
+                applyOtbLooks(sourceSnaps, targetCategory, targetId, remapped);
+                applyOtbLooks(targetSnaps, sourceCategory, sourceId, remapped);
+
+                finishSwapOrMove(
+                        targetCategory,
+                        targetId,
+                        remapped,
+                        swapped ? "swapWithIdSwapped" : "swapWithIdMoved",
+                        [sourceCategory, sourceId, targetCategory, targetId]);
+            }
+            catch (error:Error)
+            {
+                Log.error(error.message);
+                if (error.getStackTrace())
+                    Log.error(error.getStackTrace());
+            }
+        }
+
+        private function undoSwapOrMoveThingCallback():void
+        {
+            try
+            {
+                if (!clientLoaded || !_things || !_things.hasSwapOrMoveUndo)
+                {
+                    Log.error(Resources.getString("swapWithIdNothingToUndo"));
+                    return;
+                }
+                var result:ChangeResult = _things.undoLastSwapOrMove();
+                if (!result.done)
+                {
+                    Log.error(result.message);
+                    return;
+                }
+                var remapped:Vector.<uint> = new Vector.<uint>();
+                restoreOtbLooks(_otbSwapUndo, remapped);
+                _otbSwapUndo = null;
+                var restored:ThingType = result.list && result.list.length > 0 ? result.list[0] as ThingType : null;
+                var cat:String = restored ? restored.category : ThingCategory.ITEM;
+                var id:uint = restored ? restored.id : 0;
+                finishSwapOrMove(cat, id, remapped, "swapWithIdUndone", [cat, id, "", ""]);
+            }
+            catch (error:Error)
+            {
+                Log.error(error.message);
                 if (error.getStackTrace())
                     Log.error(error.getStackTrace());
             }

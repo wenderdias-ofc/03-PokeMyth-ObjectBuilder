@@ -94,6 +94,7 @@ package otlib.things
         private var _loaded:Boolean;
         private var _settings:ObjectBuilderSettings;
         private var _currentFeatures:ClientFeatures;
+        private var _swapUndo:Object;
 
         // --------------------------------------
         // Getters / Setters
@@ -509,6 +510,151 @@ package otlib.things
                 }
             }
             return result;
+        }
+
+        /**
+         * Swap or move one Thing between client IDs in the same family.
+         * Occupied target → swap full Things. Empty target → move; source becomes an empty hole.
+         * Does not compact/renumber the leaf.
+         */
+        public function swapOrMoveThing(sourceCategory:String, sourceId:uint, targetCategory:String, targetId:uint):ChangeResult
+        {
+            if (!ThingCategory.getCategory(sourceCategory) || !ThingCategory.getCategory(targetCategory))
+                return new ChangeResult().update(null, false, Resources.getString("invalidCategory"));
+
+            if (!ThingCategory.sameFamily(sourceCategory, targetCategory))
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdCrossFamily"));
+
+            if (sourceId == 0 || targetId == 0)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+
+            if (sourceCategory == targetCategory && sourceId == targetId)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdSameSlot"));
+
+            var minSource:uint = ThingCategory.getMinId(sourceCategory);
+            var minTarget:uint = ThingCategory.getMinId(targetCategory);
+            if (sourceId < minSource || targetId < minTarget)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+
+            var sourceThing:ThingType = getThingType(sourceId, sourceCategory);
+            if (!sourceThing || sourceThing.isEmpty())
+                return new ChangeResult().update(null, false, Resources.getString(
+                        "thingNotFound",
+                        Resources.getString(sourceCategory),
+                        sourceId));
+
+            var targetThing:ThingType = getThingType(targetId, targetCategory);
+            var occupied:Boolean = targetThing != null && !targetThing.isEmpty();
+
+            _swapUndo = {
+                sourceCategory: sourceCategory,
+                sourceId: sourceId,
+                sourceClone: sourceThing.clone(),
+                targetCategory: targetCategory,
+                targetId: targetId,
+                targetClone: targetThing ? targetThing.clone() : null,
+                targetExisted: targetThing != null,
+                sourceCount: getCategoryCount(sourceCategory),
+                targetCount: getCategoryCount(targetCategory),
+                swapped: occupied
+            };
+
+            var sourceCopy:ThingType = sourceThing.clone();
+            var targetCopy:ThingType = occupied ? targetThing.clone() : null;
+
+            var placed:ChangeResult = internalReplaceThing(sourceCopy, targetCategory, targetId, CHANGE_RESULT_HELPER);
+            if (!placed.done)
+                return new ChangeResult().update(null, false, placed.message);
+
+            if (occupied)
+            {
+                placed = internalReplaceThing(targetCopy, sourceCategory, sourceId, CHANGE_RESULT_HELPER);
+                if (!placed.done)
+                    return new ChangeResult().update(null, false, placed.message);
+            }
+            else
+            {
+                var empty:ThingType = ThingType.create(
+                        sourceId,
+                        sourceCategory,
+                        _currentFeatures ? _currentFeatures.frameGroups : false,
+                        _settings.getDefaultDuration(sourceCategory));
+                placed = internalReplaceThing(empty, sourceCategory, sourceId, CHANGE_RESULT_HELPER);
+                if (!placed.done)
+                    return new ChangeResult().update(null, false, placed.message);
+            }
+
+            _changed = true;
+            updateThingsCount();
+            if (hasEventListener(StorageEvent.CHANGE))
+                dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+
+            var moved:ThingType = getThingType(targetId, targetCategory);
+            return new ChangeResult().update([moved], true);
+        }
+
+        public function get hasSwapOrMoveUndo():Boolean
+        {
+            return _swapUndo != null;
+        }
+
+        public function undoLastSwapOrMove():ChangeResult
+        {
+            if (!_swapUndo)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdNothingToUndo"));
+
+            var rec:Object = _swapUndo;
+            _swapUndo = null;
+
+            var restored:ChangeResult = internalReplaceThing(
+                    ThingType(rec.sourceClone),
+                    String(rec.sourceCategory),
+                    uint(rec.sourceId),
+                    CHANGE_RESULT_HELPER);
+            if (!restored.done)
+                return new ChangeResult().update(null, false, restored.message);
+
+            if (rec.targetClone)
+            {
+                restored = internalReplaceThing(
+                        ThingType(rec.targetClone),
+                        String(rec.targetCategory),
+                        uint(rec.targetId),
+                        CHANGE_RESULT_HELPER);
+                if (!restored.done)
+                    return new ChangeResult().update(null, false, restored.message);
+            }
+            else
+            {
+                restoreMissingSlot(String(rec.targetCategory), uint(rec.targetId), uint(rec.targetCount), Boolean(rec.targetExisted));
+            }
+
+            _changed = true;
+            updateThingsCount();
+            if (hasEventListener(StorageEvent.CHANGE))
+                dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+
+            return new ChangeResult().update([getThingType(uint(rec.sourceId), String(rec.sourceCategory))], true);
+        }
+
+        private function restoreMissingSlot(category:String, id:uint, previousCount:uint, existed:Boolean):void
+        {
+            var dict:Dictionary = getCategoryDictionary(category);
+            if (!dict)
+                return;
+            if (!existed)
+                delete dict[id];
+            else
+            {
+                var empty:ThingType = ThingType.create(
+                        id,
+                        category,
+                        _currentFeatures ? _currentFeatures.frameGroups : false,
+                        _settings.getDefaultDuration(category));
+                dict[id] = empty;
+            }
+            if (getCategoryCount(category) > previousCount && previousCount > 0)
+                setCategoryCount(category, previousCount);
         }
 
         /**
@@ -1196,6 +1342,7 @@ package otlib.things
             _missiles = null;
             _missilesCount = 0;
             resetExtraSections();
+            _swapUndo = null;
             _signature = 0;
             _thingsCount = 0;
             _changed = false;
@@ -1799,6 +1946,24 @@ package otlib.things
             if (ThingCategory.usesExtraStorage(key))
                 return extraCount(key);
             return 0;
+        }
+
+        private function setCategoryCount(key:String, value:uint):void
+        {
+            switch (key)
+            {
+                case ThingCategory.ITEM: _itemsCount = value; return;
+                case ThingCategory.OUTFIT: _outfitsCount = value; return;
+                case ThingCategory.NPC: _npcsCount = value; return;
+                case ThingCategory.POKEMON: _pokemonsCount = value; return;
+                case ThingCategory.POKEMON_ADDON: _pokemonAddonsCount = value; return;
+                case ThingCategory.POKEMON_ABILITY: _pokemonAbilitiesCount = value; return;
+                case ThingCategory.EFFECT:
+                case ThingCategory.VISUAL_EFFECT: _effectsCount = value; return;
+                case ThingCategory.MISSILE: _missilesCount = value; return;
+            }
+            if (ThingCategory.usesExtraStorage(key))
+                setExtraCount(key, value);
         }
 
         /** Load category bodies in registry order for the given DAT profile. */

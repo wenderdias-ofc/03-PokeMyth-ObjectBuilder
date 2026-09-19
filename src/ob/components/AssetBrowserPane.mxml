@@ -36,6 +36,8 @@
         [Event(name="copyAttributes", type="otlib.events.ThingListEvent")]
         [Event(name="pasteAttributes", type="otlib.events.ThingListEvent")]
         [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
+        [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
+        [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
     </fx:Metadata>
 
     <s:layout>
@@ -107,6 +109,11 @@
                     thingList.referenceMode = value;
                 if (thingGridList)
                     thingGridList.referenceMode = value;
+                var pokeMyth:Boolean = _clientInfo && ClientVersion.isPokeMythDatSignature(_clientInfo.datSignature);
+                if (thingList)
+                    thingList.pokeMythDatEnabled = pokeMyth && !value;
+                if (thingGridList)
+                    thingGridList.pokeMythDatEnabled = pokeMyth && !value;
                 updateActionToolbarVisibility();
             }
 
@@ -148,6 +155,11 @@
             public function setFilesInfo(info:ClientInfo):void
             {
                 _clientInfo = info;
+                var pokeMyth:Boolean = info && ClientVersion.isPokeMythDatSignature(info.datSignature);
+                if (thingList)
+                    thingList.pokeMythDatEnabled = pokeMyth && !_referenceMode;
+                if (thingGridList)
+                    thingGridList.pokeMythDatEnabled = pokeMyth && !_referenceMode;
                 if (infoPanel)
                     infoPanel.setFilesInfo(info);
                 refreshCategoryDropDown();
@@ -912,6 +924,8 @@
                     copyAttributes="redispatchThingListEvent(event)"
                     pasteAttributes="redispatchThingListEvent(event)"
                     moveToSubcategory="redispatchThingListEvent(event)"
+                    swapWithId="redispatchThingListEvent(event)"
+                    undoSwapWithId="redispatchThingListEvent(event)"
                     doubleClick="doubleClickHandler(event)"/>
             </s:NavigatorContent>
             <s:NavigatorContent width="100%" height="100%">
@@ -943,6 +957,8 @@
                     copyAttributes="redispatchThingListEvent(event)"
                     pasteAttributes="redispatchThingListEvent(event)"
                     moveToSubcategory="redispatchThingListEvent(event)"
+                    swapWithId="redispatchThingListEvent(event)"
+                    undoSwapWithId="redispatchThingListEvent(event)"
                     doubleClick="doubleClickHandler(event)"/>
             </s:NavigatorContent>
         </mx:ViewStack>

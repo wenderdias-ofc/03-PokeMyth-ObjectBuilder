@@ -157,6 +157,16 @@ package otlib.things
             return def != null && def.isItemFamily;
         }
 
+        public static function sameFamily(a:String, b:String):Boolean
+        {
+            return CategoryRegistry.sameFamily(DatProfile.POKEMYTH_333, a, b);
+        }
+
+        public static function familyLeafKeys(category:String):Vector.<String>
+        {
+            return CategoryRegistry.familyLeafKeys(DatProfile.POKEMYTH_333, category);
+        }
+
         /** Item-family DAT leaf (not the ITEMS section itself). */
         public static function isItemFamilyLeaf(category:String):Boolean
         {

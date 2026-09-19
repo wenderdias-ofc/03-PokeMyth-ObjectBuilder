@@ -76,5 +76,7 @@ package otlib.events
         public static const MIGRATE_NEW:String = "migrateNew";
         public static const DISPLAYING_CONTEXT_MENU:String = "displayingContextMenu";
         public static const MOVE_TO_SUBCATEGORY:String = "moveToSubcategory";
+        public static const SWAP_WITH_ID:String = "swapWithId";
+        public static const UNDO_SWAP_WITH_ID:String = "undoSwapWithId";
     }
 }

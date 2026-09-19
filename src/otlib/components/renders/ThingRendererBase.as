@@ -116,6 +116,10 @@ package otlib.components.renders
             moveToSubcategoryMenu.data = ThingListEvent.MOVE_TO_SUBCATEGORY;
             moveToSubcategoryMenu.submenu = new NativeMenu();
 
+            var swapWithIdMenu:ContextMenuItem = new ContextMenuItem(
+                    resource.getString("strings", "swapWithId") || "Trocar com ID…");
+            swapWithIdMenu.data = ThingListEvent.SWAP_WITH_ID;
+
             var menu:ContextMenu = new ContextMenu();
             menu.customItems = [
                     replaceMenu, exportMenu, editMenu, duplicateMenu, bulkEditMenu, changeCategoryMenu,
@@ -124,7 +128,7 @@ package otlib.components.renders
                     copyPropertiesMenu, pastePropertiesMenu,
                     copyAttributesMenu, pasteAttributesMenu,
                     removeMenu, migrateReplaceMenu, migrateNewMenu, copyIdMenu, copyServerIdMenu,
-                    moveToSubcategoryMenu
+                    moveToSubcategoryMenu, swapWithIdMenu
                 ];
 
             return menu;
@@ -149,6 +153,13 @@ package otlib.components.renders
             var item:NativeMenuItem = findMenuItemByData(menu, data);
             if (item)
                 item.enabled = enabled;
+        }
+
+        public static function setMenuItemVisible(menu:ContextMenu, data:String, visible:Boolean):void
+        {
+            var item:NativeMenuItem = findMenuItemByData(menu, data);
+            if (item)
+                item.visible = visible;
         }
 
         /**

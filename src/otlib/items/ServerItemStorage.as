@@ -461,6 +461,16 @@ package otlib.items
             return n;
         }
 
+        public function setItemLook(item:ServerItem, category:String, clientId:uint):void
+        {
+            if (!_items || !item)
+                return;
+            item.datCategory = category && category.length > 0 ? category : "item";
+            if (item.clientId != clientId)
+                _items.changeClientId(item, clientId);
+            _changed = true;
+        }
+
         /**
          * Item-section lookup by ClientID only (compat). Canonical lookup is
          * getItemByLook(datCategory, clientId).

@@ -65,10 +65,12 @@ package otlib.components
     [Event(name="copyAttributes", type="otlib.events.ThingListEvent")]
     [Event(name="pasteAttributes", type="otlib.events.ThingListEvent")]
     [Event(name="remove", type="otlib.events.ThingListEvent")]
+    [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
     [Event(name="migrateReplace", type="otlib.events.ThingListEvent")]
     [Event(name="migrateNew", type="otlib.events.ThingListEvent")]
     [Event(name="displayingContextMenu", type="otlib.events.ThingListEvent")]
     [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
+    [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
     [Event(name="gridMetricsChanged", type="flash.events.Event")]
 
     public class ThingList extends ListBase
@@ -115,6 +117,7 @@ package otlib.components
         public var hasClipboardAttributes:Boolean = false;
         public var otbLoaded:Boolean = false;
         public var referenceMode:Boolean = false;
+        public var pokeMythDatEnabled:Boolean = false;
         public var subCategoryProvider:Function;
 
         // Clipboard action setting (0=object, 1=patterns, 2=properties)
@@ -615,6 +618,9 @@ package otlib.components
                         case ThingListEvent.MIGRATE_NEW:
                             event = new ThingListEvent(ThingListEvent.MIGRATE_NEW);
                             break;
+                        case ThingListEvent.SWAP_WITH_ID:
+                            event = new ThingListEvent(ThingListEvent.SWAP_WITH_ID);
+                            break;
                         default:
                             if (type && type.indexOf(ThingListEvent.MOVE_TO_SUBCATEGORY + ":") == 0)
                             {
@@ -670,12 +676,15 @@ package otlib.components
                 setEnabled(ThingListEvent.MIGRATE_REPLACE, !this.multipleSelected);
                 setEnabled(ThingListEvent.MIGRATE_NEW, true);
                 setEnabled(ThingListEvent.COPY_CLIENT_ID, true);
+                ThingRendererBase.setMenuItemVisible(menu, ThingListEvent.SWAP_WITH_ID, false);
                 return;
             }
 
             setEnabled(ThingListEvent.MIGRATE_REPLACE, false);
             setEnabled(ThingListEvent.MIGRATE_NEW, false);
             setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
+            ThingRendererBase.setMenuItemVisible(menu, ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled);
+            setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled && !referenceMode && !this.multipleSelected);
 
             if (this.multipleSelected)
             {

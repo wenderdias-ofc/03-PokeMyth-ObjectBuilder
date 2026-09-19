@@ -111,6 +111,8 @@
             pasteProperties="bubbleThingList(event)"
             copyAttributes="bubbleThingList(event)"
             pasteAttributes="bubbleThingList(event)"
-            moveToSubcategory="bubbleThingList(event)"/>
+            moveToSubcategory="bubbleThingList(event)"
+            swapWithId="bubbleThingList(event)"
+            undoSwapWithId="bubbleThingList(event)"/>
     </s:HGroup>
 </ob:DualModeViewBase>

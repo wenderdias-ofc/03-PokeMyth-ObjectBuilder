@@ -52,6 +52,8 @@ package ob.components
     [Event(name="copyAttributes", type="otlib.events.ThingListEvent")]
     [Event(name="pasteAttributes", type="otlib.events.ThingListEvent")]
     [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
+    [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
+    [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
 
     public class DualModeViewBase extends Group
     {

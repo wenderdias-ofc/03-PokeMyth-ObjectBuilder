@@ -207,6 +207,34 @@ package otlib.things
             return root != null && root.children && root.children.length > 0;
         }
 
+        /** DAT-section leaves under the same sidebar family (including the root if it is a section). */
+        public static function familyLeafKeys(profile:String, category:String):Vector.<String>
+        {
+            var keys:Vector.<String> = new Vector.<String>();
+            var root:CategoryNode = nodeByKey(profile, sidebarRootKey(profile, category));
+            collectDatLeaves(root, keys);
+            return keys;
+        }
+
+        public static function sameFamily(profile:String, a:String, b:String):Boolean
+        {
+            if (isNullOrEmpty(a) || isNullOrEmpty(b))
+                return false;
+            return sidebarRootKey(profile, a) == sidebarRootKey(profile, b);
+        }
+
+        private static function collectDatLeaves(node:CategoryNode, keys:Vector.<String>):void
+        {
+            if (!node)
+                return;
+            if (node.isDatSection)
+                keys.push(node.key);
+            if (!node.children)
+                return;
+            for (var i:uint = 0; i < node.children.length; i++)
+                collectDatLeaves(node.children[i], keys);
+        }
+
         // ------------------------------------------------------------------
         // Profiles (wire tables — do not reorder DAT ids)
         // ------------------------------------------------------------------

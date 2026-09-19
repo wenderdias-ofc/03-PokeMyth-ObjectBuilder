@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="440"
+    height="260"
+    fontSize="11"
+    title="@Resource(key='swapWithIdTitle', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import otlib.things.ItemSubCategory;
+            import otlib.things.ThingCategory;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _sourceCategory:String;
+            private var _sourceId:uint;
+            private var _targetCategory:String;
+            private var _leafKeys:Vector.<String>;
+            private var _showLeafPicker:Boolean;
+
+            public function get detail():uint
+            {
+                return _detail;
+            }
+
+            public function get sourceCategory():String
+            {
+                return _sourceCategory;
+            }
+
+            public function get sourceId():uint
+            {
+                return _sourceId;
+            }
+
+            public function get targetCategory():String
+            {
+                return _targetCategory;
+            }
+
+            public function get targetId():uint
+            {
+                return clientIdStepper ? uint(clientIdStepper.value) : 0;
+            }
+
+            public function configure(sourceCategory:String, sourceId:uint):void
+            {
+                _sourceCategory = sourceCategory;
+                _sourceId = sourceId;
+                _targetCategory = sourceCategory;
+                _leafKeys = ThingCategory.familyLeafKeys(sourceCategory);
+                _showLeafPicker = _leafKeys && _leafKeys.length > 1;
+                applyFields();
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                applyFields();
+            }
+
+            private function applyFields():void
+            {
+                if (sourceLabel)
+                    sourceLabel.text = ThingCategory.breadcrumb(_sourceCategory) + "  #" + _sourceId;
+
+                if (leafRow)
+                {
+                    leafRow.visible = _showLeafPicker;
+                    leafRow.includeInLayout = _showLeafPicker;
+                }
+
+                if (_showLeafPicker && leafDropDown)
+                {
+                    var labels:Array = [];
+                    var selected:int = 0;
+                    for (var i:int = 0; i < _leafKeys.length; i++)
+                    {
+                        labels.push(ThingCategory.breadcrumb(_leafKeys[i]));
+                        if (_leafKeys[i] == _sourceCategory)
+                            selected = i;
+                    }
+                    leafDropDown.dataProvider = new ArrayList(labels);
+                    leafDropDown.selectedIndex = selected;
+                }
+
+                if (clientIdStepper)
+                {
+                    clientIdStepper.minimum = ThingCategory.getMinId(_targetCategory);
+                    clientIdStepper.maximum = 65535;
+                    clientIdStepper.value = _sourceId;
+                }
+            }
+
+            protected function leafChangeHandler(event:Event):void
+            {
+                if (!_showLeafPicker || !leafDropDown || leafDropDown.selectedIndex < 0)
+                    return;
+                _targetCategory = _leafKeys[leafDropDown.selectedIndex];
+                if (clientIdStepper)
+                    clientIdStepper.minimum = ThingCategory.getMinId(_targetCategory);
+            }
+
+            protected function confirmButtonClickHandler(event:MouseEvent):void
+            {
+                if (!_showLeafPicker)
+                    _targetCategory = _sourceCategory;
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            protected function cancelButtonClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout padding="10" gap="10"/>
+    </mg:layout>
+
+    <s:Label text="@Resource(key='swapWithIdSource', bundle='strings')" fontWeight="bold"/>
+    <s:Label id="sourceLabel"/>
+
+    <s:HGroup id="leafRow" width="100%" verticalAlign="middle" visible="false" includeInLayout="false">
+        <s:Label text="@Resource(key='swapWithIdTargetLeaf', bundle='strings')" fontWeight="bold"/>
+        <s:DropDownList id="leafDropDown"
+            width="100%"
+            maxHeight="{ItemSubCategory.DROPDOWN_MAX_HEIGHT}"
+            open="ItemSubCategory.applyOpenListHeight(leafDropDown)"
+            change="leafChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:HGroup width="100%" verticalAlign="middle">
+        <s:Label text="@Resource(key='swapWithIdTargetId', bundle='strings')" fontWeight="bold"/>
+        <s:NumericStepper id="clientIdStepper" width="120"/>
+    </s:HGroup>
+
+    <s:Label width="100%" text="@Resource(key='swapWithIdHint', bundle='strings')"/>
+
+    <s:HGroup width="100%" horizontalAlign="right" gap="8">
+        <s:Button id="confirmButton"
+            label="@Resource(key='ok', bundle='strings')"
+            click="confirmButtonClickHandler(event)"/>
+        <s:Button id="cancelButton"
+            label="@Resource(key='cancel', bundle='strings')"
+            click="cancelButtonClickHandler(event)"/>
+    </s:HGroup>
+</mg:TitleWindow>
