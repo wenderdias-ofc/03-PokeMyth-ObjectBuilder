@@ -50,38 +50,7 @@ package otlib.things
                     uint(countOf(root.key))));
             }
 
-            if (!root.children)
-                return items;
-
-            for (var i:uint = 0; i < root.children.length; i++)
-            {
-                var child:CategoryNode = root.children[i];
-                if (child.isGroup)
-                {
-                    var groupKeys:Array = datChildKeys(child);
-                    items.push(header(groupLocale(child.key), sumCounts(countOf, groupKeys)));
-                    for (var j:uint = 0; j < child.children.length; j++)
-                    {
-                        var leaf:CategoryNode = child.children[j];
-                        if (!leaf.isDatSection)
-                            continue;
-                        items.push(row(
-                            LEAF_INDENT + dropdownLeafLabel(leaf.key, leaf.definition, true),
-                            leaf.key,
-                            true,
-                            uint(countOf(leaf.key))));
-                    }
-                }
-                else if (child.isDatSection)
-                {
-                    items.push(row(
-                        dropdownLeafLabel(child.key, child.definition, false),
-                        child.key,
-                        true,
-                        uint(countOf(child.key))));
-                }
-            }
-
+            appendDropdownChildren(items, root, countOf, 0);
             return items;
         }
 
@@ -104,35 +73,7 @@ package otlib.things
             if (root.isDatSection)
                 items.push({label: moveLeafLabel(root.key, root.definition, false), data: root.key});
 
-            if (!root.children)
-                return items;
-
-            for (var i:uint = 0; i < root.children.length; i++)
-            {
-                var child:CategoryNode = root.children[i];
-                if (child.isGroup)
-                {
-                    var kids:Array = [];
-                    for (var j:uint = 0; j < child.children.length; j++)
-                    {
-                        var leaf:CategoryNode = child.children[j];
-                        if (!leaf.isDatSection)
-                            continue;
-                        kids.push({
-                            label: moveLeafLabel(leaf.key, leaf.definition, true),
-                            data: leaf.key
-                        });
-                    }
-                    items.push({label: groupLocale(child.key), children: kids});
-                }
-                else if (child.isDatSection)
-                {
-                    items.push({
-                        label: moveLeafLabel(child.key, child.definition, false),
-                        data: child.key
-                    });
-                }
-            }
+            appendMoveChildren(items, root);
             return items;
         }
 
@@ -158,36 +99,7 @@ package otlib.things
                 });
             }
 
-            if (!root.children)
-                return items;
-
-            for (var i:uint = 0; i < root.children.length; i++)
-            {
-                var child:CategoryNode = root.children[i];
-                if (child.isGroup)
-                {
-                    items.push({label: groupLocale(child.key), data: null, enabled: false});
-                    for (var j:uint = 0; j < child.children.length; j++)
-                    {
-                        var leaf:CategoryNode = child.children[j];
-                        if (!leaf.isDatSection)
-                            continue;
-                        items.push({
-                            label: LEAF_INDENT + dropdownLeafLabel(leaf.key, leaf.definition, true),
-                            data: leaf.key,
-                            enabled: true
-                        });
-                    }
-                }
-                else if (child.isDatSection)
-                {
-                    items.push({
-                        label: dropdownLeafLabel(child.key, child.definition, false),
-                        data: child.key,
-                        enabled: true
-                    });
-                }
-            }
+            appendDatCategoryChildren(items, root, 0);
             return items;
         }
 
@@ -198,7 +110,7 @@ package otlib.things
             if (key == ThingCategory.ITEM)
                 return locale("itemShort") || "All";
             if (key == ThingCategory.OUTFIT)
-                return locale("outfitShort") || "Skins";
+                return locale("outfitShort") || "Trainers";
             return dropdownLeafLabel(key, def, false);
         }
 
@@ -214,17 +126,105 @@ package otlib.things
             dropDownList.dropDown.invalidateSize();
         }
 
+        private static function appendDropdownChildren(items:Array, parent:CategoryNode, countOf:Function, depth:uint):void
+        {
+            if (!parent || !parent.children)
+                return;
+            var prefix:String = nestPrefix(depth);
+            for (var i:uint = 0; i < parent.children.length; i++)
+            {
+                var child:CategoryNode = parent.children[i];
+                if (child.isGroup)
+                {
+                    items.push(header(prefix + groupLocale(child.key), sumCounts(countOf, datChildKeys(child))));
+                    appendDropdownChildren(items, child, countOf, depth + 1);
+                }
+                else if (child.isDatSection)
+                {
+                    var grouped:Boolean = parent.isGroup && !parent.showInSidebar;
+                    items.push(row(
+                        prefix + (grouped ? LEAF_INDENT : "") + dropdownLeafLabel(child.key, child.definition, grouped),
+                        child.key,
+                        true,
+                        uint(countOf(child.key))));
+                }
+            }
+        }
+
+        private static function appendMoveChildren(items:Array, parent:CategoryNode):void
+        {
+            if (!parent || !parent.children)
+                return;
+            for (var i:uint = 0; i < parent.children.length; i++)
+            {
+                var child:CategoryNode = parent.children[i];
+                if (child.isGroup)
+                {
+                    var kids:Array = [];
+                    appendMoveChildren(kids, child);
+                    items.push({label: groupLocale(child.key), children: kids});
+                }
+                else if (child.isDatSection)
+                {
+                    items.push({
+                        label: moveLeafLabel(child.key, child.definition, parent.isGroup && !parent.showInSidebar),
+                        data: child.key
+                    });
+                }
+            }
+        }
+
+        private static function appendDatCategoryChildren(items:Array, parent:CategoryNode, depth:uint):void
+        {
+            if (!parent || !parent.children)
+                return;
+            var prefix:String = nestPrefix(depth);
+            for (var i:uint = 0; i < parent.children.length; i++)
+            {
+                var child:CategoryNode = parent.children[i];
+                if (child.isGroup)
+                {
+                    items.push({label: prefix + groupLocale(child.key), data: null, enabled: false});
+                    appendDatCategoryChildren(items, child, depth + 1);
+                }
+                else if (child.isDatSection)
+                {
+                    items.push({
+                        label: prefix + LEAF_INDENT + dropdownLeafLabel(child.key, child.definition, true),
+                        data: child.key,
+                        enabled: true
+                    });
+                }
+            }
+        }
+
+        private static function nestPrefix(depth:uint):String
+        {
+            var prefix:String = "";
+            for (var i:uint = 0; i < depth; i++)
+                prefix += "  ";
+            return prefix;
+        }
+
         private static function datChildKeys(group:CategoryNode):Array
         {
             var keys:Array = [];
-            if (!group || !group.children)
-                return keys;
-            for (var i:uint = 0; i < group.children.length; i++)
-            {
-                if (group.children[i].isDatSection)
-                    keys.push(group.children[i].key);
-            }
+            collectDatChildKeys(group, keys);
             return keys;
+        }
+
+        private static function collectDatChildKeys(node:CategoryNode, keys:Array):void
+        {
+            if (!node || !node.children)
+                return;
+            for (var i:uint = 0; i < node.children.length; i++)
+            {
+                var child:CategoryNode = node.children[i];
+                if (child.isDatSection)
+                    keys.push(child.key);
+                if (child.isGroup)
+                    collectDatChildKeys(child, keys);
+            }
         }
 
         private static function dropdownLeafLabel(key:String, def:CategoryDefinition, grouped:Boolean):String

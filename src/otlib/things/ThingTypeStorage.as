@@ -766,7 +766,7 @@ package otlib.things
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                // Native product write: always 36-section PokeMyth 333 (0x504D2433).
+                // Native product write: always 65-section PokeMyth 333 (0x504D4133).
                 var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
@@ -1364,8 +1364,8 @@ package otlib.things
         }
 
         /**
-         * Promote an imported classic catalog to the native 36-section
-         * PokeMyth 333 in-memory model. Compile writes 0x504D2433.
+         * Promote an imported classic catalog to the native 65-section
+         * PokeMyth 333 in-memory model. Compile writes 0x504D4133.
          */
         public function promoteToPokeMyth333():Boolean
         {
@@ -1949,13 +1949,15 @@ package otlib.things
         }
 
         /** Load category bodies in registry order for the given DAT profile. */
-        private function loadCategoriesFromProfile(reader:MetadataReader, profile:String):Boolean
+        private function loadCategoriesFromProfile(reader:MetadataReader, profile:String, maxWireId:int = -1):Boolean
         {
             var defs:Vector.<CategoryDefinition> = CategoryRegistry.forProfile(profile);
             for (var i:uint = 0; i < defs.length; i++)
             {
                 var def:CategoryDefinition = defs[i];
                 if (!def.isDatSection)
+                    continue;
+                if (maxWireId >= 0 && int(def.id) >= maxWireId)
                     continue;
 
                 var dict:Dictionary = getCategoryDictionary(def.key);
@@ -1971,6 +1973,11 @@ package otlib.things
         private function loadPokeMyth333Categories(reader:MetadataReader):Boolean
         {
             return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333);
+        }
+
+        private function loadPokeMythLegacy36Categories(reader:MetadataReader):Boolean
+        {
+            return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333, int(ClientVersion.LEGACY36_DAT_SECTION_COUNT));
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT body. Never written. */
@@ -1990,8 +1997,9 @@ package otlib.things
 
         /**
          * Signature policy:
-         *   0x504D2433 (native, 36 sections) — required layout; reject mismatches.
-         *   Previous PokeMyth catalogs are rejected (no migrate-read).
+         *   0x504D4133 (native, 65 sections) — required layout; reject mismatches.
+         *   0x504D2433 (previous 36-section native) — one-shot convert into 65 sections.
+         *   Other PokeMyth catalogs are rejected (no long-term multi-version reader).
          * Classic 4-section catalogs stay import-only.
          */
         private function loadDatFromReader(reader:MetadataReader):Boolean
@@ -2012,12 +2020,24 @@ package otlib.things
 
             if (sig == ClientVersion.DAT_SIGNATURE)
             {
-                if (!tryLoadPokeMyth36Format(reader))
+                if (!tryLoadPokeMythNativeFormat(reader))
                 {
                     throw new Error(Resources.getString(
                         "datSignatureSectionCountMismatch",
                         sig.toString(16).toUpperCase(),
                         String(ClientVersion.DAT_SECTION_COUNT)));
+                }
+                return true;
+            }
+
+            if (sig == ClientVersion.LEGACY36_DAT_SIGNATURE)
+            {
+                if (!tryLoadPokeMythLegacy36Format(reader))
+                {
+                    throw new Error(Resources.getString(
+                        "datSignatureSectionCountMismatch",
+                        sig.toString(16).toUpperCase(),
+                        String(ClientVersion.LEGACY36_DAT_SECTION_COUNT)));
                 }
                 return true;
             }
@@ -2028,7 +2048,7 @@ package otlib.things
             return false;
         }
 
-        private function tryLoadPokeMyth36Format(reader:MetadataReader):Boolean
+        private function tryLoadPokeMythNativeFormat(reader:MetadataReader):Boolean
         {
             try
             {
@@ -2049,7 +2069,7 @@ package otlib.things
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMyth36: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMythNative: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
@@ -2058,10 +2078,69 @@ package otlib.things
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMyth36: " + error.message);
+                Log.debug("tryLoadPokeMythNative: " + error.message);
                 return false;
             }
             return false;
+        }
+
+        /**
+         * One-shot convert of the previous 36-section 0x504D2433 catalog.
+         * Existing section content stays on the same keys (Pokémon/Base, Addons/Base,
+         * Alive/Base, Fainted/Base, Combat). New variant / Movement leaves start empty.
+         */
+        private function tryLoadPokeMythLegacy36Format(reader:MetadataReader):Boolean
+        {
+            try
+            {
+                reader.position = 0;
+                if (reader.bytesAvailable < MetadataFilePosition.LEGACY36_HEADER_SIZE)
+                    return false;
+
+                resetCategoryDictionaries();
+                var sig:uint = reader.readSignature();
+                if (sig != ClientVersion.LEGACY36_DAT_SIGNATURE)
+                    return false;
+
+                applySectionCounts(reader.readSectionCounts(ClientVersion.LEGACY36_DAT_SECTION_COUNT));
+
+                if (!loadPokeMythLegacy36Categories(reader))
+                    return false;
+
+                if (reader.bytesAvailable != 0)
+                {
+                    Log.debug("tryLoadPokeMythLegacy36: leftover bytes=" + reader.bytesAvailable);
+                    return false;
+                }
+
+                convertLegacy36CatalogToNative();
+                updateThingsCount();
+                return true;
+            }
+            catch (error:Error)
+            {
+                Log.debug("tryLoadPokeMythLegacy36: " + error.message);
+                return false;
+            }
+            return false;
+        }
+
+        private function convertLegacy36CatalogToNative():void
+        {
+            ensurePokeMyth333Sections();
+            _signature = ClientVersion.DAT_SIGNATURE;
+            if (_version)
+            {
+                _version.value = ClientVersion.CURRENT;
+                _version.valueStr = ClientVersion.CURRENT_STR;
+                _version.datSignature = ClientVersion.DAT_SIGNATURE;
+                _version.sprSignature = ClientVersion.SPR_SIGNATURE;
+                _version.otbVersion = ClientVersion.OTB_VERSION;
+                _version.category = ClientVersion.CATEGORY_NEW;
+            }
+            _changed = true;
+            Log.info("Converted PokeMyth DAT 0x504D2433 (36 sections) to native 0x504D4133 ("
+                + ClientVersion.DAT_SECTION_COUNT + " sections). Compile to write the new catalog.");
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT. Destination catalogs are promoted after load. */

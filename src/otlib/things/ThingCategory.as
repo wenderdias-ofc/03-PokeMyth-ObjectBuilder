@@ -25,6 +25,40 @@ package otlib.things
         public static const POKEMON:String = "pokemon";
         public static const POKEMON_ADDON:String = "pokemonAddon";
         public static const POKEMON_ABILITY:String = "pokemonAbility";
+        public static const POKEMON_FAMILY:String = "pokemonFamily";
+        public static const POKEMON_OUTFITS:String = "pokemonOutfits";
+        public static const POKEMON_ADDONS:String = "pokemonAddons";
+        public static const POKEMON_MOVEMENT:String = "pokemonMovement";
+        public static const POKEMON_SHINY:String = "pokemonShiny";
+        public static const POKEMON_MEGA:String = "pokemonMega";
+        public static const POKEMON_ALOLAN:String = "pokemonAlolan";
+        public static const POKEMON_GALARIAN:String = "pokemonGalarian";
+        public static const POKEMON_HISUIAN:String = "pokemonHisuian";
+        public static const POKEMON_PALDEAN:String = "pokemonPaldean";
+        public static const POKEMON_ORIGINAL:String = "pokemonOriginal";
+        public static const POKEMON_ADDON_SHINY:String = "pokemonAddonShiny";
+        public static const POKEMON_ADDON_MEGA:String = "pokemonAddonMega";
+        public static const POKEMON_ADDON_ALOLAN:String = "pokemonAddonAlolan";
+        public static const POKEMON_ADDON_GALARIAN:String = "pokemonAddonGalarian";
+        public static const POKEMON_ADDON_HISUIAN:String = "pokemonAddonHisuian";
+        public static const POKEMON_ADDON_PALDEAN:String = "pokemonAddonPaldean";
+        public static const POKEMON_ADDON_ORIGINAL:String = "pokemonAddonOriginal";
+        public static const POKEMON_ICONS_ALIVE:String = "pokemonIconsAlive";
+        public static const POKEMON_ICONS_FAINTED:String = "pokemonIconsFainted";
+        public static const POKEMON_ICON_ALIVE_SHINY:String = "pokemonIconAliveShiny";
+        public static const POKEMON_ICON_ALIVE_MEGA:String = "pokemonIconAliveMega";
+        public static const POKEMON_ICON_ALIVE_ALOLAN:String = "pokemonIconAliveAlolan";
+        public static const POKEMON_ICON_ALIVE_GALARIAN:String = "pokemonIconAliveGalarian";
+        public static const POKEMON_ICON_ALIVE_HISUIAN:String = "pokemonIconAliveHisuian";
+        public static const POKEMON_ICON_ALIVE_PALDEAN:String = "pokemonIconAlivePaldean";
+        public static const POKEMON_ICON_ALIVE_ORIGINAL:String = "pokemonIconAliveOriginal";
+        public static const POKEMON_ICON_FAINTED_SHINY:String = "pokemonIconFaintedShiny";
+        public static const POKEMON_ICON_FAINTED_MEGA:String = "pokemonIconFaintedMega";
+        public static const POKEMON_ICON_FAINTED_ALOLAN:String = "pokemonIconFaintedAlolan";
+        public static const POKEMON_ICON_FAINTED_GALARIAN:String = "pokemonIconFaintedGalarian";
+        public static const POKEMON_ICON_FAINTED_HISUIAN:String = "pokemonIconFaintedHisuian";
+        public static const POKEMON_ICON_FAINTED_PALDEAN:String = "pokemonIconFaintedPaldean";
+        public static const POKEMON_ICON_FAINTED_ORIGINAL:String = "pokemonIconFaintedOriginal";
         public static const EFFECT:String = "effect";
         public static const VISUAL_EFFECT:String = "visualEffect";
         public static const MISSILE:String = "missile";
@@ -59,7 +93,7 @@ package otlib.things
         public static const MISSILE_MOVE:String = "missileMove";
         public static const MISSILE_POKEBALL:String = "missilePokeball";
 
-        /** Native PokeMyth 333 DAT / protocol sections (36). */
+        /** Native PokeMyth 333 DAT / protocol sections (65). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {
@@ -68,7 +102,7 @@ package otlib.things
             return _pokemythCategories;
         }
 
-        /** Authoring / destination catalog — always the 36-section PokeMyth 333 table. */
+        /** Authoring / destination catalog — always the native PokeMyth 333 table. */
         public static function getAuthoringCategories():Vector.<String>
         {
             return POKEMYTH_CATEGORIES;
@@ -130,6 +164,11 @@ package otlib.things
         public static function isPokemonAbility(category:String):Boolean
         {
             return category == POKEMON_ABILITY;
+        }
+
+        public static function isPokemonMovement(category:String):Boolean
+        {
+            return category == POKEMON_MOVEMENT;
         }
 
         public static function isNpc(category:String):Boolean
@@ -220,7 +259,7 @@ package otlib.things
         }
 
         /**
-         * Protocol / PokeMyth 333 DAT section index (0–35).
+         * Protocol / PokeMyth 333 DAT section index (0–64).
          * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
@@ -229,7 +268,7 @@ package otlib.things
             return def ? def.key : null;
         }
 
-        /** Protocol / PokeMyth 333 DAT section index (0–35). */
+        /** Protocol / PokeMyth 333 DAT section index (0–64). */
         public static function getValue(category:String):uint
         {
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
@@ -238,7 +277,22 @@ package otlib.things
             return 0xFF;
         }
 
-        /** Sidebar root label (Items, Skins, Pokémon, Effect, Missile). */
+        /**
+         * If `category` is a UI group, the first DAT leaf under it; otherwise the DAT key.
+         */
+        public static function resolveDatSection(category:String):String
+        {
+            var key:String = getCategory(category);
+            if (key)
+                return key;
+
+            var leaves:Vector.<String> = CategoryRegistry.familyLeafKeys(DatProfile.POKEMYTH_333, category);
+            if (leaves && leaves.length > 0)
+                return leaves[0];
+            return category;
+        }
+
+        /** Sidebar root label (Items, Trainers, Pokémon, Effect, Missile). */
         public static function sidebarLabel(category:String):String
         {
             var key:String = sidebarRootFor(category);
@@ -247,9 +301,10 @@ package otlib.things
                 case ITEM:
                     return tr("items") || "Items";
                 case OUTFIT:
-                    return tr("outfitShort") || "Skins";
+                    return tr("outfitShort") || "Trainers";
                 case POKEMON:
-                    return tr("pokemonShort") || "Pokémon";
+                case POKEMON_FAMILY:
+                    return tr("pokemonFamily") || "Pokémon";
                 case VISUAL_EFFECT:
                     return tr("effect") || "Effect";
                 case MISSILE:
@@ -259,7 +314,7 @@ package otlib.things
         }
 
         /**
-         * Breadcrumb / title path: Corpses / Alolan, Items / All, Skins.
+         * Breadcrumb / title path: Corpses / Alolan, Items / All, Trainers.
          */
         public static function breadcrumb(category:String):String
         {

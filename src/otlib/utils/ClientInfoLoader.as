@@ -209,9 +209,10 @@ package otlib.utils
             m_clientInfo.maxPokemonAddonId = 0;
             m_clientInfo.maxPokemonAbilityId = 0;
 
-            if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature))
+            if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature)
+                    || ClientVersion.isLegacy36DatSignature(m_clientInfo.datSignature))
             {
-                // Official PokeMyth 333 — 36 sections (first 8 counts share offsets)
+                // Official PokeMyth 333 — first 8 counts share offsets (36- or 65-section)
                 m_clientInfo.maxNpcId = thirdCount;
                 m_clientInfo.maxPokemonId = fourthCount;
                 m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
@@ -258,7 +259,7 @@ package otlib.utils
             }
 
             if (!version
-                    && ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature)
+                    && ClientVersion.isReadablePokeMythDatSignature(m_clientInfo.datSignature)
                     && m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE)
             {
                 version = ClientVersion.createVersion();
@@ -284,7 +285,7 @@ package otlib.utils
             m_clientInfo.clientVersionStr = version.valueStr;
 
             // Official PokeMyth 333 (unique signatures).
-            var isOfficial333:Boolean = (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature) &&
+            var isOfficial333:Boolean = (ClientVersion.isReadablePokeMythDatSignature(m_clientInfo.datSignature) &&
                 m_clientInfo.sprSignature == ClientVersion.SPR_SIGNATURE);
 
             if (isOfficial333 && !ClientVersion.isCurrent(version.value))

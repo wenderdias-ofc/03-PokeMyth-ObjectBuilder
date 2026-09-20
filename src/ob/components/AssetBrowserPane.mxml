@@ -109,7 +109,7 @@
                     thingList.referenceMode = value;
                 if (thingGridList)
                     thingGridList.referenceMode = value;
-                var pokeMyth:Boolean = _clientInfo && ClientVersion.isPokeMythDatSignature(_clientInfo.datSignature);
+                var pokeMyth:Boolean = _clientInfo && ClientVersion.isReadablePokeMythDatSignature(_clientInfo.datSignature);
                 if (thingList)
                     thingList.pokeMythDatEnabled = pokeMyth && !value;
                 if (thingGridList)
@@ -155,7 +155,7 @@
             public function setFilesInfo(info:ClientInfo):void
             {
                 _clientInfo = info;
-                var pokeMyth:Boolean = info && ClientVersion.isPokeMythDatSignature(info.datSignature);
+                var pokeMyth:Boolean = info && ClientVersion.isReadablePokeMythDatSignature(info.datSignature);
                 if (thingList)
                     thingList.pokeMythDatEnabled = pokeMyth && !_referenceMode;
                 if (thingGridList)
@@ -529,7 +529,7 @@
                 if (previousCategory && ThingCategory.getCategory(previousCategory))
                     _category = previousCategory;
                 else
-                    _category = restoredCategory;
+                    _category = ThingCategory.resolveDatSection(restoredCategory) || restoredCategory;
                 _suppressCategoryEvent = false;
             }
 
@@ -595,7 +595,7 @@
                 var item:Object = categoryDropDownList.selectedItem;
                 if (!item)
                     return;
-                _category = String(item.data);
+                _category = ThingCategory.resolveDatSection(String(item.data)) || String(item.data);
                 updateStepperBounds();
                 refreshSubCategoryDropDown();
                 updateSubCategoryVisibility();

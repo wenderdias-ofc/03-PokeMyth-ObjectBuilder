@@ -515,6 +515,8 @@ THE SOFTWARE.
             }
             public function set currentCategory(value:String):void
             {
+                if (value)
+                    value = ThingCategory.resolveDatSection(value) || value;
                 if (_category != value)
                 {
                     _category = value;
@@ -2042,7 +2044,7 @@ THE SOFTWARE.
                 thingList.otbLoaded = _otbLoaded;
                 thingGridList.otbLoaded = _otbLoaded;
                 foundThingsList.otbLoaded = _otbLoaded;
-                var pokeMyth:Boolean = info.loaded && ClientVersion.isPokeMythDatSignature(info.datSignature);
+                var pokeMyth:Boolean = info.loaded && ClientVersion.isReadablePokeMythDatSignature(info.datSignature);
                 thingList.pokeMythDatEnabled = pokeMyth;
                 thingGridList.pokeMythDatEnabled = pokeMyth;
                 foundThingsList.pokeMythDatEnabled = pokeMyth;
@@ -4077,7 +4079,7 @@ THE SOFTWARE.
             {
                 if (!clientLoaded)
                     return;
-                if (!_clientInfo || !ClientVersion.isPokeMythDatSignature(_clientInfo.datSignature))
+                if (!_clientInfo || !ClientVersion.isReadablePokeMythDatSignature(_clientInfo.datSignature))
                 {
                     Alert.show(
                             resourceManager.getString("strings", "swapWithIdClassicBlocked"),

@@ -280,13 +280,15 @@ package ob.settings
                     return pokemonsDuration;
 
                 case ThingCategory.EFFECT:
-                    case ThingCategory.VISUAL_EFFECT:
+                case ThingCategory.VISUAL_EFFECT:
                     return effectsDuration;
 
                 case ThingCategory.MISSILE:
                     return missilesDuration;
             }
 
+            if (ThingCategory.isPokemonFamily(category))
+                return pokemonsDuration;
             if (ThingCategory.isItemFamily(category))
                 return itemsDuration;
             if (ThingCategory.isEffect(category))

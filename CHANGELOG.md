@@ -1,3 +1,10 @@
+### 0.6.7
+
+* CategoryNode: Pokémon outfits (Base/Shiny/Mega/Alolan/Galarian/Hisuian/Paldean/Original), Addons (same eight), Movement, Combat. Pokémon Icons Alive/Fainted each have the same eight leaves.
+* Skins sidebar renamed **Trainers** (same `outfit` / `npc` ids and content).
+* Native DAT signature `0x504D4133` (**65** sections). One-shot convert from `0x504D2433` (36 sections) on open; compile writes only 4133. Classic 4-section DAT still import-only.
+* Locked wire table: `docs/DAT_WIRE.md`. Alive/Base and Fainted/Base keep server-item defaults 41679 / 41680. No empty OTB rows for unbound Things.
+
 ### 0.6.6
 
 * Native catalog is `0x504D2433` only (36 DAT sections). Previous catalogs are rejected (no migrate-read).

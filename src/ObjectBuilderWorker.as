@@ -670,7 +670,7 @@ package
 
         /**
          * After dest DAT/SPR have been read with their on-disk feature bands,
-         * switch the in-memory catalog to native 36-section PokeMyth 333.
+         * switch the in-memory catalog to native 65-section PokeMyth 333.
          * ITEM section ids stay put. Reference catalogs are not promoted.
          */
         private function promoteDestinationToPokeMyth333():void
@@ -688,7 +688,7 @@ package
             _features = LegacyVersionMigration.featuresForCurrent();
             _features.attributeServer = promotedServer;
             _attributeRegistry.loadServer(_features.attributeServer);
-            Log.info("Destination catalog promoted to PokeMyth 3.33 (36 DAT sections, 0x504D2433). Compile to write native assets.");
+            Log.info("Destination catalog promoted to PokeMyth 3.33 (65 DAT sections, 0x504D4133). Compile to write native assets.");
         }
 
         private function loadDualFilesCallback(destDatPath:String,
@@ -838,6 +838,12 @@ package
             }
 
             var resolved:Version = VersionStorage.getInstance().getBySignatures(datSignature, sprSignature);
+            if (!resolved
+                    && ClientVersion.isReadablePokeMythDatSignature(datSignature)
+                    && sprSignature == ClientVersion.SPR_SIGNATURE)
+            {
+                resolved = ClientVersion.createVersion();
+            }
             if (resolved)
                 _refVersion = resolved;
             else if (!_refVersion)
@@ -852,7 +858,7 @@ package
             if (!_refFeatures)
                 _refFeatures = new ClientFeatures();
 
-            var isOfficial333:Boolean = (ClientVersion.isPokeMythDatSignature(datSignature) &&
+            var isOfficial333:Boolean = (ClientVersion.isReadablePokeMythDatSignature(datSignature) &&
                     sprSignature == ClientVersion.SPR_SIGNATURE);
 
             // Only apply band defaults when UI did not supply a usable feature set
@@ -1043,7 +1049,7 @@ package
             if (!_sprites || !_sprites.loaded)
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
-            // Compile always writes native PokeMyth 3.33 (36 DAT sections, PMSP, 0x504D2433).
+            // Compile always writes native PokeMyth 3.33 (65 DAT sections, PMSP, 0x504D4133).
             version = ClientVersion.createVersion();
             features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);
