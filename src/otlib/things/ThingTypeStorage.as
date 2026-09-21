@@ -89,7 +89,6 @@ package otlib.things
         private var _missilesCount:uint;
         private var _extraSections:Dictionary;
         private var _extraCounts:Dictionary;
-        private var _thingsCount:uint;
         otlib_internal var _changed:Boolean;
         private var _loaded:Boolean;
         private var _settings:ObjectBuilderSettings;
@@ -113,38 +112,6 @@ package otlib.things
         public function get signature():uint
         {
             return _signature;
-        }
-        public function get items():Dictionary
-        {
-            return _items;
-        }
-        public function get outfits():Dictionary
-        {
-            return _outfits;
-        }
-        public function get npcs():Dictionary
-        {
-            return _npcs;
-        }
-        public function get pokemons():Dictionary
-        {
-            return _pokemons;
-        }
-        public function get pokemonAddons():Dictionary
-        {
-            return _pokemonAddons;
-        }
-        public function get pokemonAbilities():Dictionary
-        {
-            return _pokemonAbilities;
-        }
-        public function get effects():Dictionary
-        {
-            return _effects;
-        }
-        public function get missiles():Dictionary
-        {
-            return _missiles;
         }
         public function get itemsCount():uint
         {
@@ -596,7 +563,6 @@ package otlib.things
             }
 
             _changed = true;
-            updateThingsCount();
             if (hasEventListener(StorageEvent.CHANGE))
                 dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
 
@@ -641,7 +607,6 @@ package otlib.things
             }
 
             _changed = true;
-            updateThingsCount();
             if (hasEventListener(StorageEvent.CHANGE))
                 dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
 
@@ -742,7 +707,6 @@ package otlib.things
             }
 
             _changed = true;
-            updateThingsCount();
 
             if (hasEventListener(StorageEvent.CHANGE))
                 dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
@@ -771,8 +735,6 @@ package otlib.things
 
             try
             {
-                updateThingsCount();
-
                 var writer:MetadataWriter = new MetadataWriter6();
 
                 writer.features = compileFeatures;
@@ -1398,7 +1360,6 @@ package otlib.things
             _convertedFromLegacy65 = false;
             _missileMoveIdRemap = null;
             _signature = 0;
-            _thingsCount = 0;
             _changed = false;
             _loaded = false;
 
@@ -1438,7 +1399,6 @@ package otlib.things
             else if (_version)
                 _version.datSignature = ClientVersion.DAT_SIGNATURE;
             _changed = true;
-            updateThingsCount();
             return true;
         }
 
@@ -1900,8 +1860,6 @@ package otlib.things
                 setExtraCount(key, id);
                 added = true;
             }
-            if (added)
-                updateThingsCount();
             return added;
         }
 
@@ -2063,15 +2021,6 @@ package otlib.things
             return loadCategoriesFromProfile(reader, DatProfile.CLASSIC_4);
         }
 
-        private function updateThingsCount():void
-        {
-            _thingsCount = _itemsCount + _outfitsCount + _npcsCount + _pokemonsCount +
-                _pokemonAddonsCount + _pokemonAbilitiesCount + _effectsCount + _missilesCount;
-            var leaves:Vector.<String> = CategoryRegistry.extraSectionKeys(DatProfile.POKEMYTH_333);
-            for (var i:uint = 0; i < leaves.length; i++)
-                _thingsCount += extraCount(leaves[i]);
-        }
-
         /**
          * Signature policy:
          *   0x504D4433 (native, 68 sections) — required layout; reject mismatches.
@@ -2150,7 +2099,6 @@ package otlib.things
                     return false;
                 }
 
-                updateThingsCount();
                 return true;
             }
             catch (error:Error)
@@ -2191,7 +2139,6 @@ package otlib.things
                 }
 
                 convertLegacy65CatalogToNative();
-                updateThingsCount();
                 return true;
             }
             catch (error:Error)
@@ -2293,7 +2240,6 @@ package otlib.things
                     return false;
                 }
 
-                updateThingsCount();
                 return true;
             }
             catch (error:Error)

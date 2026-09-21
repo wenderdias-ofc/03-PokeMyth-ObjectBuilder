@@ -44,14 +44,6 @@ package otlib.things
             return pokemyth333();
         }
 
-        /**
-         * Resolve profile from client version value (same rules as getCategoriesForVersion).
-         */
-        public static function forVersion(versionValue:uint):Vector.<CategoryDefinition>
-        {
-            return forProfile(profileForVersion(versionValue));
-        }
-
         public static function profileForVersion(versionValue:uint):String
         {
             if (versionValue == 0 || ClientVersion.isCurrent(versionValue))
@@ -106,18 +98,6 @@ package otlib.things
                     keys.push(list[i].key);
             }
             return keys;
-        }
-
-        public static function datSectionCount(profile:String):uint
-        {
-            var count:uint = 0;
-            var list:Vector.<CategoryDefinition> = forProfile(profile);
-            for (var i:uint = 0; i < list.length; i++)
-            {
-                if (list[i].isDatSection)
-                    count++;
-            }
-            return count;
         }
 
         /** Ordered keys shown in the left-hand category dropdown (sidebar roots). */
@@ -439,7 +419,6 @@ package otlib.things
                     group("outfits", "Outfits", ""),
                     group("pokemonFamily", "Pokémon", ""),
                     group("pokemonSprites", "Sprites", "pokemonFamily"),
-                    group("pokemonOutfits", "Sprites", "pokemonFamily"),
                     group("pokemonAddons", "Addons", "pokemonFamily"),
                     group("pokemonActions", "Actions", "pokemonFamily"),
                     group("movement", "Movement", "pokemonActions"),
@@ -710,9 +689,6 @@ package otlib.things
                 case "pokemonfamily":
                 case "pokemon_family":
                     return ThingCategory.POKEMON_FAMILY;
-                case "pokemonoutfits":
-                case "pokemon_outfits":
-                    return ThingCategory.POKEMON_OUTFITS;
                 case "pokemonaddons":
                 case "pokemon_addons":
                     return ThingCategory.POKEMON_ADDONS;

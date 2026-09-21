@@ -4462,14 +4462,6 @@ package
             }
         }
 
-        private function getOfficialVersion():Version
-        {
-            var list:Vector.<Version> = VersionStorage.getInstance().getByValue(ClientVersion.CURRENT);
-            if (list && list.length > 0)
-                return list[0];
-            return ClientVersion.createVersion();
-        }
-
         private function clientCompileComplete():void
         {
             sendClientInfo();

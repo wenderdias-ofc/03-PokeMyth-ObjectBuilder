@@ -81,9 +81,6 @@ package otlib.assets
         [Embed(source="/../assets/icons/new_files.png", mimeType="image/png")]
         public static const NEW_FILE:Class;
 
-        [Embed(source="/../assets/icons/paste.png", mimeType="image/png")]
-        public static const PASTE:Class;
-
         [Embed(source="/../assets/icons/mini_copy.png", mimeType="image/png")]
         public static const MINI_COPY:Class;
 
@@ -92,18 +89,6 @@ package otlib.assets
 
         [Embed(source="/../assets/icons/binoculars.png", mimeType="image/png")]
         public static const BINOCULARS:Class;
-
-        [Embed(source="/../assets/icons/viewer_icon.png", mimeType="image/png")]
-        public static const VIEWER:Class;
-
-        [Embed(source="/../assets/icons/slicer.png", mimeType="image/png")]
-        public static const SLICER:Class;
-
-        [Embed(source="/../assets/icons/animation.png", mimeType="image/png")]
-        public static const ANIMATION:Class;
-
-        [Embed(source="/../assets/icons/info.png", mimeType="image/png")]
-        public static const ITEM_EDITOR:Class;
 
         [Embed(source="/../assets/icons/show_list_icon.png", mimeType="image/png")]
         public static const SHOW_LIST_ICON:Class;
