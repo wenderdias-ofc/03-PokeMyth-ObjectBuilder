@@ -121,6 +121,14 @@ package otlib.items
                 _maxId = item.id;
         }
 
+        public function forEachItem(callback:Function):void
+        {
+            if (callback == null)
+                return;
+            for each (var item:ServerItem in _items)
+                callback(item);
+        }
+
         /**
          * Gets a server item by Server ID
          */

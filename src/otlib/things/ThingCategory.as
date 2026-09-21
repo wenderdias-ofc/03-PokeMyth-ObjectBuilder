@@ -24,10 +24,17 @@ package otlib.things
         public static const NPC:String = "npc";
         public static const POKEMON:String = "pokemon";
         public static const POKEMON_ADDON:String = "pokemonAddon";
+        public static const POKEMON_COMBAT:String = "pokemonCombat";
+        /** Previous Combat key. Convert maps this to pokemonCombat. */
         public static const POKEMON_ABILITY:String = "pokemonAbility";
         public static const POKEMON_FAMILY:String = "pokemonFamily";
         public static const POKEMON_OUTFITS:String = "pokemonOutfits";
+        public static const POKEMON_SPRITES:String = "pokemonSprites";
         public static const POKEMON_ADDONS:String = "pokemonAddons";
+        public static const POKEMON_FLY:String = "pokemonFly";
+        public static const POKEMON_SURF:String = "pokemonSurf";
+        public static const POKEMON_RIDE:String = "pokemonRide";
+        /** Previous Movement leaf. Convert maps this to pokemonFly. */
         public static const POKEMON_MOVEMENT:String = "pokemonMovement";
         public static const POKEMON_SHINY:String = "pokemonShiny";
         public static const POKEMON_MEGA:String = "pokemonMega";
@@ -88,12 +95,20 @@ package otlib.things
         public static const CONTAINER:String = "container";
         public static const FOOD:String = "food";
         public static const POTION:String = "potion";
+        public static const HELD_X:String = "heldX";
+        public static const HELD_Y:String = "heldY";
+        public static const HELD_Z:String = "heldZ";
+        /** Previous single Held leaf. Convert maps this to heldX. */
         public static const HELD:String = "held";
         public static const EFFECT_POKEBALL:String = "effectPokeball";
+        /** Previous Missile / Move leaf. Convert merges this into missile. */
         public static const MISSILE_MOVE:String = "missileMove";
         public static const MISSILE_POKEBALL:String = "missilePokeball";
+        public static const OUTFITS:String = "outfits";
+        public static const EFFECTS:String = "effects";
+        public static const MISSILES:String = "missiles";
 
-        /** Native PokeMyth 333 DAT / protocol sections (65). */
+        /** Native PokeMyth 333 DAT / protocol sections (68). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {
@@ -163,12 +178,13 @@ package otlib.things
 
         public static function isPokemonAbility(category:String):Boolean
         {
-            return category == POKEMON_ABILITY;
+            return category == POKEMON_COMBAT || category == POKEMON_ABILITY;
         }
 
         public static function isPokemonMovement(category:String):Boolean
         {
-            return category == POKEMON_MOVEMENT;
+            return category == POKEMON_FLY || category == POKEMON_SURF
+                || category == POKEMON_RIDE || category == POKEMON_MOVEMENT;
         }
 
         public static function isNpc(category:String):Boolean
@@ -213,13 +229,37 @@ package otlib.things
         }
 
         /**
-         * DAT sections stored in ThingTypeStorage extra maps (wire id >= 8).
-         * Includes item-family leaves plus effectPokeball / missileMove / missilePokeball.
+         * Dedicated ThingTypeStorage maps: item, outfit, npc, pokemon,
+         * pokemonAddon, pokemonCombat, visualEffect, missile.
+         */
+        public static function usesDedicatedStorage(category:String):Boolean
+        {
+            switch (category)
+            {
+                case ITEM:
+                case OUTFIT:
+                case NPC:
+                case POKEMON:
+                case POKEMON_ADDON:
+                case POKEMON_COMBAT:
+                case POKEMON_ABILITY:
+                case EFFECT:
+                case VISUAL_EFFECT:
+                case MISSILE:
+                    return true;
+            }
+            return false;
+        }
+
+        /**
+         * DAT sections stored in ThingTypeStorage extra maps (not a dedicated dictionary).
          */
         public static function usesExtraStorage(category:String):Boolean
         {
+            if (category == MISSILE_MOVE || category == POKEMON_MOVEMENT || category == HELD)
+                return true;
             var def:CategoryDefinition = definitionForAny(category);
-            return def != null && def.isDatSection && def.id >= 8;
+            return def != null && def.isDatSection && !usesDedicatedStorage(def.key);
         }
 
         public static function isEffect(category:String):Boolean
@@ -259,7 +299,7 @@ package otlib.things
         }
 
         /**
-         * Protocol / PokeMyth 333 DAT section index (0–64).
+         * Protocol / PokeMyth 333 DAT section index (0–67).
          * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
@@ -268,7 +308,7 @@ package otlib.things
             return def ? def.key : null;
         }
 
-        /** Protocol / PokeMyth 333 DAT section index (0–64). */
+        /** Protocol / PokeMyth 333 DAT section index (0–67). */
         public static function getValue(category:String):uint
         {
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);
@@ -292,7 +332,7 @@ package otlib.things
             return category;
         }
 
-        /** Sidebar root label (Items, Trainers, Pokémon, Effect, Missile). */
+        /** Sidebar root label (Items, Outfits, Pokémon, Effects, Missiles). */
         public static function sidebarLabel(category:String):String
         {
             var key:String = sidebarRootFor(category);
@@ -301,14 +341,17 @@ package otlib.things
                 case ITEM:
                     return tr("items") || "Items";
                 case OUTFIT:
-                    return tr("outfitShort") || "Trainers";
+                case OUTFITS:
+                    return tr("outfits") || "Outfits";
                 case POKEMON:
                 case POKEMON_FAMILY:
                     return tr("pokemonFamily") || "Pokémon";
                 case VISUAL_EFFECT:
-                    return tr("effect") || "Effect";
+                case EFFECTS:
+                    return tr("effects") || "Effects";
                 case MISSILE:
-                    return tr("missile") || "Missile";
+                case MISSILES:
+                    return tr("missiles") || "Missiles";
             }
             return displayName(key);
         }
@@ -326,7 +369,7 @@ package otlib.things
                 key = category;
 
             if (key == ITEM)
-                return tr("itemsAll") || "Items / All";
+                return tr("itemsAll") || "Items / Uncategorized";
 
             var full:String = tr(key);
             if (full && full.indexOf(" / ") >= 0)

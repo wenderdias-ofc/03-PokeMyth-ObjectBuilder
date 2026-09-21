@@ -3,8 +3,8 @@
     xmlns:s="library://ns.adobe.com/flex/spark"
     xmlns:mx="library://ns.adobe.com/flex/mx"
     xmlns:mg="library://ns.mignari.com/mg"
-    width="440"
-    height="260"
+    width="460"
+    height="360"
     fontSize="11"
     title="@Resource(key='swapWithIdTitle', bundle='strings')"
     creationComplete="creationCompleteHandler(event)">
@@ -17,11 +17,14 @@
         <![CDATA[
             import com.mignari.utils.DialogDetail;
 
+            import flash.display.BitmapData;
             import flash.events.Event;
             import flash.events.MouseEvent;
 
             import mx.collections.ArrayList;
             import mx.events.FlexEvent;
+
+            import spark.events.IndexChangeEvent;
 
             import otlib.things.ItemSubCategory;
             import otlib.things.ThingCategory;
@@ -32,6 +35,9 @@
             private var _targetCategory:String;
             private var _leafKeys:Vector.<String>;
             private var _showLeafPicker:Boolean;
+            private var _recent:Array;
+
+            public static const TARGET_CHANGED:String = "swapTargetChanged";
 
             public function get detail():uint
             {
@@ -58,14 +64,28 @@
                 return clientIdStepper ? uint(clientIdStepper.value) : 0;
             }
 
-            public function configure(sourceCategory:String, sourceId:uint):void
+            public function configure(sourceCategory:String, sourceId:uint, sourceBitmap:BitmapData = null, recent:Array = null):void
             {
                 _sourceCategory = sourceCategory;
                 _sourceId = sourceId;
                 _targetCategory = sourceCategory;
+                _recent = recent;
                 _leafKeys = ThingCategory.familyLeafKeys(sourceCategory);
                 _showLeafPicker = _leafKeys && _leafKeys.length > 1;
                 applyFields();
+                setSourceBitmap(sourceBitmap);
+            }
+
+            public function setSourceBitmap(bitmap:BitmapData):void
+            {
+                if (sourcePreview)
+                    sourcePreview.source = bitmap;
+            }
+
+            public function setTargetBitmap(bitmap:BitmapData):void
+            {
+                if (targetPreview)
+                    targetPreview.source = bitmap;
             }
 
             protected function creationCompleteHandler(event:FlexEvent):void
@@ -104,6 +124,20 @@
                     clientIdStepper.maximum = 65535;
                     clientIdStepper.value = _sourceId;
                 }
+
+                if (recentDropDown)
+                {
+                    var recentLabels:Array = [];
+                    if (_recent)
+                    {
+                        for (var r:int = 0; r < _recent.length; r++)
+                            recentLabels.push(String(_recent[r].label));
+                    }
+                    recentRow.visible = recentLabels.length > 0;
+                    recentRow.includeInLayout = recentLabels.length > 0;
+                    recentDropDown.dataProvider = new ArrayList(recentLabels);
+                    recentDropDown.selectedIndex = -1;
+                }
             }
 
             protected function leafChangeHandler(event:Event):void
@@ -113,6 +147,36 @@
                 _targetCategory = _leafKeys[leafDropDown.selectedIndex];
                 if (clientIdStepper)
                     clientIdStepper.minimum = ThingCategory.getMinId(_targetCategory);
+                dispatchEvent(new Event(TARGET_CHANGED));
+            }
+
+            protected function targetIdChangeHandler(event:Event):void
+            {
+                dispatchEvent(new Event(TARGET_CHANGED));
+            }
+
+            protected function recentChangeHandler(event:IndexChangeEvent):void
+            {
+                if (!_recent || !recentDropDown || recentDropDown.selectedIndex < 0)
+                    return;
+                var rec:Object = _recent[recentDropDown.selectedIndex];
+                if (!rec)
+                    return;
+                _targetCategory = String(rec.category);
+                if (clientIdStepper)
+                {
+                    clientIdStepper.minimum = ThingCategory.getMinId(_targetCategory);
+                    clientIdStepper.value = uint(rec.id);
+                }
+                if (_showLeafPicker && leafDropDown && _leafKeys)
+                {
+                    for (var i:int = 0; i < _leafKeys.length; i++)
+                    {
+                        if (_leafKeys[i] == _targetCategory)
+                            leafDropDown.selectedIndex = i;
+                    }
+                }
+                dispatchEvent(new Event(TARGET_CHANGED));
             }
 
             protected function confirmButtonClickHandler(event:MouseEvent):void
@@ -147,9 +211,25 @@
             change="leafChangeHandler(event)"/>
     </s:HGroup>
 
+    <s:HGroup width="100%" gap="12" horizontalAlign="center">
+        <s:VGroup horizontalAlign="center" gap="4">
+            <s:Label text="@Resource(key='swapWithIdPreviewSource', bundle='strings')"/>
+            <s:BitmapImage id="sourcePreview" width="64" height="64" smooth="true"/>
+        </s:VGroup>
+        <s:VGroup horizontalAlign="center" gap="4">
+            <s:Label text="@Resource(key='swapWithIdPreviewTarget', bundle='strings')"/>
+            <s:BitmapImage id="targetPreview" width="64" height="64" smooth="true"/>
+        </s:VGroup>
+    </s:HGroup>
+
     <s:HGroup width="100%" verticalAlign="middle">
         <s:Label text="@Resource(key='swapWithIdTargetId', bundle='strings')" fontWeight="bold"/>
-        <s:NumericStepper id="clientIdStepper" width="120"/>
+        <s:NumericStepper id="clientIdStepper" width="120" change="targetIdChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:HGroup id="recentRow" width="100%" verticalAlign="middle" visible="false" includeInLayout="false">
+        <s:Label text="@Resource(key='swapWithIdRecent', bundle='strings')" fontWeight="bold"/>
+        <s:DropDownList id="recentDropDown" width="100%" change="recentChangeHandler(event)"/>
     </s:HGroup>
 
     <s:Label width="100%" text="@Resource(key='swapWithIdHint', bundle='strings')"/>

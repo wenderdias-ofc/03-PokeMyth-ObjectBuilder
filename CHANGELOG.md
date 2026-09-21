@@ -1,3 +1,9 @@
+### 0.6.8
+
+* CategoryNode K-full: wire ids 0–67 follow the UI tree. Native DAT `0x504D4433` (**68** sections). One-shot convert from `0x504D4133` (65 sections) on open; compile writes only 4433. Classic 4-section DAT still import-only. `0x504D2433` is rejected.
+* Locked wire table: `docs/DAT_WIRE.md`. Missiles Legacy+Move merge into General; Movement → Fly; `pokemonAbility` → `pokemonCombat`; Held → HeldX; HeldY/Z, Surf, Ride start empty. No empty OTB rows for unbound Things.
+* OB extras: object counts on the subcategory tree, catalog search (name / ClientID / `#ServerID`), Trocar com ID previews + recent IDs, convert warning until Compile.
+
 ### 0.6.7
 
 * CategoryNode: Pokémon outfits (Base/Shiny/Mega/Alolan/Galarian/Hisuian/Paldean/Original), Addons (same eight), Movement, Combat. Pokémon Icons Alive/Fainted each have the same eight leaves.

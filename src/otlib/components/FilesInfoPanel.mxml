@@ -100,6 +100,14 @@ THE SOFTWARE.
                         ? info.clientVersionStr
                         : String(info.clientVersion));
                 datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
+                if (convertWarningLabel)
+                {
+                    convertWarningLabel.visible = convertWarningLabel.includeInLayout = info.convertedFromLegacy65;
+                    convertWarningLabel.text = info.convertedFromLegacy65
+                        ? (resourceManager.getString("strings", "datNeedsConvert")
+                            || "Needs compile: converted from 0x504D4133")
+                        : "";
+                }
                 itemsCountLabel.text = info.maxItemId.toString() + (info.otbLoaded ? " (OTB " + info.otbItemsCount.toString() + ")" : "");
                 outfitsCountLabel.text = info.maxOutfitId.toString();
                 npcsCountLabel.text = info.maxNpcId.toString();
@@ -238,6 +246,11 @@ THE SOFTWARE.
                 filesVersionLabel.text = null;
                 spriteDimensionLabel.text = null;
                 datSignatureLabel.text = null;
+                if (convertWarningLabel)
+                {
+                    convertWarningLabel.text = null;
+                    convertWarningLabel.visible = convertWarningLabel.includeInLayout = false;
+                }
                 itemsCountLabel.text = null;
                 outfitsCountLabel.text = null;
                 npcsCountLabel.text = null;
@@ -481,6 +494,14 @@ THE SOFTWARE.
                     height="13"
                     color="0x9AC9F8"/>
             </s:HGroup>
+
+            <s:Label id="convertWarningLabel"
+                width="100%"
+                maxDisplayedLines="3"
+                color="0xE6A817"
+                fontWeight="bold"
+                visible="false"
+                includeInLayout="false"/>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
                 <s:Label width="46%"

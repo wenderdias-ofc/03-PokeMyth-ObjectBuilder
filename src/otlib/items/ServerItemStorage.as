@@ -35,6 +35,7 @@ package otlib.items
     import otlib.sprites.SpriteStorage;
     import otlib.storages.events.StorageEvent;
     import otlib.things.ThingType;
+    import otlib.things.ThingTypeStorage;
     import otlib.utils.OTFormat;
 
     /**
@@ -102,7 +103,7 @@ package otlib.items
         /**
          * Loads OTB (or DAT-based) file and items.lua from the same directory.
          */
-        public function load(file:File):Boolean
+        public function load(file:File, useLegacy65DatCategory:Boolean = false):Boolean
         {
             if (!file || !file.exists)
             {
@@ -126,6 +127,7 @@ package otlib.items
             if (ext == "otb")
             {
                 var reader:OtbReader = new OtbReader();
+                reader.useLegacy65DatCategory = useLegacy65DatCategory;
                 if (reader.read(file))
                 {
                     _items = reader.items;
@@ -449,6 +451,34 @@ package otlib.items
             if (removed > 0)
                 invalidate();
             return removed;
+        }
+
+        /**
+         * Retarget OTB/lua datCategory + clientId after a 65→68 DAT convert.
+         * Does not create ServerID rows for unbound Things.
+         */
+        public function migrateLegacy65Looks(things:ThingTypeStorage):uint
+        {
+            if (!_items || !things)
+                return 0;
+            var n:uint = 0;
+            _items.forEachItem(function(item:ServerItem):void
+            {
+                if (!item)
+                    return;
+                var oldCat:String = item.datCategory && item.datCategory.length > 0 ? item.datCategory : "item";
+                var mapped:Object = things.mapLegacy65Look(oldCat, item.clientId);
+                var newCat:String = String(mapped.category);
+                var newId:uint = uint(mapped.clientId);
+                if (newCat != oldCat || newId != item.clientId)
+                {
+                    setItemLook(item, newCat, newId);
+                    n++;
+                }
+            });
+            if (n > 0)
+                _changed = true;
+            return n;
         }
 
         public function remapLook(oldCategory:String, oldClientId:uint, newCategory:String, newClientId:uint):uint

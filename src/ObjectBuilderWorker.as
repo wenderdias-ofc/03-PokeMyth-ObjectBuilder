@@ -670,7 +670,7 @@ package
 
         /**
          * After dest DAT/SPR have been read with their on-disk feature bands,
-         * switch the in-memory catalog to native 65-section PokeMyth 333.
+         * switch the in-memory catalog to native 68-section PokeMyth 333.
          * ITEM section ids stay put. Reference catalogs are not promoted.
          */
         private function promoteDestinationToPokeMyth333():void
@@ -688,7 +688,7 @@ package
             _features = LegacyVersionMigration.featuresForCurrent();
             _features.attributeServer = promotedServer;
             _attributeRegistry.loadServer(_features.attributeServer);
-            Log.info("Destination catalog promoted to PokeMyth 3.33 (65 DAT sections, 0x504D4133). Compile to write native assets.");
+            Log.info("Destination catalog promoted to PokeMyth 3.33 (68 DAT sections, 0x504D4433). Compile to write native assets.");
         }
 
         private function loadDualFilesCallback(destDatPath:String,
@@ -1049,7 +1049,7 @@ package
             if (!_sprites || !_sprites.loaded)
                 throw new Error(Resources.getString("spritesNotLoaded"));
 
-            // Compile always writes native PokeMyth 3.33 (65 DAT sections, PMSP, 0x504D4133).
+            // Compile always writes native PokeMyth 3.33 (68 DAT sections, PMSP, 0x504D4433).
             version = ClientVersion.createVersion();
             features = features ? features.clone() : LegacyVersionMigration.featuresForCurrent();
             features.applyVersionDefaults(ClientVersion.CURRENT);
@@ -1280,8 +1280,13 @@ package
                 _items.knownAttributeKeys = _knownAttributeKeys;
             }
 
-            if (_items.load(otbFile))
+            if (_items.load(otbFile, _things && _things.convertedFromLegacy65))
             {
+                if (_things && _things.convertedFromLegacy65)
+                {
+                    var remapped:uint = _items.migrateLegacy65Looks(_things);
+                    Log.info("Retargeted " + remapped + " OTB/lua look(s) after DAT convert to 0x504D4433.");
+                }
                 // Update client info with otbLoaded state
                 sendClientInfo();
 
@@ -4517,6 +4522,8 @@ package
                 }
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();
+                info.categoryThingCounts = _things.getCategoryThingCounts();
+                info.convertedFromLegacy65 = _things.convertedFromLegacy65;
 
                 if (_datFile)
                 {

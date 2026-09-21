@@ -67,7 +67,10 @@ THE SOFTWARE.
             import flash.desktop.ClipboardFormats;
             import flash.desktop.NativeDragActions;
             import flash.desktop.NativeDragManager;
+            import flash.events.Event;
+            import flash.events.KeyboardEvent;
             import flash.events.NativeDragEvent;
+            import flash.ui.Keyboard;
             
             import mx.core.UIComponent;
             import mx.events.CloseEvent;
@@ -2548,6 +2551,7 @@ THE SOFTWARE.
                             return _clientInfo.maxPokemonId;
                         case ThingCategory.POKEMON_ADDON:
                             return _clientInfo.maxPokemonAddonId;
+                        case ThingCategory.POKEMON_COMBAT:
                         case ThingCategory.POKEMON_ABILITY:
                             return _clientInfo.maxPokemonAbilityId;
                         case ThingCategory.EFFECT:
@@ -3995,8 +3999,49 @@ THE SOFTWARE.
                 thingPreview.setGroupLabel(ThingCategory.breadcrumb(data.category));
             }
 
+            private function catalogSearchChangeHandler(event:Event):void
+            {
+                refreshSubCategoryDropDown();
+            }
+
+            private function catalogSearchKeyHandler(event:KeyboardEvent):void
+            {
+                if (event.keyCode != Keyboard.ENTER)
+                    return;
+                var query:String = catalogSearchInput ? catalogSearchInput.text : "";
+                if (query)
+                    query = query.replace(/^\s+|\s+$/g, "");
+                if (!query || !clientLoaded)
+                    return;
+
+                var asServer:Boolean = query.charAt(0) == "#";
+                var numeric:String = query.replace(/[^0-9]/g, "");
+                if (numeric.length > 0 && (query == numeric || asServer))
+                {
+                    var id:uint = uint(numeric);
+                    if (asServer && _clientInfo && _clientInfo.otbLoaded)
+                    {
+                        sendCommand(new GetServerItemListCommand(id));
+                        return;
+                    }
+                    if (id > 0)
+                    {
+                        if (thingStepper)
+                            thingStepper.value = id;
+                        requestThingList(id, currentCategory);
+                        requestThingWithDebounce(id, currentCategory);
+                    }
+                    return;
+                }
+
+                openFinder();
+            }
+
             private function countOfSubCategory(key:String):uint
             {
+                if (_clientInfo && _clientInfo.categoryThingCounts
+                        && _clientInfo.categoryThingCounts[key] !== undefined)
+                    return uint(_clientInfo.categoryThingCounts[key]);
                 return getCategoryMaxId(key);
             }
 
@@ -4005,7 +4050,8 @@ THE SOFTWARE.
                 if (!subCategoryDropDown)
                     return;
                 var rootKey:String = ThingCategory.sidebarRootFor(currentCategory);
-                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory, rootKey);
+                var query:String = catalogSearchInput ? catalogSearchInput.text : null;
+                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory, rootKey, null, query);
                 subCategoryDropDown.dataProvider = new ArrayList(items);
                 subCategoryDropDown.maxHeight = ItemSubCategory.DROPDOWN_MAX_HEIGHT;
                 ItemSubCategory.applyOpenListHeight(subCategoryDropDown);
@@ -4096,17 +4142,25 @@ THE SOFTWARE.
                 if (_swapWithIdWindow)
                 {
                     _swapWithIdWindow.removeEventListener(Event.CLOSE, swapWithIdCloseHandler);
+                    _swapWithIdWindow.removeEventListener(SwapWithIdWindow.TARGET_CHANGED, swapWithIdTargetChangedHandler);
                     _swapWithIdWindow = null;
                 }
                 _swapWithIdWindow = new SwapWithIdWindow();
-                _swapWithIdWindow.configure(resolveWorkingCategory(), thing.id);
+                var sourceBmp:BitmapData = null;
+                var selectedItems:Vector.<ThingListItem> = src.selectedThingItems;
+                if (selectedItems && selectedItems.length > 0 && selectedItems[0])
+                    sourceBmp = selectedItems[0].getBitmap();
+                _swapWithIdWindow.configure(resolveWorkingCategory(), thing.id, sourceBmp, loadSwapRecent());
+                _swapWithIdWindow.addEventListener(SwapWithIdWindow.TARGET_CHANGED, swapWithIdTargetChangedHandler);
                 _swapWithIdWindow.addEventListener(Event.CLOSE, swapWithIdCloseHandler);
                 _swapWithIdWindow.open(this);
+                swapWithIdTargetChangedHandler(null);
             }
 
             private function swapWithIdCloseHandler(event:Event):void
             {
                 _swapWithIdWindow.removeEventListener(Event.CLOSE, swapWithIdCloseHandler);
+                _swapWithIdWindow.removeEventListener(SwapWithIdWindow.TARGET_CHANGED, swapWithIdTargetChangedHandler);
                 if (_swapWithIdWindow.detail == DialogDetail.OK)
                 {
                     var sourceCategory:String = _swapWithIdWindow.sourceCategory;
@@ -4122,11 +4176,85 @@ THE SOFTWARE.
                     }
                     else if (sourceId > 0 && targetId > 0)
                     {
+                        rememberSwapRecent(targetCategory, targetId);
                         sendCommand(new SwapOrMoveThingCommand(sourceCategory, sourceId, targetCategory, targetId));
                         selectCategoryTab(targetCategory);
                     }
                 }
                 _swapWithIdWindow = null;
+            }
+
+            private function swapWithIdTargetChangedHandler(event:Event):void
+            {
+                if (!_swapWithIdWindow)
+                    return;
+                var bmp:BitmapData = findThingBitmap(_swapWithIdWindow.targetCategory, _swapWithIdWindow.targetId);
+                _swapWithIdWindow.setTargetBitmap(bmp);
+            }
+
+            private function findThingBitmap(category:String, id:uint):BitmapData
+            {
+                var lists:Array = [thingList, thingGridList, foundThingsList];
+                for (var i:int = 0; i < lists.length; i++)
+                {
+                    var list:ThingList = lists[i] as ThingList;
+                    if (!list || !list.dataProvider)
+                        continue;
+                    var n:int = list.dataProvider.length;
+                    for (var j:int = 0; j < n; j++)
+                    {
+                        var item:ThingListItem = list.dataProvider.getItemAt(j) as ThingListItem;
+                        if (item && item.thing && item.thing.category == category && item.thing.id == id)
+                            return item.getBitmap();
+                    }
+                }
+                return null;
+            }
+
+            private function loadSwapRecent():Array
+            {
+                var raw:String = _settings && _settings.swapRecentIds ? _settings.swapRecentIds : "";
+                if (!raw)
+                    return [];
+                var parts:Array = raw.split(",");
+                var out:Array = [];
+                for (var i:int = 0; i < parts.length; i++)
+                {
+                    var token:String = String(parts[i]);
+                    var sep:int = token.lastIndexOf(":");
+                    if (sep <= 0)
+                        continue;
+                    var cat:String = token.substring(0, sep);
+                    var id:uint = uint(token.substring(sep + 1));
+                    if (!cat || id == 0)
+                        continue;
+                    out.push({
+                        category: cat,
+                        id: id,
+                        label: ThingCategory.breadcrumb(cat) + " #" + id
+                    });
+                }
+                return out;
+            }
+
+            private function rememberSwapRecent(category:String, id:uint):void
+            {
+                if (!_settings || !category || id == 0)
+                    return;
+                var token:String = category + ":" + id;
+                var parts:Array = _settings.swapRecentIds && _settings.swapRecentIds.length > 0
+                    ? _settings.swapRecentIds.split(",")
+                    : [];
+                var next:Array = [token];
+                for (var i:int = 0; i < parts.length; i++)
+                {
+                    if (String(parts[i]) == token)
+                        continue;
+                    next.push(parts[i]);
+                    if (next.length >= 8)
+                        break;
+                }
+                _settings.swapRecentIds = next.join(",");
             }
 
             private function undoSwapWithIdHandler(event:ThingListEvent = null):void
@@ -5663,6 +5791,14 @@ THE SOFTWARE.
                         <s:Label id="objectsPageSizeLabel"
                             fontSize="10" color="0xAAAAAA"
                             text="@Resource(key='pageSize', bundle='strings')"/>
+                    </s:HGroup>
+
+                    <s:HGroup width="100%" paddingLeft="5" paddingRight="5" verticalAlign="middle">
+                        <s:TextInput id="catalogSearchInput"
+                            width="100%" height="22"
+                            prompt="@Resource(key='catalogSearch', bundle='strings')"
+                            change="catalogSearchChangeHandler(event)"
+                            keyDown="catalogSearchKeyHandler(event)"/>
                     </s:HGroup>
 
                     <s:HGroup id="subCategoryRow" width="100%" paddingLeft="5" paddingRight="5"

@@ -1,116 +1,133 @@
 # PokeMyth 3.33 DAT wire table (LOCKED)
 
-Object Builder native catalog. **Server and OTClient must match this table.**
+Object Builder native catalog. **Server, OTClient, and RME must match this table.**
 
 | Field | Value |
 | --- | --- |
 | Client version | 333 / `3.33` |
-| Native DAT signature | `0x504D4133` (`"PM"` + `0x41` = **65** sections + `0x33`) |
-| Previous DAT signature (one-shot convert) | `0x504D2433` (`"PM"` + `0x24` = 36 + `0x33`) |
+| Native DAT signature | `0x504D4433` (`"PM"` + `0x44` = **68** sections + `0x33`) |
+| Previous DAT signature (one-shot convert) | `0x504D4133` (`"PM"` + `0x41` = 65 + `0x33`) |
 | SPR signature | `0x504D5350` (`PMSP`) |
-| Header | `uint32` signature + **65** × `uint16` section max ids (little-endian) |
-| Header size | 134 bytes |
+| Header | `uint32` signature + **68** × `uint16` section max ids (little-endian) |
+| Header size | 140 bytes |
 | OTB minor | 59 |
 | `datCategory` | camelCase key below; OTB attr `0x2E` |
 
-After convert, Object Builder **reads and writes only** `0x504D4133`. Classic Tibia 4-section DATs stay import-only and are unchanged.
+After convert, Object Builder **reads and writes only** `0x504D4433`. Classic Tibia 4-section DATs stay import-only and are unchanged. Previous PokeMyth signatures other than `0x504D4133` (including `0x504D2433`) are **rejected**.
 
-## Convert from `0x504D2433` (36 sections)
+Wire ids **0–67 follow the UI tree (leaves only)**. Groups are not DAT sections.
 
-Ids **0–35 keep the same keys**. Bodies are copied in place (zero-loss). New leaves (36–64) start empty except for the usual ID-1 DAT stub.
+## Convert from `0x504D4133` (65 sections)
 
-| Old 36-section role | New leaf |
-| --- | --- |
-| `pokemon` (id 3) | Pokémon / **Base** |
-| `pokemonAddon` (id 4) | Addons / **Base** (was UI-labeled Movement) |
-| `pokemonAbility` (id 5) | **Combat** (existing sprites stay; ClientIDs unchanged) |
-| `pokemonIconAlive` (id 12) | Pokémon Icons / Alive / **Base** (server default **41679**) |
-| `pokemonIconFainted` (id 13) | Pokémon Icons / Fainted / **Base** (server default **41680**) |
-| `outfit` (id 1) | **Trainers** (rename only) |
+One-shot on open. Thing bodies are copied **old key → new key**. OTB/lua `datCategory` + ClientID rows are retargeted. Unbound Things do **not** get empty ServerID rows.
 
-New **Movement** (`pokemonMovement`, id 50) starts empty. Other variant leaves start empty. No new default ServerIDs. Unbound Things do not get empty OTB rows.
+| Old 65-section key (id) | New leaf | ClientIDs |
+| --- | --- | --- |
+| `item` (0) | Items / **Uncategorized** | unchanged |
+| `outfit` (1) | Outfits / **Trainers** | unchanged |
+| `npc` (2) | Outfits / **NPCs** | unchanged |
+| `pokemon` (3) | Pokémon / Sprites / **Base** | unchanged |
+| `pokemonAddon` (4) | Addons / **Base** | unchanged |
+| `pokemonAbility` (5) | Actions / **Combat** (`pokemonCombat`) | unchanged |
+| `visualEffect` (6) | Effects / **Move Effects** | unchanged |
+| `missile` (7) | Missiles / **General** | unchanged; Move missiles **appended** after these |
+| `missileMove` (34) | Missiles / **General** (merged) | remapped to new ids after last Legacy missile |
+| `missilePokeball` (35) | Missiles / **Poké Balls** | unchanged |
+| `pokemonMovement` (50) | Actions / Movement / **Fly** (`pokemonFly`) | unchanged |
+| `held` (32) | Held Items / **HeldX** | unchanged |
+| corpse / icon / evo / nature / architecture / decoration / container / food / potion / pokeball / effectPokeball / variant pokemon+addon+icon keys | same key, **new wire id** | unchanged |
+
+New empty leaves (ID-1 DAT stub only): **HeldY**, **HeldZ**, **Surf**, **Ride**.
 
 ## Locked section index → key
 
-UI groups (`pokemonFamily`, `pokemonOutfits`, `pokemonAddons`, `pokemonIcons`, `pokemonIconsAlive`, `pokemonIconsFainted`, `corpses`, `evoStones`, `nature`, `walls`) are **not** DAT sections.
+UI groups (`itemsPokemon`, `evoItems`, `heldItems`, `corpses`, `pokemonIcons`, `pokemonIconsAlive`, `pokemonIconsFainted`, `world`, `nature`, `architecture`, `outfits`, `pokemonFamily`, `pokemonSprites`, `pokemonAddons`, `pokemonActions`, `movement`, `effects`, `missiles`) are **not** DAT sections.
 
 | Id | Key | UI path | Notes |
 | ---: | --- | --- | --- |
-| 0 | `item` | Items / All | Map/shop default |
-| 1 | `outfit` | Trainers | Was Skins |
-| 2 | `npc` | Trainers / NPCs | |
-| 3 | `pokemon` | Pokémon / Base | Former Pokémon root |
-| 4 | `pokemonAddon` | Addons / Base | Former Movement label |
-| 5 | `pokemonAbility` | Combat | |
-| 6 | `visualEffect` | Move FX | |
-| 7 | `missile` | Missile / Legacy | |
-| 8 | `corpseBase` | Corpses / Base | |
-| 9 | `corpseShiny` | Corpses / Shiny | |
-| 10 | `corpseOriginal` | Corpses / Original | |
-| 11 | `pokeball` | Pokeballs | |
-| 12 | `pokemonIconAlive` | Pokémon Icons / Alive / Base | Default server id 41679 |
-| 13 | `pokemonIconFainted` | Pokémon Icons / Fainted / Base | Default server id 41680 |
-| 14 | `evolveStone` | Evo. Stones / Base Stone | |
-| 15 | `megaStone` | Evo. Stones / Mega Stone | |
-| 16 | `corpseAlolan` | Corpses / Alolan | |
-| 17 | `corpseGalarian` | Corpses / Galarian | |
-| 18 | `corpseHisuian` | Corpses / Hisuian | |
-| 19 | `corpsePaldean` | Corpses / Paldean | |
-| 20 | `evolveStoneShiny` | Evo. Stones / Shiny Stone | |
-| 21 | `natureVegetation` | Nature / Vegetation | |
-| 22 | `natureWater` | Nature / Water | |
-| 23 | `natureTerrain` | Nature / Terrain | |
-| 24 | `floor` | Walls / Floor | |
-| 25 | `wall` | Walls / Wall | |
-| 26 | `door` | Walls / Door | |
-| 27 | `window` | Walls / Window | |
-| 28 | `decoration` | Decoration | |
-| 29 | `container` | Container | |
-| 30 | `food` | Food | |
-| 31 | `potion` | Potion | |
-| 32 | `held` | Held | |
-| 33 | `effectPokeball` | Pokéball FX | |
-| 34 | `missileMove` | Missile / Move | |
-| 35 | `missilePokeball` | Missile / Pokeball | |
-| 36 | `pokemonShiny` | Pokémon / Shiny | New, empty on convert |
-| 37 | `pokemonMega` | Pokémon / Mega | New, empty on convert |
-| 38 | `pokemonAlolan` | Pokémon / Alolan | New, empty on convert |
-| 39 | `pokemonGalarian` | Pokémon / Galarian | New, empty on convert |
-| 40 | `pokemonHisuian` | Pokémon / Hisuian | New, empty on convert |
-| 41 | `pokemonPaldean` | Pokémon / Paldean | New, empty on convert |
-| 42 | `pokemonOriginal` | Pokémon / Original | New, empty on convert |
-| 43 | `pokemonAddonShiny` | Addons / Shiny | New, empty on convert |
-| 44 | `pokemonAddonMega` | Addons / Mega | New, empty on convert |
-| 45 | `pokemonAddonAlolan` | Addons / Alolan | New, empty on convert |
-| 46 | `pokemonAddonGalarian` | Addons / Galarian | New, empty on convert |
-| 47 | `pokemonAddonHisuian` | Addons / Hisuian | New, empty on convert |
-| 48 | `pokemonAddonPaldean` | Addons / Paldean | New, empty on convert |
-| 49 | `pokemonAddonOriginal` | Addons / Original | New, empty on convert |
-| 50 | `pokemonMovement` | Movement | New, empty on convert |
-| 51 | `pokemonIconAliveShiny` | Pokémon Icons / Alive / Shiny | New, empty on convert |
-| 52 | `pokemonIconAliveMega` | Pokémon Icons / Alive / Mega | New, empty on convert |
-| 53 | `pokemonIconAliveAlolan` | Pokémon Icons / Alive / Alolan | New, empty on convert |
-| 54 | `pokemonIconAliveGalarian` | Pokémon Icons / Alive / Galarian | New, empty on convert |
-| 55 | `pokemonIconAliveHisuian` | Pokémon Icons / Alive / Hisuian | New, empty on convert |
-| 56 | `pokemonIconAlivePaldean` | Pokémon Icons / Alive / Paldean | New, empty on convert |
-| 57 | `pokemonIconAliveOriginal` | Pokémon Icons / Alive / Original | New, empty on convert |
-| 58 | `pokemonIconFaintedShiny` | Pokémon Icons / Fainted / Shiny | New, empty on convert |
-| 59 | `pokemonIconFaintedMega` | Pokémon Icons / Fainted / Mega | New, empty on convert |
-| 60 | `pokemonIconFaintedAlolan` | Pokémon Icons / Fainted / Alolan | New, empty on convert |
-| 61 | `pokemonIconFaintedGalarian` | Pokémon Icons / Fainted / Galarian | New, empty on convert |
-| 62 | `pokemonIconFaintedHisuian` | Pokémon Icons / Fainted / Hisuian | New, empty on convert |
-| 63 | `pokemonIconFaintedPaldean` | Pokémon Icons / Fainted / Paldean | New, empty on convert |
-| 64 | `pokemonIconFaintedOriginal` | Pokémon Icons / Fainted / Original | New, empty on convert |
+| 0 | `item` | Items / Uncategorized | Map/shop default (B1 rename from All) |
+| 1 | `pokeball` | Items / Pokémon / Poké Balls | |
+| 2 | `evolveStone` | Items / Pokémon / Evo. Items / Evo. Stones | G1 label |
+| 3 | `evolveStoneShiny` | Items / Pokémon / Evo. Items / Shiny Stones | G1 label |
+| 4 | `megaStone` | Items / Pokémon / Evo. Items / Mega Stones | G1 label |
+| 5 | `potion` | Items / Pokémon / Potions | |
+| 6 | `heldX` | Items / Pokémon / Held Items / HeldX | C1; receives former `held` |
+| 7 | `heldY` | Items / Pokémon / Held Items / HeldY | C1 new/empty |
+| 8 | `heldZ` | Items / Pokémon / Held Items / HeldZ | C1 new/empty |
+| 9 | `container` | Items / Pokémon / Containers | |
+| 10 | `corpseBase` | Items / Pokémon / Pokémon Corpses / Base | |
+| 11 | `corpseShiny` | Items / Pokémon / Pokémon Corpses / Shiny | |
+| 12 | `corpseOriginal` | Items / Pokémon / Pokémon Corpses / Original | |
+| 13 | `corpseAlolan` | Items / Pokémon / Pokémon Corpses / Alolan | |
+| 14 | `corpseGalarian` | Items / Pokémon / Pokémon Corpses / Galarian | |
+| 15 | `corpseHisuian` | Items / Pokémon / Pokémon Corpses / Hisuian | |
+| 16 | `corpsePaldean` | Items / Pokémon / Pokémon Corpses / Paldean | |
+| 17 | `pokemonIconAlive` | Items / Pokémon / Pokémon Icons / Alive / Base | Default server id 41679 |
+| 18 | `pokemonIconAliveShiny` | … / Alive / Shiny | |
+| 19 | `pokemonIconAliveMega` | … / Alive / Mega | |
+| 20 | `pokemonIconAliveAlolan` | … / Alive / Alolan | |
+| 21 | `pokemonIconAliveGalarian` | … / Alive / Galarian | |
+| 22 | `pokemonIconAliveHisuian` | … / Alive / Hisuian | |
+| 23 | `pokemonIconAlivePaldean` | … / Alive / Paldean | |
+| 24 | `pokemonIconAliveOriginal` | … / Alive / Original | |
+| 25 | `pokemonIconFainted` | Items / Pokémon / Pokémon Icons / Fainted / Base | Default server id 41680 |
+| 26 | `pokemonIconFaintedShiny` | … / Fainted / Shiny | |
+| 27 | `pokemonIconFaintedMega` | … / Fainted / Mega | |
+| 28 | `pokemonIconFaintedAlolan` | … / Fainted / Alolan | |
+| 29 | `pokemonIconFaintedGalarian` | … / Fainted / Galarian | |
+| 30 | `pokemonIconFaintedHisuian` | … / Fainted / Hisuian | |
+| 31 | `pokemonIconFaintedPaldean` | … / Fainted / Paldean | |
+| 32 | `pokemonIconFaintedOriginal` | … / Fainted / Original | |
+| 33 | `natureVegetation` | Items / World / Nature / Vegetation | |
+| 34 | `natureWater` | Items / World / Nature / Water | |
+| 35 | `natureTerrain` | Items / World / Nature / Terrain | |
+| 36 | `floor` | Items / World / Architecture / Floors | |
+| 37 | `wall` | Items / World / Architecture / Walls | |
+| 38 | `door` | Items / World / Architecture / Doors | |
+| 39 | `window` | Items / World / Architecture / Windows | |
+| 40 | `decoration` | Items / World / Decorations | |
+| 41 | `food` | Items / World / Food | P1 |
+| 42 | `outfit` | Outfits / Trainers | F1 |
+| 43 | `npc` | Outfits / NPCs | F1 |
+| 44 | `pokemon` | Pokémon / Sprites / Base | |
+| 45 | `pokemonShiny` | Pokémon / Sprites / Shiny | |
+| 46 | `pokemonMega` | Pokémon / Sprites / Mega | |
+| 47 | `pokemonAlolan` | Pokémon / Sprites / Alolan | |
+| 48 | `pokemonGalarian` | Pokémon / Sprites / Galarian | |
+| 49 | `pokemonHisuian` | Pokémon / Sprites / Hisuian | |
+| 50 | `pokemonPaldean` | Pokémon / Sprites / Paldean | |
+| 51 | `pokemonOriginal` | Pokémon / Sprites / Original | |
+| 52 | `pokemonAddon` | Pokémon / Addons / Base | |
+| 53 | `pokemonAddonShiny` | Pokémon / Addons / Shiny | |
+| 54 | `pokemonAddonMega` | Pokémon / Addons / Mega | |
+| 55 | `pokemonAddonAlolan` | Pokémon / Addons / Alolan | |
+| 56 | `pokemonAddonGalarian` | Pokémon / Addons / Galarian | |
+| 57 | `pokemonAddonHisuian` | Pokémon / Addons / Hisuian | |
+| 58 | `pokemonAddonPaldean` | Pokémon / Addons / Paldean | |
+| 59 | `pokemonAddonOriginal` | Pokémon / Addons / Original | |
+| 60 | `pokemonFly` | Pokémon / Actions / Movement / Fly | from `pokemonMovement` |
+| 61 | `pokemonSurf` | Pokémon / Actions / Movement / Surf | new/empty |
+| 62 | `pokemonRide` | Pokémon / Actions / Movement / Ride | new/empty |
+| 63 | `pokemonCombat` | Pokémon / Actions / Combat | from `pokemonAbility` (E2b) |
+| 64 | `visualEffect` | Effects / Move Effects | |
+| 65 | `effectPokeball` | Effects / Poké Ball Effects | |
+| 66 | `missile` | Missiles / General | I2a merge Legacy+Move |
+| 67 | `missilePokeball` | Missiles / Poké Balls | |
 
 Do **not** reorder or renumber these ids.
 
+Dedicated ThingTypeStorage maps (not extra-section dict): `item`, `outfit`, `npc`, `pokemon`, `pokemonAddon`, `pokemonCombat`, `visualEffect`, `missile`.
+
 ## Test checklist
 
-1. Open a current native `0x504D2433` DAT → log says convert to `0x504D4133`; catalog is dirty.
-2. Pokémon subcategory tree shows Base…Original, Addons Base…Original, Movement, Combat.
-3. Pokémon / Base still has the old Pokémon sprites; Addons / Base has old addon sprites; other variants empty (ID-1 stub only).
-4. Sidebar **Trainers** (was Skins); NPCs still under Trainers; outfit ids unchanged.
-5. Pokémon Icons: Alive/Fainted each have eight leaves; Alive/Base and Fainted/Base keep prior icon content (and server ids 41679 / 41680 if those OTB rows existed).
-6. Compile writes `0x504D4133` with 65 counts; re-open does not convert again.
-7. Open a classic 4-section Tibia DAT → still import-only; not rewritten as 36-section 2433.
-8. New / Compile As of a blank catalog writes 65-section 4133.
+1. Open a current native `0x504D4133` DAT → log says convert to `0x504D4433`; catalog is dirty; info panel shows convert warning until Compile.
+2. Sidebar: Items, Outfits, Pokémon, Effects, Missiles. Items tree: Uncategorized, Pokémon (Poké Balls, Evo. Items, Potions, HeldX/Y/Z, Containers, Corpses, Icons), World (Nature, Architecture, Decorations, Food).
+3. Pokémon / Sprites / Base still has old Pokémon sprites; Addons / Base has old addons; Combat has old ability sprites; Fly has old movement sprites; Surf/Ride empty (ID-1 stub).
+4. Missiles / General contains former Legacy missiles plus former Move missiles (appended ids); Poké Balls unchanged.
+5. HeldX has former Held content; HeldY/HeldZ empty stubs. No new empty OTB rows.
+6. OTB attr `0x2E` rows from a 65-section catalog retarget to new keys/ids (especially `missileMove` → `missile` with remapped ClientID).
+7. Compile writes `0x504D4433` with 68 counts; re-open does not convert again.
+8. Open a classic 4-section Tibia DAT → still import-only; not rewritten as 65-section 4133.
+9. New / Compile As of a blank catalog writes 68-section 4433.
+10. Subcategory tree shows object counts; search box filters the tree and jumps ClientID (Enter) or ServerID (`#id`).
+11. Trocar com ID… shows source/target previews and recent IDs. AIR: NativeMenuItem is add/remove, not `.visible`.

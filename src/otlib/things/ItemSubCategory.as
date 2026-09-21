@@ -29,7 +29,7 @@ package otlib.things
          * disabled group header. moveMenuData() is a CategoryNode tree for the
          * current sidebar root.
          */
-        public static function dropdownData(countOf:Function, rootKey:String = null, profile:String = null):Array
+        public static function dropdownData(countOf:Function, rootKey:String = null, profile:String = null, query:String = null):Array
         {
             if (!profile || profile.length == 0)
                 profile = DatProfile.POKEMYTH_333;
@@ -51,7 +51,24 @@ package otlib.things
             }
 
             appendDropdownChildren(items, root, countOf, 0);
-            return items;
+            return filterDropdown(items, query);
+        }
+
+        private static function filterDropdown(items:Array, query:String):Array
+        {
+            if (!query || query.length == 0)
+                return items;
+            var q:String = query.toLowerCase();
+            var out:Array = [];
+            for (var i:int = 0; i < items.length; i++)
+            {
+                var rowObj:Object = items[i];
+                var label:String = rowObj && rowObj.label ? String(rowObj.label).toLowerCase() : "";
+                var data:String = rowObj && rowObj.data ? String(rowObj.data).toLowerCase() : "";
+                if (label.indexOf(q) >= 0 || data.indexOf(q) >= 0)
+                    out.push(rowObj);
+            }
+            return out.length > 0 ? out : items;
         }
 
         /**
@@ -108,7 +125,7 @@ package otlib.things
             if (grouped)
                 return dropdownLeafLabel(key, def, true);
             if (key == ThingCategory.ITEM)
-                return locale("itemShort") || "All";
+                return locale("itemShort") || "Uncategorized";
             if (key == ThingCategory.OUTFIT)
                 return locale("outfitShort") || "Trainers";
             return dropdownLeafLabel(key, def, false);

@@ -10,7 +10,7 @@ package otlib.core
 
     /**
      * Classic Tibia 7.10–13.10 is IMPORT-ONLY (Open / Open Dual).
-     * KEEP this class. Native authoring always writes MetadataWriter6 + 65 DAT sections.
+     * KEEP this class. Native authoring always writes MetadataWriter6 + 68 DAT sections.
      *
      * Quarantined read stack (do not add compile/write APIs here; do not delete):
      *   MetadataReader1–5 + MetadataFlags1–5
@@ -50,7 +50,7 @@ package otlib.core
          * MetadataReader for a client version value.
          * 333 and 10.10+ use MetadataReader6. Readers 1–5 decode 7.10–9.86 catalogs.
          * Header section count is handled by ThingTypeStorage
-         * (65 native 0x504D4133, one-shot 36-section 0x504D2433 convert, or 4-section classic import).
+         * (68 native 0x504D4433, one-shot 65-section 0x504D4133 convert, or 4-section classic import).
          */
         public static function createReader(versionValue:uint):MetadataReader
         {

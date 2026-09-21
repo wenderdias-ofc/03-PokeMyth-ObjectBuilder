@@ -95,6 +95,8 @@ package otlib.things
         private var _settings:ObjectBuilderSettings;
         private var _currentFeatures:ClientFeatures;
         private var _swapUndo:Object;
+        private var _convertedFromLegacy65:Boolean;
+        private var _missileMoveIdRemap:Dictionary;
 
         // --------------------------------------
         // Getters / Setters
@@ -176,6 +178,10 @@ package otlib.things
         {
             return _missilesCount;
         }
+        public function get convertedFromLegacy65():Boolean
+        {
+            return _convertedFromLegacy65;
+        }
 
         /**
          * Returns the in-memory dictionary for a ThingCategory string.
@@ -198,6 +204,7 @@ package otlib.things
                     return _pokemons;
                 case ThingCategory.POKEMON_ADDON:
                     return _pokemonAddons;
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     return _pokemonAbilities;
                 case ThingCategory.EFFECT:
@@ -300,7 +307,9 @@ package otlib.things
             _changed = false;
             _loaded = true;
 
-            if (ThingCategory.isPokeMythVersion(_version.value) && ensureItemFamilyLeafPlaceholders())
+            if (_convertedFromLegacy65)
+                _changed = true;
+            else if (ThingCategory.isPokeMythVersion(_version.value) && ensureItemFamilyLeafPlaceholders())
                 _changed = true;
 
             dispatchEvent(new StorageEvent(StorageEvent.LOAD));
@@ -343,9 +352,11 @@ package otlib.things
             _npcs[_npcsCount] = ThingType.create(_npcsCount, ThingCategory.NPC, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.NPC));
             _pokemons[_pokemonsCount] = ThingType.create(_pokemonsCount, ThingCategory.POKEMON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON));
             _pokemonAddons[_pokemonAddonsCount] = ThingType.create(_pokemonAddonsCount, ThingCategory.POKEMON_ADDON, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ADDON));
-            _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
+            _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_COMBAT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_COMBAT));
             ensureItemFamilyLeafPlaceholders();
             _signature = ClientVersion.DAT_SIGNATURE;
+            _convertedFromLegacy65 = false;
+            _missileMoveIdRemap = null;
             if (_version)
             {
                 _version.value = ClientVersion.CURRENT;
@@ -766,7 +777,7 @@ package otlib.things
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                // Native product write: always 65-section PokeMyth 333 (0x504D4133).
+                // Native product write: always 68-section PokeMyth 333 (0x504D4433).
                 var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
@@ -844,6 +855,8 @@ package otlib.things
                 // Rename temporary file
                 _file = FileUtil.rename(tmpFile, fileName);
                 _changed = false;
+                _convertedFromLegacy65 = false;
+                _missileMoveIdRemap = null;
             }
             else if (tmpFile.exists)
             {
@@ -877,7 +890,8 @@ package otlib.things
                     case ThingCategory.POKEMON_ADDON:
                         return (_pokemonAddons[id] !== undefined);
 
-                    case ThingCategory.POKEMON_ABILITY:
+                    case ThingCategory.POKEMON_COMBAT:
+                case ThingCategory.POKEMON_ABILITY:
                         return (_pokemonAbilities[id] !== undefined);
 
                     case ThingCategory.EFFECT:
@@ -918,7 +932,8 @@ package otlib.things
                     case ThingCategory.POKEMON_ADDON:
                         return getPokemonAddonType(id);
 
-                    case ThingCategory.POKEMON_ABILITY:
+                    case ThingCategory.POKEMON_COMBAT:
+                case ThingCategory.POKEMON_ABILITY:
                         return getPokemonAbilityType(id);
 
                     case ThingCategory.EFFECT:
@@ -1063,7 +1078,7 @@ package otlib.things
                 {
                     Log.error(Resources.getString("failedToGetThing", ThingCategory.POKEMON_ABILITY, id));
                     thing = ThingUtils.createAlertThing(ThingCategory.ITEM, _settings.getDefaultDuration(ThingCategory.ITEM));
-                    thing.category = ThingCategory.POKEMON_ABILITY;
+                    thing.category = ThingCategory.POKEMON_COMBAT;
                     thing.id = id;
                 }
                 return thing;
@@ -1118,6 +1133,42 @@ package otlib.things
             for (var i:uint = 0; i < categories.length; i++)
                 map[categories[i]] = getCategoryCount(categories[i]);
             return map;
+        }
+
+        public function countThings(category:String):uint
+        {
+            var dict:Dictionary = getCategoryDictionary(category);
+            if (!dict)
+                return 0;
+            var n:uint = 0;
+            for each (var thing:ThingType in dict)
+            {
+                if (thing)
+                    n++;
+            }
+            return n;
+        }
+
+        public function getCategoryThingCounts():Object
+        {
+            var map:Object = {};
+            var versionValue:uint = (_version != null) ? _version.value : ClientVersion.CURRENT;
+            var categories:Vector.<String> = ThingCategory.getCategoriesForVersion(versionValue);
+            for (var i:uint = 0; i < categories.length; i++)
+                map[categories[i]] = countThings(categories[i]);
+            return map;
+        }
+
+        public function mapLegacy65Look(oldCategory:String, oldClientId:uint):Object
+        {
+            var newCategory:String = CategoryRegistry.migrateKeyFromLegacy65(oldCategory);
+            var newId:uint = oldClientId;
+            if (oldCategory == ThingCategory.MISSILE_MOVE && _missileMoveIdRemap
+                    && _missileMoveIdRemap[oldClientId] !== undefined)
+            {
+                newId = uint(_missileMoveIdRemap[oldClientId]);
+            }
+            return { category: newCategory, clientId: newId };
         }
 
         public function addThingAt(thing:ThingType, category:String, id:uint):ChangeResult
@@ -1191,6 +1242,7 @@ package otlib.things
                     current = MIN_POKEMON_ADDON_ID;
                     break;
 
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     list = _pokemonAbilities;
                     total = _pokemonAbilitiesCount;
@@ -1343,6 +1395,8 @@ package otlib.things
             _missilesCount = 0;
             resetExtraSections();
             _swapUndo = null;
+            _convertedFromLegacy65 = false;
+            _missileMoveIdRemap = null;
             _signature = 0;
             _thingsCount = 0;
             _changed = false;
@@ -1364,8 +1418,8 @@ package otlib.things
         }
 
         /**
-         * Promote an imported classic catalog to the native 65-section
-         * PokeMyth 333 in-memory model. Compile writes 0x504D4133.
+         * Promote an imported classic catalog to the native 68-section
+         * PokeMyth 333 in-memory model. Compile writes 0x504D4433.
          */
         public function promoteToPokeMyth333():Boolean
         {
@@ -1427,6 +1481,7 @@ package otlib.things
                     _pokemonAddons[id] = thing;
                     break;
 
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     id = ++_pokemonAbilitiesCount;
                     _pokemonAbilities[id] = thing;
@@ -1535,6 +1590,7 @@ package otlib.things
                         _pokemonAddonsCount = replaceId;
                     break;
 
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     thingReplaced = _pokemonAbilities[replaceId];
                     _pokemonAbilities[replaceId] = thing;
@@ -1686,7 +1742,7 @@ package otlib.things
                     _pokemonAddons[id] = ThingType.create(id, category, _currentFeatures.frameGroups, duration);
                 }
             }
-            else if (category == ThingCategory.POKEMON_ABILITY)
+            else if (category == ThingCategory.POKEMON_COMBAT || category == ThingCategory.POKEMON_ABILITY)
             {
                 removedThing = _pokemonAbilities[id];
 
@@ -1808,6 +1864,8 @@ package otlib.things
             _pokemonAbilities = new Dictionary();
             _effects = new Dictionary();
             _missiles = new Dictionary();
+            _convertedFromLegacy65 = false;
+            _missileMoveIdRemap = null;
             resetExtraSections();
         }
 
@@ -1872,9 +1930,10 @@ package otlib.things
             _extraCounts[key] = value;
         }
 
-        private function applySectionCounts(counts:Vector.<uint>):void
+        private function applySectionCounts(counts:Vector.<uint>, keys:Vector.<String> = null):void
         {
-            var keys:Vector.<String> = CategoryRegistry.sectionKeys(DatProfile.POKEMYTH_333);
+            if (!keys)
+                keys = CategoryRegistry.sectionKeys(DatProfile.POKEMYTH_333);
             for (var i:uint = 0; i < keys.length; i++)
             {
                 var n:uint = (counts && i < counts.length) ? counts[i] : 0;
@@ -1901,6 +1960,7 @@ package otlib.things
                 case ThingCategory.POKEMON_ADDON:
                     _pokemonAddonsCount = value;
                     return;
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     _pokemonAbilitiesCount = value;
                     return;
@@ -1938,6 +1998,7 @@ package otlib.things
                 case ThingCategory.NPC: return _npcsCount;
                 case ThingCategory.POKEMON: return _pokemonsCount;
                 case ThingCategory.POKEMON_ADDON: return _pokemonAddonsCount;
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY: return _pokemonAbilitiesCount;
                 case ThingCategory.EFFECT:
                 case ThingCategory.VISUAL_EFFECT: return _effectsCount;
@@ -1949,15 +2010,13 @@ package otlib.things
         }
 
         /** Load category bodies in registry order for the given DAT profile. */
-        private function loadCategoriesFromProfile(reader:MetadataReader, profile:String, maxWireId:int = -1):Boolean
+        private function loadCategoriesFromProfile(reader:MetadataReader, profile:String):Boolean
         {
             var defs:Vector.<CategoryDefinition> = CategoryRegistry.forProfile(profile);
             for (var i:uint = 0; i < defs.length; i++)
             {
                 var def:CategoryDefinition = defs[i];
                 if (!def.isDatSection)
-                    continue;
-                if (maxWireId >= 0 && int(def.id) >= maxWireId)
                     continue;
 
                 var dict:Dictionary = getCategoryDictionary(def.key);
@@ -1970,14 +2029,32 @@ package otlib.things
             return true;
         }
 
+        private function loadCategoriesFromKeys(reader:MetadataReader, keys:Vector.<String>):Boolean
+        {
+            for (var i:uint = 0; i < keys.length; i++)
+            {
+                var key:String = keys[i];
+                var dict:Dictionary = getCategoryDictionary(key);
+                if (!dict)
+                    return false;
+                var minId:uint = ThingCategory.getMinId(key);
+                if (key == ThingCategory.HELD || key == ThingCategory.MISSILE_MOVE
+                        || key == ThingCategory.POKEMON_MOVEMENT)
+                    minId = 1;
+                if (!loadThingTypeList(reader, dict, minId, getCategoryCount(key), key))
+                    return false;
+            }
+            return true;
+        }
+
         private function loadPokeMyth333Categories(reader:MetadataReader):Boolean
         {
             return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333);
         }
 
-        private function loadPokeMythLegacy36Categories(reader:MetadataReader):Boolean
+        private function loadPokeMythLegacy65Categories(reader:MetadataReader):Boolean
         {
-            return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333, int(ClientVersion.LEGACY36_DAT_SECTION_COUNT));
+            return loadCategoriesFromKeys(reader, CategoryRegistry.legacy65SectionKeys());
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT body. Never written. */
@@ -1997,8 +2074,8 @@ package otlib.things
 
         /**
          * Signature policy:
-         *   0x504D4133 (native, 65 sections) — required layout; reject mismatches.
-         *   0x504D2433 (previous 36-section native) — one-shot convert into 65 sections.
+         *   0x504D4433 (native, 68 sections) — required layout; reject mismatches.
+         *   0x504D4133 (previous 65-section native) — one-shot convert into 68 sections.
          *   Other PokeMyth catalogs are rejected (no long-term multi-version reader).
          * Classic 4-section catalogs stay import-only.
          */
@@ -2030,14 +2107,14 @@ package otlib.things
                 return true;
             }
 
-            if (sig == ClientVersion.LEGACY36_DAT_SIGNATURE)
+            if (sig == ClientVersion.LEGACY65_DAT_SIGNATURE)
             {
-                if (!tryLoadPokeMythLegacy36Format(reader))
+                if (!tryLoadPokeMythLegacy65Format(reader))
                 {
                     throw new Error(Resources.getString(
                         "datSignatureSectionCountMismatch",
                         sig.toString(16).toUpperCase(),
-                        String(ClientVersion.LEGACY36_DAT_SECTION_COUNT)));
+                        String(ClientVersion.LEGACY65_DAT_SECTION_COUNT)));
                 }
                 return true;
             }
@@ -2085,50 +2162,55 @@ package otlib.things
         }
 
         /**
-         * One-shot convert of the previous 36-section 0x504D2433 catalog.
-         * Existing section content stays on the same keys (Pokémon/Base, Addons/Base,
-         * Alive/Base, Fainted/Base, Combat). New variant / Movement leaves start empty.
+         * One-shot convert of the previous 65-section 0x504D4133 catalog.
+         * Thing bodies are copied old key → new key. Missile Legacy+Move merge into General.
          */
-        private function tryLoadPokeMythLegacy36Format(reader:MetadataReader):Boolean
+        private function tryLoadPokeMythLegacy65Format(reader:MetadataReader):Boolean
         {
             try
             {
                 reader.position = 0;
-                if (reader.bytesAvailable < MetadataFilePosition.LEGACY36_HEADER_SIZE)
+                if (reader.bytesAvailable < MetadataFilePosition.LEGACY65_HEADER_SIZE)
                     return false;
 
                 resetCategoryDictionaries();
                 var sig:uint = reader.readSignature();
-                if (sig != ClientVersion.LEGACY36_DAT_SIGNATURE)
+                if (sig != ClientVersion.LEGACY65_DAT_SIGNATURE)
                     return false;
 
-                applySectionCounts(reader.readSectionCounts(ClientVersion.LEGACY36_DAT_SECTION_COUNT));
+                var keys:Vector.<String> = CategoryRegistry.legacy65SectionKeys();
+                applySectionCounts(reader.readSectionCounts(ClientVersion.LEGACY65_DAT_SECTION_COUNT), keys);
 
-                if (!loadPokeMythLegacy36Categories(reader))
+                if (!loadPokeMythLegacy65Categories(reader))
                     return false;
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMythLegacy36: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPokeMythLegacy65: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
-                convertLegacy36CatalogToNative();
+                convertLegacy65CatalogToNative();
                 updateThingsCount();
                 return true;
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMythLegacy36: " + error.message);
+                Log.debug("tryLoadPokeMythLegacy65: " + error.message);
                 return false;
             }
             return false;
         }
 
-        private function convertLegacy36CatalogToNative():void
+        private function convertLegacy65CatalogToNative():void
         {
+            relabelDictionary(_pokemonAbilities, ThingCategory.POKEMON_COMBAT);
+            renameExtraSection(ThingCategory.POKEMON_MOVEMENT, ThingCategory.POKEMON_FLY);
+            renameExtraSection(ThingCategory.HELD, ThingCategory.HELD_X);
+            mergeMissileMoveIntoGeneral();
             ensurePokeMyth333Sections();
             _signature = ClientVersion.DAT_SIGNATURE;
+            _convertedFromLegacy65 = true;
             if (_version)
             {
                 _version.value = ClientVersion.CURRENT;
@@ -2139,8 +2221,58 @@ package otlib.things
                 _version.category = ClientVersion.CATEGORY_NEW;
             }
             _changed = true;
-            Log.info("Converted PokeMyth DAT 0x504D2433 (36 sections) to native 0x504D4133 ("
+            Log.info("Converted PokeMyth DAT 0x504D4133 (65 sections) to native 0x504D4433 ("
                 + ClientVersion.DAT_SECTION_COUNT + " sections). Compile to write the new catalog.");
+        }
+
+        private function relabelDictionary(list:Dictionary, newKey:String):void
+        {
+            if (!list)
+                return;
+            for each (var thing:ThingType in list)
+            {
+                if (thing)
+                    thing.category = newKey;
+            }
+        }
+
+        private function renameExtraSection(oldKey:String, newKey:String):void
+        {
+            ensureExtraSection(oldKey);
+            var src:Dictionary = _extraSections[oldKey] as Dictionary;
+            var count:uint = extraCount(oldKey);
+            if (oldKey != newKey)
+            {
+                _extraSections[newKey] = src ? src : new Dictionary();
+                _extraCounts[newKey] = count;
+                delete _extraSections[oldKey];
+                delete _extraCounts[oldKey];
+            }
+            relabelDictionary(_extraSections[newKey] as Dictionary, newKey);
+        }
+
+        private function mergeMissileMoveIntoGeneral():void
+        {
+            _missileMoveIdRemap = new Dictionary();
+            var src:Dictionary = ensureExtraSection(ThingCategory.MISSILE_MOVE);
+            var srcMax:uint = extraCount(ThingCategory.MISSILE_MOVE);
+            if (!_missiles)
+                _missiles = new Dictionary();
+            var destId:uint = _missilesCount;
+            for (var id:uint = 1; id <= srcMax; id++)
+            {
+                var thing:ThingType = src[id] as ThingType;
+                if (!thing)
+                    continue;
+                destId++;
+                thing.category = ThingCategory.MISSILE;
+                thing.id = destId;
+                _missiles[destId] = thing;
+                _missileMoveIdRemap[id] = destId;
+            }
+            _missilesCount = destId;
+            delete _extraSections[ThingCategory.MISSILE_MOVE];
+            delete _extraCounts[ThingCategory.MISSILE_MOVE];
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT. Destination catalogs are promoted after load. */
@@ -2206,7 +2338,7 @@ package otlib.things
             if (_pokemonAbilitiesCount < MIN_POKEMON_ABILITY_ID)
                 _pokemonAbilitiesCount = MIN_POKEMON_ABILITY_ID;
             if (!_pokemonAbilities[_pokemonAbilitiesCount])
-                _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_ABILITY, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_ABILITY));
+                _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_COMBAT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_COMBAT));
         }
 
         protected function loadThingTypeList(reader:MetadataReader,

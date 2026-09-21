@@ -201,24 +201,47 @@ package otlib.utils
             }
 
             m_clientInfo.maxItemId = stream.readUnsignedShort();
-            m_clientInfo.maxOutfitId = stream.readUnsignedShort();
-
+            var secondCount:uint = stream.readUnsignedShort();
             var thirdCount:uint = stream.readUnsignedShort();
             var fourthCount:uint = stream.readUnsignedShort();
 
+            m_clientInfo.maxOutfitId = secondCount;
             m_clientInfo.maxPokemonAddonId = 0;
             m_clientInfo.maxPokemonAbilityId = 0;
 
-            if (ClientVersion.isPokeMythDatSignature(m_clientInfo.datSignature)
-                    || ClientVersion.isLegacy36DatSignature(m_clientInfo.datSignature))
+            if (ClientVersion.isReadablePokeMythDatSignature(m_clientInfo.datSignature))
             {
-                // Official PokeMyth 333 — first 8 counts share offsets (36- or 65-section)
-                m_clientInfo.maxNpcId = thirdCount;
-                m_clientInfo.maxPokemonId = fourthCount;
-                m_clientInfo.maxPokemonAddonId = stream.readUnsignedShort();
-                m_clientInfo.maxPokemonAbilityId = stream.readUnsignedShort();
-                m_clientInfo.maxEffectId = stream.readUnsignedShort();
-                m_clientInfo.maxMissileId = stream.readUnsignedShort();
+                var total:uint = ClientVersion.isLegacy65DatSignature(m_clientInfo.datSignature)
+                    ? ClientVersion.LEGACY65_DAT_SECTION_COUNT
+                    : ClientVersion.DAT_SECTION_COUNT;
+                var counts:Vector.<uint> = new Vector.<uint>();
+                counts.push(m_clientInfo.maxItemId);
+                counts.push(secondCount);
+                counts.push(thirdCount);
+                counts.push(fourthCount);
+                while (counts.length < total)
+                    counts.push(stream.readUnsignedShort());
+
+                if (ClientVersion.isLegacy65DatSignature(m_clientInfo.datSignature))
+                {
+                    m_clientInfo.maxOutfitId = counts[1];
+                    m_clientInfo.maxNpcId = counts[2];
+                    m_clientInfo.maxPokemonId = counts[3];
+                    m_clientInfo.maxPokemonAddonId = counts[4];
+                    m_clientInfo.maxPokemonAbilityId = counts[5];
+                    m_clientInfo.maxEffectId = counts[6];
+                    m_clientInfo.maxMissileId = counts[7];
+                }
+                else
+                {
+                    m_clientInfo.maxOutfitId = counts[42];
+                    m_clientInfo.maxNpcId = counts[43];
+                    m_clientInfo.maxPokemonId = counts[44];
+                    m_clientInfo.maxPokemonAddonId = counts[52];
+                    m_clientInfo.maxPokemonAbilityId = counts[63];
+                    m_clientInfo.maxEffectId = counts[64];
+                    m_clientInfo.maxMissileId = counts[66];
+                }
             }
             else
             {

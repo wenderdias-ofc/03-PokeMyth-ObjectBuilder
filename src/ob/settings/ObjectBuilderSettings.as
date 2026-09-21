@@ -87,7 +87,7 @@ package ob.settings
         public var thingListClipboardAction:uint = ClipboardAction.OBJECT;
         public var deleteAfterPaste:Boolean = false;
         public var lastAttributeServer:String = PokeMythContract.DEFAULT_ATTRIBUTE_SERVER;
-        public var syncOtbOnAdd:Boolean = true;
+        public var swapRecentIds:String = "";
         public var duplicateCopiesServerItem:Boolean = true;
         public var showLogPanel:Boolean = true;
         public var largerWindowsFor4K:Boolean = false;
@@ -276,6 +276,7 @@ package ob.settings
                     return pokemonsDuration;
 
                 case ThingCategory.POKEMON_ADDON:
+                case ThingCategory.POKEMON_COMBAT:
                 case ThingCategory.POKEMON_ABILITY:
                     return pokemonsDuration;
 

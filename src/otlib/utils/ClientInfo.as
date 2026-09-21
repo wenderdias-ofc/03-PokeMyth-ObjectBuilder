@@ -66,6 +66,10 @@ package otlib.utils
         public var loadedFileName:String;
         /** Max client id per DAT category key (includes item-family leaves). */
         public var categoryMaxIds:Object;
+        /** Occupied thing count per DAT category key. */
+        public var categoryThingCounts:Object;
+        /** True when this session converted 0x504D4133 → native 0x504D4433. */
+        public var convertedFromLegacy65:Boolean;
 
         [Bindable]
         public var otbLoaded:Boolean;

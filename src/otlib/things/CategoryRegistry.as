@@ -4,7 +4,7 @@
 *  Native category table for PokeMyth 3.33. CLASSIC_4 is import-only.
 *  Lua/OTB keys are camelCase (corpseBase). UI labels come from locale.
 *  Hierarchy is first-class CategoryNode (groups are not DAT sections).
-*  Wire order of DAT sections 0–64 is fixed — do not reorder/renumber.
+*  Wire order of DAT sections 0–67 follows the UI tree (leaves only).
 */
 
 package otlib.things
@@ -146,8 +146,8 @@ package otlib.things
         }
 
         /**
-         * DAT sections stored in the extra-section dictionary (wire id >= 8).
-         * Not a dedicated items/outfits/npc/pokemon/effect/missile map.
+         * DAT sections stored in the extra-section dictionary.
+         * Not a dedicated item / outfit / npc / pokemon / addon / combat / effect / missile map.
          */
         public static function extraSectionKeys(profile:String):Vector.<String>
         {
@@ -155,10 +155,113 @@ package otlib.things
             var keys:Vector.<String> = new Vector.<String>();
             for (var i:uint = 0; i < list.length; i++)
             {
-                if (list[i].isDatSection && list[i].id >= 8)
+                if (list[i].isDatSection && !ThingCategory.usesDedicatedStorage(list[i].key))
                     keys.push(list[i].key);
             }
             return keys;
+        }
+
+        /**
+         * Frozen 65-section key order of signature 0x504D4133 (convert-on-open only).
+         */
+        public static function legacy65SectionKeys():Vector.<String>
+        {
+            return Vector.<String>([
+                ThingCategory.ITEM,
+                ThingCategory.OUTFIT,
+                ThingCategory.NPC,
+                ThingCategory.POKEMON,
+                ThingCategory.POKEMON_ADDON,
+                ThingCategory.POKEMON_ABILITY,
+                ThingCategory.VISUAL_EFFECT,
+                ThingCategory.MISSILE,
+                ThingCategory.CORPSE_BASE,
+                ThingCategory.CORPSE_SHINY,
+                ThingCategory.CORPSE_ORIGINAL,
+                ThingCategory.POKEBALL,
+                ThingCategory.POKEMON_ICON_ALIVE,
+                ThingCategory.POKEMON_ICON_FAINTED,
+                ThingCategory.EVOLVE_STONE,
+                ThingCategory.MEGA_STONE,
+                ThingCategory.CORPSE_ALOLAN,
+                ThingCategory.CORPSE_GALARIAN,
+                ThingCategory.CORPSE_HISUIAN,
+                ThingCategory.CORPSE_PALDEAN,
+                ThingCategory.EVOLVE_STONE_SHINY,
+                ThingCategory.NATURE_VEGETATION,
+                ThingCategory.NATURE_WATER,
+                ThingCategory.NATURE_TERRAIN,
+                ThingCategory.FLOOR,
+                ThingCategory.WALL,
+                ThingCategory.DOOR,
+                ThingCategory.WINDOW,
+                ThingCategory.DECORATION,
+                ThingCategory.CONTAINER,
+                ThingCategory.FOOD,
+                ThingCategory.POTION,
+                ThingCategory.HELD,
+                ThingCategory.EFFECT_POKEBALL,
+                ThingCategory.MISSILE_MOVE,
+                ThingCategory.MISSILE_POKEBALL,
+                ThingCategory.POKEMON_SHINY,
+                ThingCategory.POKEMON_MEGA,
+                ThingCategory.POKEMON_ALOLAN,
+                ThingCategory.POKEMON_GALARIAN,
+                ThingCategory.POKEMON_HISUIAN,
+                ThingCategory.POKEMON_PALDEAN,
+                ThingCategory.POKEMON_ORIGINAL,
+                ThingCategory.POKEMON_ADDON_SHINY,
+                ThingCategory.POKEMON_ADDON_MEGA,
+                ThingCategory.POKEMON_ADDON_ALOLAN,
+                ThingCategory.POKEMON_ADDON_GALARIAN,
+                ThingCategory.POKEMON_ADDON_HISUIAN,
+                ThingCategory.POKEMON_ADDON_PALDEAN,
+                ThingCategory.POKEMON_ADDON_ORIGINAL,
+                ThingCategory.POKEMON_MOVEMENT,
+                ThingCategory.POKEMON_ICON_ALIVE_SHINY,
+                ThingCategory.POKEMON_ICON_ALIVE_MEGA,
+                ThingCategory.POKEMON_ICON_ALIVE_ALOLAN,
+                ThingCategory.POKEMON_ICON_ALIVE_GALARIAN,
+                ThingCategory.POKEMON_ICON_ALIVE_HISUIAN,
+                ThingCategory.POKEMON_ICON_ALIVE_PALDEAN,
+                ThingCategory.POKEMON_ICON_ALIVE_ORIGINAL,
+                ThingCategory.POKEMON_ICON_FAINTED_SHINY,
+                ThingCategory.POKEMON_ICON_FAINTED_MEGA,
+                ThingCategory.POKEMON_ICON_FAINTED_ALOLAN,
+                ThingCategory.POKEMON_ICON_FAINTED_GALARIAN,
+                ThingCategory.POKEMON_ICON_FAINTED_HISUIAN,
+                ThingCategory.POKEMON_ICON_FAINTED_PALDEAN,
+                ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL
+            ]);
+        }
+
+        public static function keyByLegacy65Id(id:uint):String
+        {
+            var keys:Vector.<String> = legacy65SectionKeys();
+            if (id >= keys.length)
+                return null;
+            return keys[id];
+        }
+
+        public static function migrateKeyFromLegacy65(oldKey:String):String
+        {
+            if (!oldKey || oldKey.length == 0)
+                return ThingCategory.ITEM;
+            switch (oldKey)
+            {
+                case ThingCategory.POKEMON_ABILITY:
+                    return ThingCategory.POKEMON_COMBAT;
+                case ThingCategory.POKEMON_MOVEMENT:
+                    return ThingCategory.POKEMON_FLY;
+                case ThingCategory.HELD:
+                    return ThingCategory.HELD_X;
+                case ThingCategory.MISSILE_MOVE:
+                    return ThingCategory.MISSILE;
+            }
+            var def:CategoryDefinition = getByKey(DatProfile.POKEMYTH_333, oldKey);
+            if (def && def.isDatSection)
+                return def.key;
+            return oldKey;
         }
 
         /** Sidebar roots as CategoryNode trees. */
@@ -244,72 +347,75 @@ package otlib.things
             if (!_pokemyth333)
             {
                 _pokemyth333 = Vector.<CategoryDefinition>([
-                    // Wire ids 0–35 — do not reorder/renumber. Tree UI order may differ.
-                    def(0, ThingCategory.ITEM, "All", 100, false, true, "item", "mapItem", false, true, true, "", ""),
-                    def(1, ThingCategory.OUTFIT, "Trainers", 1, true, false, "outfitColorized", "browseOnly", false, false, true, "", ""),
-                    def(2, ThingCategory.NPC, "NPCs", 1, true, false, "creatureLook", "creatureNpc", false, false, false, "", "outfit"),
-                    def(3, ThingCategory.POKEMON, "Base", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(4, ThingCategory.POKEMON_ADDON, "Base", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(5, ThingCategory.POKEMON_ABILITY, "Combat", 1, true, false, "creatureLook", "browseOnly", true, false, false, "", "pokemonFamily"),
-                    def(6, ThingCategory.VISUAL_EFFECT, "Move FX", 1, false, false, "effect", "browseOnly", false, false, true, "", ""),
-                    def(7, ThingCategory.MISSILE, "Legacy", 1, false, false, "missile", "browseOnly", false, false, true, "", ""),
-                    def(8, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(9, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(10, ThingCategory.CORPSE_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(11, ThingCategory.POKEBALL, "Pokeballs", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(12, ThingCategory.POKEMON_ICON_ALIVE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(13, ThingCategory.POKEMON_ICON_FAINTED, "Base", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(14, ThingCategory.EVOLVE_STONE, "Base Stone", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
-                    def(15, ThingCategory.MEGA_STONE, "Mega Stone", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
-                    def(16, ThingCategory.CORPSE_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(17, ThingCategory.CORPSE_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(18, ThingCategory.CORPSE_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(19, ThingCategory.CORPSE_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
-                    def(20, ThingCategory.EVOLVE_STONE_SHINY, "Shiny Stone", 1, false, true, "item", "mapItem", false, true, false, "EvoStones", "evoStones"),
-                    def(21, ThingCategory.NATURE_VEGETATION, "Vegetation", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
-                    def(22, ThingCategory.NATURE_WATER, "Water", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
-                    def(23, ThingCategory.NATURE_TERRAIN, "Terrain", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
-                    def(24, ThingCategory.FLOOR, "Floor", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
-                    def(25, ThingCategory.WALL, "Wall", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
-                    def(26, ThingCategory.DOOR, "Door", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
-                    def(27, ThingCategory.WINDOW, "Window", 1, false, true, "item", "mapItem", false, true, false, "Walls", "walls"),
-                    def(28, ThingCategory.DECORATION, "Decoration", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(29, ThingCategory.CONTAINER, "Container", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(30, ThingCategory.FOOD, "Food", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(31, ThingCategory.POTION, "Potion", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(32, ThingCategory.HELD, "Held", 1, false, true, "item", "mapItem", false, true, false, "", "item"),
-                    def(33, ThingCategory.EFFECT_POKEBALL, "Pokéball FX", 1, false, false, "effect", "browseOnly", false, false, false, "", "visualEffect"),
-                    def(34, ThingCategory.MISSILE_MOVE, "Move", 1, false, false, "missile", "browseOnly", false, false, false, "", "missile"),
-                    def(35, ThingCategory.MISSILE_POKEBALL, "Pokeball", 1, false, false, "missile", "browseOnly", false, false, false, "", "missile"),
-                    def(36, ThingCategory.POKEMON_SHINY, "Shiny", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(37, ThingCategory.POKEMON_MEGA, "Mega", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(38, ThingCategory.POKEMON_ALOLAN, "Alolan", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(39, ThingCategory.POKEMON_GALARIAN, "Galarian", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(40, ThingCategory.POKEMON_HISUIAN, "Hisuian", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(41, ThingCategory.POKEMON_PALDEAN, "Paldean", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(42, ThingCategory.POKEMON_ORIGINAL, "Original", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Pokémon", "pokemonOutfits"),
-                    def(43, ThingCategory.POKEMON_ADDON_SHINY, "Shiny", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(44, ThingCategory.POKEMON_ADDON_MEGA, "Mega", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(45, ThingCategory.POKEMON_ADDON_ALOLAN, "Alolan", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(46, ThingCategory.POKEMON_ADDON_GALARIAN, "Galarian", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(47, ThingCategory.POKEMON_ADDON_HISUIAN, "Hisuian", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(48, ThingCategory.POKEMON_ADDON_PALDEAN, "Paldean", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(49, ThingCategory.POKEMON_ADDON_ORIGINAL, "Original", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
-                    def(50, ThingCategory.POKEMON_MOVEMENT, "Movement", 1, true, false, "creatureLook", "browseOnly", true, false, false, "", "pokemonFamily"),
-                    def(51, ThingCategory.POKEMON_ICON_ALIVE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(52, ThingCategory.POKEMON_ICON_ALIVE_MEGA, "Mega", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(53, ThingCategory.POKEMON_ICON_ALIVE_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(54, ThingCategory.POKEMON_ICON_ALIVE_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(55, ThingCategory.POKEMON_ICON_ALIVE_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(56, ThingCategory.POKEMON_ICON_ALIVE_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(57, ThingCategory.POKEMON_ICON_ALIVE_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
-                    def(58, ThingCategory.POKEMON_ICON_FAINTED_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(59, ThingCategory.POKEMON_ICON_FAINTED_MEGA, "Mega", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(60, ThingCategory.POKEMON_ICON_FAINTED_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(61, ThingCategory.POKEMON_ICON_FAINTED_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(62, ThingCategory.POKEMON_ICON_FAINTED_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(63, ThingCategory.POKEMON_ICON_FAINTED_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
-                    def(64, ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted")
+                    // Wire ids 0–67 = UI tree leaf order. Groups are not sections.
+                    def(0, ThingCategory.ITEM, "Uncategorized", 100, false, true, "item", "mapItem", false, true, true, "", ""),
+                    def(1, ThingCategory.POKEBALL, "Poké Balls", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(2, ThingCategory.EVOLVE_STONE, "Evo. Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoItems", "evoItems"),
+                    def(3, ThingCategory.EVOLVE_STONE_SHINY, "Shiny Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoItems", "evoItems"),
+                    def(4, ThingCategory.MEGA_STONE, "Mega Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoItems", "evoItems"),
+                    def(5, ThingCategory.POTION, "Potions", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(6, ThingCategory.HELD_X, "HeldX", 1, false, true, "item", "mapItem", false, true, false, "HeldItems", "heldItems"),
+                    def(7, ThingCategory.HELD_Y, "HeldY", 1, false, true, "item", "mapItem", false, true, false, "HeldItems", "heldItems"),
+                    def(8, ThingCategory.HELD_Z, "HeldZ", 1, false, true, "item", "mapItem", false, true, false, "HeldItems", "heldItems"),
+                    def(9, ThingCategory.CONTAINER, "Containers", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(10, ThingCategory.CORPSE_BASE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(11, ThingCategory.CORPSE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(12, ThingCategory.CORPSE_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(13, ThingCategory.CORPSE_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(14, ThingCategory.CORPSE_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(15, ThingCategory.CORPSE_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(16, ThingCategory.CORPSE_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Corpses", "corpses"),
+                    def(17, ThingCategory.POKEMON_ICON_ALIVE, "Base", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(18, ThingCategory.POKEMON_ICON_ALIVE_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(19, ThingCategory.POKEMON_ICON_ALIVE_MEGA, "Mega", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(20, ThingCategory.POKEMON_ICON_ALIVE_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(21, ThingCategory.POKEMON_ICON_ALIVE_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(22, ThingCategory.POKEMON_ICON_ALIVE_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(23, ThingCategory.POKEMON_ICON_ALIVE_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(24, ThingCategory.POKEMON_ICON_ALIVE_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Alive", "pokemonIconsAlive"),
+                    def(25, ThingCategory.POKEMON_ICON_FAINTED, "Base", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(26, ThingCategory.POKEMON_ICON_FAINTED_SHINY, "Shiny", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(27, ThingCategory.POKEMON_ICON_FAINTED_MEGA, "Mega", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(28, ThingCategory.POKEMON_ICON_FAINTED_ALOLAN, "Alolan", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(29, ThingCategory.POKEMON_ICON_FAINTED_GALARIAN, "Galarian", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(30, ThingCategory.POKEMON_ICON_FAINTED_HISUIAN, "Hisuian", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(31, ThingCategory.POKEMON_ICON_FAINTED_PALDEAN, "Paldean", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(32, ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL, "Original", 1, false, true, "item", "mapItem", false, true, false, "Fainted", "pokemonIconsFainted"),
+                    def(33, ThingCategory.NATURE_VEGETATION, "Vegetation", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(34, ThingCategory.NATURE_WATER, "Water", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(35, ThingCategory.NATURE_TERRAIN, "Terrain", 1, false, true, "item", "mapItem", false, true, false, "Nature", "nature"),
+                    def(36, ThingCategory.FLOOR, "Floors", 1, false, true, "item", "mapItem", false, true, false, "Architecture", "architecture"),
+                    def(37, ThingCategory.WALL, "Walls", 1, false, true, "item", "mapItem", false, true, false, "Architecture", "architecture"),
+                    def(38, ThingCategory.DOOR, "Doors", 1, false, true, "item", "mapItem", false, true, false, "Architecture", "architecture"),
+                    def(39, ThingCategory.WINDOW, "Windows", 1, false, true, "item", "mapItem", false, true, false, "Architecture", "architecture"),
+                    def(40, ThingCategory.DECORATION, "Decorations", 1, false, true, "item", "mapItem", false, true, false, "", "world"),
+                    def(41, ThingCategory.FOOD, "Food", 1, false, true, "item", "mapItem", false, true, false, "", "world"),
+                    def(42, ThingCategory.OUTFIT, "Trainers", 1, true, false, "outfitColorized", "browseOnly", false, false, false, "", "outfits"),
+                    def(43, ThingCategory.NPC, "NPCs", 1, true, false, "creatureLook", "creatureNpc", false, false, false, "", "outfits"),
+                    def(44, ThingCategory.POKEMON, "Base", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(45, ThingCategory.POKEMON_SHINY, "Shiny", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(46, ThingCategory.POKEMON_MEGA, "Mega", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(47, ThingCategory.POKEMON_ALOLAN, "Alolan", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(48, ThingCategory.POKEMON_GALARIAN, "Galarian", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(49, ThingCategory.POKEMON_HISUIAN, "Hisuian", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(50, ThingCategory.POKEMON_PALDEAN, "Paldean", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(51, ThingCategory.POKEMON_ORIGINAL, "Original", 1, true, false, "creatureLook", "creaturePokemon", true, false, false, "Sprites", "pokemonSprites"),
+                    def(52, ThingCategory.POKEMON_ADDON, "Base", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(53, ThingCategory.POKEMON_ADDON_SHINY, "Shiny", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(54, ThingCategory.POKEMON_ADDON_MEGA, "Mega", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(55, ThingCategory.POKEMON_ADDON_ALOLAN, "Alolan", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(56, ThingCategory.POKEMON_ADDON_GALARIAN, "Galarian", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(57, ThingCategory.POKEMON_ADDON_HISUIAN, "Hisuian", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(58, ThingCategory.POKEMON_ADDON_PALDEAN, "Paldean", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(59, ThingCategory.POKEMON_ADDON_ORIGINAL, "Original", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Addons", "pokemonAddons"),
+                    def(60, ThingCategory.POKEMON_FLY, "Fly", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Movement", "movement"),
+                    def(61, ThingCategory.POKEMON_SURF, "Surf", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Movement", "movement"),
+                    def(62, ThingCategory.POKEMON_RIDE, "Ride", 1, true, false, "creatureLook", "browseOnly", true, false, false, "Movement", "movement"),
+                    def(63, ThingCategory.POKEMON_COMBAT, "Combat", 1, true, false, "creatureLook", "browseOnly", true, false, false, "", "pokemonActions"),
+                    def(64, ThingCategory.VISUAL_EFFECT, "Move Effects", 1, false, false, "effect", "browseOnly", false, false, false, "", "effects"),
+                    def(65, ThingCategory.EFFECT_POKEBALL, "Poké Ball Effects", 1, false, false, "effect", "browseOnly", false, false, false, "", "effects"),
+                    def(66, ThingCategory.MISSILE, "General", 1, false, false, "missile", "browseOnly", false, false, false, "", "missiles"),
+                    def(67, ThingCategory.MISSILE_POKEBALL, "Poké Balls", 1, false, false, "missile", "browseOnly", false, false, false, "", "missiles")
                 ]);
             }
             return _pokemyth333;
@@ -320,16 +426,25 @@ package otlib.things
             if (!_pokemythGroups)
             {
                 _pokemythGroups = Vector.<CategoryDefinition>([
-                    group("corpses", "Corpses", "item"),
-                    group("pokemonIcons", "Pokémon Icons", "item"),
+                    group("itemsPokemon", "Pokémon", "item"),
+                    group("evoItems", "Evo. Items", "itemsPokemon"),
+                    group("heldItems", "Held Items", "itemsPokemon"),
+                    group("corpses", "Pokémon Corpses", "itemsPokemon"),
+                    group("pokemonIcons", "Pokémon Icons", "itemsPokemon"),
                     group("pokemonIconsAlive", "Alive", "pokemonIcons"),
                     group("pokemonIconsFainted", "Fainted", "pokemonIcons"),
-                    group("evoStones", "Evo. Stones", "item"),
-                    group("nature", "Nature", "item"),
-                    group("walls", "Walls", "item"),
+                    group("world", "World", "item"),
+                    group("nature", "Nature", "world"),
+                    group("architecture", "Architecture", "world"),
+                    group("outfits", "Outfits", ""),
                     group("pokemonFamily", "Pokémon", ""),
-                    group("pokemonOutfits", "Pokémon", "pokemonFamily"),
-                    group("pokemonAddons", "Addons", "pokemonFamily")
+                    group("pokemonSprites", "Sprites", "pokemonFamily"),
+                    group("pokemonOutfits", "Sprites", "pokemonFamily"),
+                    group("pokemonAddons", "Addons", "pokemonFamily"),
+                    group("pokemonActions", "Actions", "pokemonFamily"),
+                    group("movement", "Movement", "pokemonActions"),
+                    group("effects", "Effects", ""),
+                    group("missiles", "Missiles", "")
                 ]);
             }
             return _pokemythGroups;
@@ -359,13 +474,22 @@ package otlib.things
             _pokemythNodes = new Dictionary();
 
             var item:CategoryNode = rootLeaf(ThingCategory.ITEM);
-            item.addChild(groupWithLeaves("corpses", [
-                ThingCategory.CORPSE_BASE, ThingCategory.CORPSE_SHINY,
-                ThingCategory.CORPSE_ALOLAN, ThingCategory.CORPSE_GALARIAN,
-                ThingCategory.CORPSE_HISUIAN, ThingCategory.CORPSE_PALDEAN,
-                ThingCategory.CORPSE_ORIGINAL
+            var itemsPokemon:CategoryNode = groupNode("itemsPokemon");
+            itemsPokemon.addChild(leaf(ThingCategory.POKEBALL));
+            itemsPokemon.addChild(groupWithLeaves("evoItems", [
+                ThingCategory.EVOLVE_STONE, ThingCategory.EVOLVE_STONE_SHINY, ThingCategory.MEGA_STONE
             ]));
-            item.addChild(leaf(ThingCategory.POKEBALL));
+            itemsPokemon.addChild(leaf(ThingCategory.POTION));
+            itemsPokemon.addChild(groupWithLeaves("heldItems", [
+                ThingCategory.HELD_X, ThingCategory.HELD_Y, ThingCategory.HELD_Z
+            ]));
+            itemsPokemon.addChild(leaf(ThingCategory.CONTAINER));
+            itemsPokemon.addChild(groupWithLeaves("corpses", [
+                ThingCategory.CORPSE_BASE, ThingCategory.CORPSE_SHINY,
+                ThingCategory.CORPSE_ORIGINAL, ThingCategory.CORPSE_ALOLAN,
+                ThingCategory.CORPSE_GALARIAN, ThingCategory.CORPSE_HISUIAN,
+                ThingCategory.CORPSE_PALDEAN
+            ]));
             var icons:CategoryNode = groupNode("pokemonIcons");
             icons.addChild(groupWithLeaves("pokemonIconsAlive", [
                 ThingCategory.POKEMON_ICON_ALIVE,
@@ -381,27 +505,26 @@ package otlib.things
                 ThingCategory.POKEMON_ICON_FAINTED_HISUIAN, ThingCategory.POKEMON_ICON_FAINTED_PALDEAN,
                 ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL
             ]));
-            item.addChild(icons);
-            item.addChild(groupWithLeaves("evoStones", [
-                ThingCategory.EVOLVE_STONE, ThingCategory.EVOLVE_STONE_SHINY, ThingCategory.MEGA_STONE
-            ]));
-            item.addChild(groupWithLeaves("nature", [
+            itemsPokemon.addChild(icons);
+            item.addChild(itemsPokemon);
+
+            var world:CategoryNode = groupNode("world");
+            world.addChild(groupWithLeaves("nature", [
                 ThingCategory.NATURE_VEGETATION, ThingCategory.NATURE_WATER, ThingCategory.NATURE_TERRAIN
             ]));
-            item.addChild(groupWithLeaves("walls", [
+            world.addChild(groupWithLeaves("architecture", [
                 ThingCategory.FLOOR, ThingCategory.WALL, ThingCategory.DOOR, ThingCategory.WINDOW
             ]));
-            item.addChild(leaf(ThingCategory.DECORATION));
-            item.addChild(leaf(ThingCategory.CONTAINER));
-            item.addChild(leaf(ThingCategory.FOOD));
-            item.addChild(leaf(ThingCategory.POTION));
-            item.addChild(leaf(ThingCategory.HELD));
+            world.addChild(leaf(ThingCategory.DECORATION));
+            world.addChild(leaf(ThingCategory.FOOD));
+            item.addChild(world);
 
-            var outfit:CategoryNode = rootLeaf(ThingCategory.OUTFIT);
-            outfit.addChild(leaf(ThingCategory.NPC));
+            var outfits:CategoryNode = rootGroup(ThingCategory.OUTFITS);
+            outfits.addChild(leaf(ThingCategory.OUTFIT));
+            outfits.addChild(leaf(ThingCategory.NPC));
 
             var pokemon:CategoryNode = rootGroup(ThingCategory.POKEMON_FAMILY);
-            pokemon.addChild(groupWithLeaves("pokemonOutfits", [
+            pokemon.addChild(groupWithLeaves("pokemonSprites", [
                 ThingCategory.POKEMON,
                 ThingCategory.POKEMON_SHINY, ThingCategory.POKEMON_MEGA,
                 ThingCategory.POKEMON_ALOLAN, ThingCategory.POKEMON_GALARIAN,
@@ -415,17 +538,22 @@ package otlib.things
                 ThingCategory.POKEMON_ADDON_HISUIAN, ThingCategory.POKEMON_ADDON_PALDEAN,
                 ThingCategory.POKEMON_ADDON_ORIGINAL
             ]));
-            pokemon.addChild(leaf(ThingCategory.POKEMON_MOVEMENT));
-            pokemon.addChild(leaf(ThingCategory.POKEMON_ABILITY));
+            var actions:CategoryNode = groupNode("pokemonActions");
+            actions.addChild(groupWithLeaves("movement", [
+                ThingCategory.POKEMON_FLY, ThingCategory.POKEMON_SURF, ThingCategory.POKEMON_RIDE
+            ]));
+            actions.addChild(leaf(ThingCategory.POKEMON_COMBAT));
+            pokemon.addChild(actions);
 
-            var effect:CategoryNode = rootLeaf(ThingCategory.VISUAL_EFFECT);
-            effect.addChild(leaf(ThingCategory.EFFECT_POKEBALL));
+            var effects:CategoryNode = rootGroup(ThingCategory.EFFECTS);
+            effects.addChild(leaf(ThingCategory.VISUAL_EFFECT));
+            effects.addChild(leaf(ThingCategory.EFFECT_POKEBALL));
 
-            var missile:CategoryNode = rootLeaf(ThingCategory.MISSILE);
-            missile.addChild(leaf(ThingCategory.MISSILE_MOVE));
-            missile.addChild(leaf(ThingCategory.MISSILE_POKEBALL));
+            var missiles:CategoryNode = rootGroup(ThingCategory.MISSILES);
+            missiles.addChild(leaf(ThingCategory.MISSILE));
+            missiles.addChild(leaf(ThingCategory.MISSILE_POKEBALL));
 
-            _pokemythTree = Vector.<CategoryNode>([item, outfit, pokemon, effect, missile]);
+            _pokemythTree = Vector.<CategoryNode>([item, outfits, pokemon, effects, missiles]);
             return _pokemythTree;
         }
 
@@ -576,7 +704,9 @@ package otlib.things
                     return ThingCategory.POKEMON_ADDON;
                 case "pokemonability":
                 case "pokemon_ability":
-                    return ThingCategory.POKEMON_ABILITY;
+                case "pokemoncombat":
+                case "pokemon_combat":
+                    return ThingCategory.POKEMON_COMBAT;
                 case "pokemonfamily":
                 case "pokemon_family":
                     return ThingCategory.POKEMON_FAMILY;
@@ -588,7 +718,15 @@ package otlib.things
                     return ThingCategory.POKEMON_ADDONS;
                 case "pokemonmovement":
                 case "pokemon_movement":
-                    return ThingCategory.POKEMON_MOVEMENT;
+                case "pokemonfly":
+                case "pokemon_fly":
+                    return ThingCategory.POKEMON_FLY;
+                case "pokemonsurf":
+                case "pokemon_surf":
+                    return ThingCategory.POKEMON_SURF;
+                case "pokemonride":
+                case "pokemon_ride":
+                    return ThingCategory.POKEMON_RIDE;
                 case "pokemonshiny":
                 case "pokemon_shiny":
                     return ThingCategory.POKEMON_SHINY;
@@ -744,13 +882,22 @@ package otlib.things
                 case "potion":
                     return ThingCategory.POTION;
                 case "held":
-                    return ThingCategory.HELD;
+                    return ThingCategory.HELD_X;
+                case "heldx":
+                case "held_x":
+                    return ThingCategory.HELD_X;
+                case "heldy":
+                case "held_y":
+                    return ThingCategory.HELD_Y;
+                case "heldz":
+                case "held_z":
+                    return ThingCategory.HELD_Z;
                 case "effectpokeball":
                 case "effect_pokeball":
                     return ThingCategory.EFFECT_POKEBALL;
                 case "missilemove":
                 case "missile_move":
-                    return ThingCategory.MISSILE_MOVE;
+                    return ThingCategory.MISSILE;
                 case "missilepokeball":
                 case "missile_pokeball":
                     return ThingCategory.MISSILE_POKEBALL;
@@ -767,11 +914,37 @@ package otlib.things
                     return ThingCategory.POKEMON_ICONS_FAINTED;
                 case "evostones":
                 case "evo_stones":
-                    return "evoStones";
+                case "evoitems":
+                case "evo_items":
+                    return "evoItems";
+                case "helditems":
+                case "held_items":
+                    return "heldItems";
+                case "itemspokemon":
+                case "items_pokemon":
+                    return "itemsPokemon";
+                case "world":
+                    return "world";
+                case "architecture":
+                    return "architecture";
+                case "outfits":
+                    return ThingCategory.OUTFITS;
+                case "effects":
+                    return ThingCategory.EFFECTS;
+                case "missiles":
+                    return ThingCategory.MISSILES;
+                case "pokemonsprites":
+                case "pokemon_sprites":
+                    return ThingCategory.POKEMON_SPRITES;
+                case "pokemonactions":
+                case "pokemon_actions":
+                    return "pokemonActions";
+                case "movement":
+                    return "movement";
                 case "nature":
                     return "nature";
                 case "walls":
-                    return "walls";
+                    return "architecture";
             }
             return value;
         }
