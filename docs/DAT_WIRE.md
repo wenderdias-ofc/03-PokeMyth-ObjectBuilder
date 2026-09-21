@@ -120,7 +120,7 @@ Dedicated ThingTypeStorage maps (not extra-section dict): `item`, `outfit`, `npc
 
 ## Test checklist
 
-1. Open a current native `0x504D4133` DAT → log says convert to `0x504D4433`; catalog is dirty; info panel shows convert warning until Compile.
+1. Open a previous 65-section `0x504D4133` DAT → log says convert to native `0x504D4433`; catalog is dirty; info panel shows convert warning until Compile.
 2. Sidebar: Items, Outfits, Pokémon, Effects, Missiles. Items tree: Uncategorized, Pokémon (Poké Balls, Evo. Items, Potions, HeldX/Y/Z, Containers, Corpses, Icons), World (Nature, Architecture, Decorations, Food).
 3. Pokémon / Sprites / Base still has old Pokémon sprites; Addons / Base has old addons; Combat has old ability sprites; Fly has old movement sprites; Surf/Ride empty (ID-1 stub).
 4. Missiles / General contains former Legacy missiles plus former Move missiles (appended ids); Poké Balls unchanged.

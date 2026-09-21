@@ -28,7 +28,6 @@ package otlib.things
         /** Previous Combat key. Convert maps this to pokemonCombat. */
         public static const POKEMON_ABILITY:String = "pokemonAbility";
         public static const POKEMON_FAMILY:String = "pokemonFamily";
-        public static const POKEMON_OUTFITS:String = "pokemonOutfits";
         public static const POKEMON_SPRITES:String = "pokemonSprites";
         public static const POKEMON_ADDONS:String = "pokemonAddons";
         public static const POKEMON_FLY:String = "pokemonFly";

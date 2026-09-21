@@ -184,7 +184,6 @@ THE SOFTWARE.
             import ob.settings.ObjectBuilderSettings;
             import otlib.utils.OtlibUtils;
             import otlib.utils.OutfitData;
-            import otlib.utils.ThingPreviewPolicy;
             
             import objectview.ObjectViewer;
             
@@ -350,12 +349,6 @@ THE SOFTWARE.
             [Bindable]
             private var _logs:ArrayCollection = new ArrayCollection();
             
-            [Bindable]
-            private var _canColorize:Boolean;
-            
-            [Bindable]
-            private var _isOutfit:Boolean;
-            
             // --------------------------------------
             // Getters / Setters
             // --------------------------------------
@@ -440,17 +433,6 @@ THE SOFTWARE.
                 {
                     _nextThingData = value;
                     _thingDataChanged = true;
-
-                    if (value && value.thing)
-                    {
-                        _canColorize = ThingPreviewPolicy.canColorize(value);
-                        _isOutfit = ThingPreviewPolicy.isColorizeCategory(value);
-                    }
-                    else
-                    {
-                        _canColorize = false;
-                        _isOutfit = false;
-                    }
 
                     // Colorize is applied again in ThingPreviewPanel.applyThingData
                     if (thingPreview)
@@ -2779,7 +2761,6 @@ THE SOFTWARE.
                 if (!PopUpWindowManager.currentWindow)
                 {
                     var window:ErrorWindow = new ErrorWindow();
-                    // window.addEventListener(Event.CLOSE, function(event:Event):void { exit(); });
                     window.open();
                     window.message = message;
             
