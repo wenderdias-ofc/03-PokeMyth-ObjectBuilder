@@ -68,6 +68,8 @@ package otlib.components
     [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
     [Event(name="migrateReplace", type="otlib.events.ThingListEvent")]
     [Event(name="migrateNew", type="otlib.events.ThingListEvent")]
+    [Event(name="unmarkMigrated", type="otlib.events.ThingListEvent")]
+    [Event(name="clearMigrated", type="otlib.events.ThingListEvent")]
     [Event(name="displayingContextMenu", type="otlib.events.ThingListEvent")]
     [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
     [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
@@ -618,6 +620,12 @@ package otlib.components
                         case ThingListEvent.MIGRATE_NEW:
                             event = new ThingListEvent(ThingListEvent.MIGRATE_NEW);
                             break;
+                        case ThingListEvent.UNMARK_MIGRATED:
+                            event = new ThingListEvent(ThingListEvent.UNMARK_MIGRATED);
+                            break;
+                        case ThingListEvent.CLEAR_MIGRATED:
+                            event = new ThingListEvent(ThingListEvent.CLEAR_MIGRATED);
+                            break;
                         case ThingListEvent.SWAP_WITH_ID:
                             event = new ThingListEvent(ThingListEvent.SWAP_WITH_ID);
                             break;
@@ -675,6 +683,8 @@ package otlib.components
 
                 setEnabled(ThingListEvent.MIGRATE_REPLACE, !this.multipleSelected);
                 setEnabled(ThingListEvent.MIGRATE_NEW, true);
+                setEnabled(ThingListEvent.UNMARK_MIGRATED, true);
+                setEnabled(ThingListEvent.CLEAR_MIGRATED, true);
                 setEnabled(ThingListEvent.COPY_CLIENT_ID, true);
                 ThingRendererBase.setSwapWithIdPresent(menu, false);
                 return;
@@ -682,6 +692,8 @@ package otlib.components
 
             setEnabled(ThingListEvent.MIGRATE_REPLACE, false);
             setEnabled(ThingListEvent.MIGRATE_NEW, false);
+            setEnabled(ThingListEvent.UNMARK_MIGRATED, false);
+            setEnabled(ThingListEvent.CLEAR_MIGRATED, false);
             setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
             ThingRendererBase.setSwapWithIdPresent(menu, pokeMythDatEnabled);
             setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled && !this.multipleSelected);

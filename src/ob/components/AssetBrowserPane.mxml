@@ -17,6 +17,8 @@
         [Event(name="pageRequested", type="flash.events.Event")]
         [Event(name="migrateReplace", type="flash.events.Event")]
         [Event(name="migrateNew", type="flash.events.Event")]
+    [Event(name="unmarkMigrated", type="flash.events.Event")]
+    [Event(name="clearMigrated", type="flash.events.Event")]
         [Event(name="hideEmptyChanged", type="flash.events.Event")]
         [Event(name="subCategoryChanged", type="flash.events.Event")]
         [Event(name="newObject", type="flash.events.Event")]
@@ -693,6 +695,16 @@
                 dispatchEvent(new Event("migrateNew"));
             }
 
+            private function unmarkMigratedHandler(event:ThingListEvent):void
+            {
+                dispatchEvent(new Event("unmarkMigrated"));
+            }
+
+            private function clearMigratedHandler(event:ThingListEvent):void
+            {
+                dispatchEvent(new Event("clearMigrated"));
+            }
+
             private function redispatchThingListEvent(event:ThingListEvent):void
             {
                 if (_referenceMode)
@@ -908,6 +920,8 @@
                     change="listChangeHandler(event)"
                     migrateReplace="migrateReplaceHandler(event)"
                     migrateNew="migrateNewHandler(event)"
+                               unmarkMigrated="unmarkMigratedHandler(event)"
+                               clearMigrated="clearMigratedHandler(event)"
                     replace="redispatchThingListEvent(event)"
                     export="redispatchThingListEvent(event)"
                     edit="redispatchThingListEvent(event)"
@@ -941,6 +955,8 @@
                     change="listChangeHandler(event)"
                     migrateReplace="migrateReplaceHandler(event)"
                     migrateNew="migrateNewHandler(event)"
+                               unmarkMigrated="unmarkMigratedHandler(event)"
+                               clearMigrated="clearMigratedHandler(event)"
                     replace="redispatchThingListEvent(event)"
                     export="redispatchThingListEvent(event)"
                     edit="redispatchThingListEvent(event)"

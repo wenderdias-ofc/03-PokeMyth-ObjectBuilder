@@ -25,6 +25,17 @@
             public function get refPane():AssetBrowserPane { return referencePane; }
             public function get destPane():AssetBrowserPane { return destinationPane; }
 
+            public function get showMigrated():Boolean
+            {
+                return showMigratedCheck ? showMigratedCheck.selected : false;
+            }
+
+            public function set showMigrated(value:Boolean):void
+            {
+                if (showMigratedCheck)
+                    showMigratedCheck.selected = value;
+            }
+
             public function applySettings(settings:ObjectBuilderSettings):void
             {
                 if (referencePane)
@@ -68,6 +79,17 @@
             label="@Resource(key='migrateNew', bundle='strings')"
             height="26"
             click="bubble('migrateNew')"/>
+        <s:Button id="unmarkMigratedButton"
+            label="@Resource(key='unmarkMigrated', bundle='strings')"
+            height="26"
+            click="bubble('unmarkMigrated')"/>
+        <s:Button id="clearMigratedButton"
+            label="@Resource(key='clearAllMigrated', bundle='strings')"
+            height="26"
+            click="bubble('clearMigrated')"/>
+        <s:CheckBox id="showMigratedCheck"
+            label="@Resource(key='showMigrated', bundle='strings')"
+            change="bubble('showMigratedChanged')"/>
         <s:Label width="100%"
             text="@Resource(key='migrateHint', bundle='strings')"
             color="0xAAAAAA"/>
@@ -83,6 +105,8 @@
             pageRequested="bubble('refPageRequested')"
             migrateReplace="bubble('migrateReplace')"
             migrateNew="bubble('migrateNew')"
+            unmarkMigrated="bubble('unmarkMigrated')"
+            clearMigrated="bubble('clearMigrated')"
             hideEmptyChanged="onHideEmptyChanged(event)"
             subCategoryChanged="bubble('refSubCategoryChanged')"/>
 

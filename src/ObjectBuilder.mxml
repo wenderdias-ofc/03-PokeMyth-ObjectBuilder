@@ -140,6 +140,9 @@ THE SOFTWARE.
             import ob.commands.things.GetRefThingListCommand;
             import ob.commands.things.MigrateNewCommand;
             import ob.commands.things.MigrateReplaceCommand;
+        import ob.commands.things.UnmarkMigratedCommand;
+        import ob.commands.things.ClearMigratedCommand;
+        import ob.commands.things.SetRefShowMigratedCommand;
             import ob.commands.things.SetRefThingDataCommand;
             import ob.commands.things.SetRefThingListCommand;
             import ob.commands.things.GetServerItemListCommand;
@@ -836,6 +839,7 @@ THE SOFTWARE.
                 }
                 else if (!enabled && dualModeView)
                 {
+                    dualModeView.showMigrated = false;
                     dualModeView.refPane.clear();
                     _refClientInfo = null;
                     refreshSubCategoryDropDown();
@@ -1032,6 +1036,56 @@ THE SOFTWARE.
                 window.open(this);
             }
             
+
+            private function dualUnmarkMigratedHandler(event:Event):void
+            {
+                if (!_dualMode || !dualModeView)
+                    return;
+
+                var refIds:Vector.<uint> = dualModeView.refPane.selectedIds;
+                if (!refIds || refIds.length == 0)
+                {
+                    Alert.show(
+                            resourceManager.getString("strings", "unmarkMigratedNeedSelection")
+                                || "Select one or more migrated objects in Reference (enable Show migrated).",
+                            resourceManager.getString("strings", "warning"));
+                    return;
+                }
+
+                var ids:Array = [];
+                for (var i:uint = 0; i < refIds.length; i++)
+                    ids.push(refIds[i]);
+                sendCommand(new UnmarkMigratedCommand(ids, dualModeView.refPane.category));
+            }
+
+            private function dualClearMigratedHandler(event:Event):void
+            {
+                if (!_dualMode || !dualModeView)
+                    return;
+
+                Alert.show(
+                        resourceManager.getString("strings", "clearAllMigratedConfirm")
+                            || "Clear all migrated hides for this Dual pair?",
+                        resourceManager.getString("strings", "confirm") || "Confirm",
+                        Alert.YES | Alert.NO,
+                        this,
+                        dualClearMigratedConfirmHandler);
+            }
+
+            private function dualClearMigratedConfirmHandler(event:CloseEvent):void
+            {
+                if (event.detail != Alert.YES)
+                    return;
+                sendCommand(new ClearMigratedCommand());
+            }
+
+            private function dualShowMigratedChangedHandler(event:Event):void
+            {
+                if (!_dualMode || !dualModeView)
+                    return;
+                sendCommand(new SetRefShowMigratedCommand(dualModeView.showMigrated));
+            }
+
             public function compileProject():void
             {
                 if (!clientLoaded)
@@ -6172,6 +6226,9 @@ THE SOFTWARE.
                         destPageRequested="dualDestPageRequestedHandler(event)"
                         migrateReplace="dualMigrateReplaceHandler(event)"
                         migrateNew="dualMigrateNewHandler(event)"
+                        unmarkMigrated="dualUnmarkMigratedHandler(event)"
+                        clearMigrated="dualClearMigratedHandler(event)"
+                        showMigratedChanged="dualShowMigratedChangedHandler(event)"
                         hideEmptyChanged="dualHideEmptyChangedHandler(event)"
                         destSubCategoryChanged="dualDestSubCategoryChangedHandler(event)"
                         refSubCategoryChanged="dualRefSubCategoryChangedHandler(event)"

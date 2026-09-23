@@ -110,6 +110,11 @@ package
     import ob.commands.things.GetRefThingListCommand;
     import ob.commands.things.MigrateNewCommand;
     import ob.commands.things.MigrateReplaceCommand;
+    import ob.commands.things.UnmarkMigratedCommand;
+    import ob.commands.things.ClearMigratedCommand;
+    import ob.commands.things.SetRefShowMigratedCommand;
+    import ob.utils.ClientSideFingerprint;
+    import ob.utils.MigratedHideStore;
     import ob.commands.things.SetRefThingDataCommand;
     import ob.commands.things.SetRefThingListCommand;
     import ob.commands.things.PasteThingDataCommand;
@@ -222,6 +227,8 @@ package
         private var _thingListFilterIds:Vector.<uint> = null;
         private var _refThingListFilterMode:uint = 0;
         private var _refThingListFilterIds:Vector.<uint> = null;
+        private var _refThingListCategory:String = null;
+        private var _refShowMigrated:Boolean = false;
         private var _settings:ObjectBuilderSettings;
 
         public function get referenceLoaded():Boolean
@@ -405,6 +412,9 @@ package
             _communicator.registerCallback(UndoSwapOrMoveThingCommand, undoSwapOrMoveThingCallback);
             _communicator.registerCallback(BulkUpdateThingsCommand, bulkUpdateThingsCallback);
             _communicator.registerCallback(MigrateReplaceCommand, migrateReplaceCallback);
+            _communicator.registerCallback(UnmarkMigratedCommand, unmarkMigratedCallback);
+            _communicator.registerCallback(ClearMigratedCommand, clearMigratedCallback);
+            _communicator.registerCallback(SetRefShowMigratedCommand, setRefShowMigratedCallback);
             _communicator.registerCallback(MigrateNewCommand, migrateNewCallback);
             _communicator.registerCallback(RemoveThingCommand, removeThingsCallback);
             _communicator.registerCallback(GetThingCommand, getThingCallback);
@@ -940,6 +950,7 @@ package
             _dualLoadInProgress = false;
             _pendingRefLoad = false;
             clearPendingReferenceParams();
+            bindMigratedHidePair();
             sendCommand(new HideProgressBarCommand(ProgressBarID.METADATA));
             Log.info("Open Dual complete: Destination and Reference are ready.");
             sendCommand(new DualLoadStatusCommand(DualLoadStatusCommand.COMPLETE));
@@ -1241,6 +1252,8 @@ package
             _refSprFile = null;
             _refVersion = null;
             _refFeatures = null;
+            _refShowMigrated = false;
+            MigratedHideStore.getInstance().unbind();
 
             if (notifyUI)
             {
@@ -3518,6 +3531,7 @@ package
             _refThingListFilterMode = filterMode;
             _refThingListFilterIds = filterIds;
             _refThingListPageSize = pageSize;
+            _refThingListCategory = category;
             sendRefThingList(Vector.<uint>([targetId]), category);
         }
 
@@ -3556,6 +3570,7 @@ package
                 }
 
                 syncExistingOtbForThing(destId, destCategory);
+                markRefMigrated(sourceCategory, [sourceId]);
                 sendClientInfo();
                 setSelectedThingIds(Vector.<uint>([destId]), destCategory, true);
                 Log.info("Migrated " + sourceCategory + " " + sourceId +
@@ -3588,6 +3603,7 @@ package
             var added:uint = 0;
             var lastId:uint = 0;
             var createdIds:Vector.<uint> = new Vector.<uint>();
+            var migratedSourceIds:Array = [];
 
             sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, 0, total, "Migrating..."));
 
@@ -3608,6 +3624,7 @@ package
                     if (result.done)
                     {
                         added++;
+                        migratedSourceIds.push(sourceId);
                         if (result.list && result.list.length > 0)
                         {
                             var createdThing:ThingType = result.list[0] as ThingType;
@@ -3634,6 +3651,7 @@ package
 
             if (added > 0)
             {
+                markRefMigrated(sourceCategory, migratedSourceIds);
                 sendClientInfo();
                 if (createdIds.length > 0)
                     sendCommand(new SetCreatedThingIdsCommand(createdIds, destCategory));
@@ -4738,6 +4756,126 @@ package
             sendCommand(new SetThingListCommand(selectedIds, list, forceUpdate, prevPageId, nextPageId, navFirstId, navLastId));
         }
 
+
+        private function bindMigratedHidePair():void
+        {
+            if (!referenceLoaded || !clientLoaded || !_refSprFile || !_sprFile)
+            {
+                MigratedHideStore.getInstance().unbind();
+                return;
+            }
+
+            try
+            {
+                var key:String = ClientSideFingerprint.pairKey(
+                        _refDatFile, _refSprFile, _datFile, _sprFile);
+                MigratedHideStore.getInstance().bindPair(key);
+            }
+            catch (error:Error)
+            {
+                MigratedHideStore.getInstance().unbind();
+                Log.warn("Migrated-hide pair bind failed: " + error.message);
+            }
+        }
+
+        private function markRefMigrated(category:String, ids:Array):void
+        {
+            if (!ids || ids.length == 0)
+                return;
+            if (!MigratedHideStore.getInstance().isBound)
+                bindMigratedHidePair();
+            var added:uint = MigratedHideStore.getInstance().markMany(category, ids);
+            if (added > 0 || MigratedHideStore.getInstance().isBound)
+                refreshRefThingListAfterMigrate(category, uint(ids[0]));
+        }
+
+        private function refreshRefThingListAfterMigrate(category:String, preferId:uint):void
+        {
+            if (!_refThings || !_refThings.loaded)
+                return;
+            _refThingListCategory = category;
+            var target:uint = preferId;
+            if (target == 0)
+                target = _refThings.getMinId(category);
+            try
+            {
+                sendRefThingList(Vector.<uint>([target]), category, true);
+            }
+            catch (error:Error)
+            {
+                Log.error("Failed to refresh reference list after migrate: " + error.message);
+            }
+        }
+
+        private function applyMigratedHideFilter(ids:Vector.<uint>, category:String):Vector.<uint>
+        {
+            if (!ids)
+                return ids;
+            var store:MigratedHideStore = MigratedHideStore.getInstance();
+            if (!store.isBound)
+                return ids;
+
+            if (_refShowMigrated)
+            {
+                var only:Vector.<uint> = new Vector.<uint>();
+                for (var i:uint = 0; i < ids.length; i++)
+                {
+                    if (store.isMigrated(category, ids[i]))
+                        only.push(ids[i]);
+                }
+                return only;
+            }
+
+            if (!store.hasMigratedInCategory(category))
+                return ids;
+
+            var kept:Vector.<uint> = new Vector.<uint>();
+            for (i = 0; i < ids.length; i++)
+            {
+                if (!store.isMigrated(category, ids[i]))
+                    kept.push(ids[i]);
+            }
+            return kept;
+        }
+
+        private function unmarkMigratedCallback(ids:Array, category:String):void
+        {
+            if (!MigratedHideStore.getInstance().isBound)
+            {
+                Log.warn("No Dual pair bound for unmark migrated.");
+                return;
+            }
+            if (!ids || ids.length == 0 || !category)
+                return;
+            var removed:uint = MigratedHideStore.getInstance().unmarkMany(category, ids);
+            Log.info("Unmarked " + removed + " migrated " + category + " object(s).");
+            refreshRefThingListAfterMigrate(category, ids.length > 0 ? uint(ids[0]) : 0);
+        }
+
+        private function clearMigratedCallback():void
+        {
+            if (!MigratedHideStore.getInstance().isBound)
+            {
+                Log.warn("No Dual pair bound for clear migrated.");
+                return;
+            }
+            var cleared:uint = MigratedHideStore.getInstance().clearCurrentPair();
+            Log.info("Cleared " + cleared + " migrated hide(s) for current Dual pair.");
+            var cat:String = _refThingListCategory;
+            if (!cat)
+                cat = ThingCategory.ITEM;
+            refreshRefThingListAfterMigrate(cat, 0);
+        }
+
+        private function setRefShowMigratedCallback(show:Boolean):void
+        {
+            _refShowMigrated = show;
+            var cat:String = _refThingListCategory;
+            if (!cat)
+                cat = ThingCategory.ITEM;
+            refreshRefThingListAfterMigrate(cat, 0);
+        }
+
         private function sendRefThingList(selectedIds:Vector.<uint>, category:String, forceUpdate:Boolean = false):void
         {
             if (!_refThings || !_refThings.loaded)
@@ -4769,12 +4907,15 @@ package
             var navFirstId:int = int(first);
             var navLastId:int = int(last);
             var list:Vector.<ThingListItem> = new Vector.<ThingListItem>();
-            var useFiltered:Boolean = hideEmpty || _refThingListFilterMode != 0;
+            var store:MigratedHideStore = MigratedHideStore.getInstance();
+            var migratedFilterActive:Boolean = store.isBound && (store.hasMigratedInCategory(category) || _refShowMigrated);
+            var useFiltered:Boolean = hideEmpty || _refThingListFilterMode != 0 || migratedFilterActive;
 
             if (useFiltered)
             {
                 var filteredIds:Vector.<uint> = collectThingIds(_refThings, category, first, last, hideEmpty);
                 filteredIds = applyVisualIdFilter(filteredIds, _refThingListFilterMode, _refThingListFilterIds);
+                filteredIds = applyMigratedHideFilter(filteredIds, category);
                 if (filteredIds && filteredIds.length > 0)
                 {
                     navFirstId = int(filteredIds[0]);
@@ -5134,6 +5275,7 @@ package
             if (_refThings && _refThings.loaded && _refSprites && _refSprites.loaded)
             {
                 clearPendingReferenceParams();
+                bindMigratedHidePair();
                 sendRefClientInfo();
                 try
                 {
