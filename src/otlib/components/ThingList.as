@@ -696,7 +696,7 @@ package otlib.components
             setEnabled(ThingListEvent.CLEAR_MIGRATED, false);
             setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
             ThingRendererBase.setSwapWithIdPresent(menu, pokeMythDatEnabled);
-            setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled && !this.multipleSelected);
+            setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled);
 
             if (this.multipleSelected)
             {

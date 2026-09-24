@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="520"
+    height="460"
+    fontSize="11"
+    title="@Resource(key='swapWithIdBatchTitle', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import spark.components.HGroup;
+            import spark.components.Label;
+            import spark.components.NumericStepper;
+            import spark.components.VGroup;
+
+            import otlib.things.ItemSubCategory;
+            import otlib.things.ThingCategory;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _rows:Array = [];
+            private var _steppers:Array = [];
+            private var _sourceCategory:String;
+            private var _targetCategory:String;
+            private var _leafKeys:Vector.<String>;
+            private var _showLeafPicker:Boolean;
+
+            public function get detail():uint
+            {
+                return _detail;
+            }
+
+            public function get targetCategory():String
+            {
+                return _targetCategory;
+            }
+
+            /**
+             * items: Array of { category:String, id:uint }
+             * All rows are from the same source category (current category).
+             */
+            public function configure(items:Array, sourceCategory:String = null):void
+            {
+                _rows = items ? items.concat() : [];
+                _steppers = [];
+                if (sourceCategory && sourceCategory.length > 0)
+                    _sourceCategory = sourceCategory;
+                else if (_rows.length > 0)
+                    _sourceCategory = String(_rows[0].category);
+                else
+                    _sourceCategory = ThingCategory.ITEM;
+                _targetCategory = _sourceCategory;
+                _leafKeys = ThingCategory.familyLeafKeys(_sourceCategory);
+                _showLeafPicker = _leafKeys && _leafKeys.length > 1;
+                applyCategoryFields();
+                buildRows();
+            }
+
+            /**
+             * Returns Array of { sourceCategory, sourceId, targetCategory, targetId }
+             * including empty targetId rows (caller filters).
+             */
+            public function getMappings():Array
+            {
+                var destCat:String = _targetCategory ? _targetCategory : _sourceCategory;
+                var out:Array = [];
+                for (var i:int = 0; i < _rows.length; i++)
+                {
+                    var row:Object = _rows[i];
+                    var stepper:NumericStepper = _steppers[i] as NumericStepper;
+                    var dest:uint = stepper ? uint(stepper.value) : 0;
+                    out.push({
+                        sourceCategory: String(row.category),
+                        sourceId: uint(row.id),
+                        targetCategory: destCat,
+                        targetId: dest
+                    });
+                }
+                return out;
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                applyCategoryFields();
+                buildRows();
+            }
+
+            private function applyCategoryFields():void
+            {
+                if (leafRow)
+                {
+                    leafRow.visible = _showLeafPicker;
+                    leafRow.includeInLayout = _showLeafPicker;
+                }
+
+                if (_showLeafPicker && leafDropDown && _leafKeys)
+                {
+                    var labels:Array = [];
+                    var selected:int = 0;
+                    for (var i:int = 0; i < _leafKeys.length; i++)
+                    {
+                        labels.push(ThingCategory.breadcrumb(_leafKeys[i]));
+                        if (_leafKeys[i] == _sourceCategory)
+                            selected = i;
+                    }
+                    leafDropDown.dataProvider = new ArrayList(labels);
+                    leafDropDown.selectedIndex = selected;
+                }
+            }
+
+            private function buildRows():void
+            {
+                if (!rowsGroup)
+                    return;
+                rowsGroup.removeAllElements();
+                _steppers = [];
+
+                var header:HGroup = new HGroup();
+                header.percentWidth = 100;
+                header.verticalAlign = "middle";
+                header.gap = 8;
+                var h1:Label = new Label();
+                h1.text = resourceManager.getString("strings", "swapWithIdBatchOrigin");
+                h1.width = 220;
+                h1.setStyle("fontWeight", "bold");
+                var h2:Label = new Label();
+                h2.text = resourceManager.getString("strings", "swapWithIdBatchDest");
+                h2.setStyle("fontWeight", "bold");
+                header.addElement(h1);
+                header.addElement(h2);
+                rowsGroup.addElement(header);
+
+                for (var i:int = 0; i < _rows.length; i++)
+                {
+                    var row:Object = _rows[i];
+                    var line:HGroup = new HGroup();
+                    line.percentWidth = 100;
+                    line.verticalAlign = "middle";
+                    line.gap = 8;
+
+                    var origin:Label = new Label();
+                    origin.width = 220;
+                    origin.text = ThingCategory.breadcrumb(String(row.category)) + "  #" + uint(row.id);
+
+                    var stepper:NumericStepper = new NumericStepper();
+                    stepper.width = 120;
+                    stepper.minimum = 0;
+                    stepper.maximum = 65535;
+                    stepper.value = 0;
+                    _steppers.push(stepper);
+
+                    line.addElement(origin);
+                    line.addElement(stepper);
+                    rowsGroup.addElement(line);
+                }
+            }
+
+            protected function leafChangeHandler(event:Event):void
+            {
+                if (!_showLeafPicker || !leafDropDown || leafDropDown.selectedIndex < 0)
+                    return;
+                _targetCategory = _leafKeys[leafDropDown.selectedIndex];
+            }
+
+            protected function confirmButtonClickHandler(event:MouseEvent):void
+            {
+                if (!_showLeafPicker)
+                    _targetCategory = _sourceCategory;
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            protected function cancelButtonClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout padding="10" gap="10"/>
+    </mg:layout>
+
+    <s:Label width="100%" text="@Resource(key='swapWithIdBatchHint', bundle='strings')"/>
+
+    <s:HGroup id="leafRow" width="100%" verticalAlign="middle" visible="false" includeInLayout="false">
+        <s:Label text="@Resource(key='swapWithIdBatchDestCategory', bundle='strings')" fontWeight="bold"/>
+        <s:DropDownList id="leafDropDown"
+            width="100%"
+            maxHeight="{ItemSubCategory.DROPDOWN_MAX_HEIGHT}"
+            open="ItemSubCategory.applyOpenListHeight(leafDropDown)"
+            change="leafChangeHandler(event)"/>
+    </s:HGroup>
+
+    <s:Scroller width="100%" height="100%" minHeight="180">
+        <s:VGroup id="rowsGroup" width="100%" gap="6"/>
+    </s:Scroller>
+
+    <s:HGroup width="100%" horizontalAlign="right" gap="8">
+        <s:Button id="confirmButton"
+            label="@Resource(key='ok', bundle='strings')"
+            click="confirmButtonClickHandler(event)"/>
+        <s:Button id="cancelButton"
+            label="@Resource(key='cancel', bundle='strings')"
+            click="cancelButtonClickHandler(event)"/>
+    </s:HGroup>
+</mg:TitleWindow>

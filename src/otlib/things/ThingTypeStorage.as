@@ -570,6 +570,162 @@ package otlib.things
             return new ChangeResult().update([moved], true);
         }
 
+
+        /**
+         * Apply several swap/move mappings as one simultaneous permutation.
+         * Occupied dest not in the source set swaps into that source (single-swap semantics).
+         * Chains/cycles (e.g. A<->B) resolve via snapshots, not sequential swaps.
+         * Parallel vectors must share length; caller pre-filters empty/duplicate dests.
+         */
+        public function swapOrMoveThingsBatch(sourceCategories:Array,
+                sourceIds:Vector.<uint>,
+                targetCategories:Array,
+                targetIds:Vector.<uint>):ChangeResult
+        {
+            if (!sourceCategories || !sourceIds || !targetCategories || !targetIds)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+
+            var n:int = sourceIds.length;
+            if (sourceCategories.length != n || targetCategories.length != n || targetIds.length != n)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+            if (n == 0)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdBatchNothing"));
+
+            var i:int;
+            var sourceKeys:Object = {};
+            var destKeys:Object = {};
+            var mappings:Array = [];
+
+            for (i = 0; i < n; i++)
+            {
+                var sCat:String = String(sourceCategories[i]);
+                var tCat:String = String(targetCategories[i]);
+                var sId:uint = sourceIds[i];
+                var tId:uint = targetIds[i];
+
+                if (!ThingCategory.getCategory(sCat) || !ThingCategory.getCategory(tCat))
+                    return new ChangeResult().update(null, false, Resources.getString("invalidCategory"));
+                if (!ThingCategory.sameFamily(sCat, tCat))
+                    return new ChangeResult().update(null, false, Resources.getString("swapWithIdCrossFamily"));
+                if (sId == 0 || tId == 0)
+                    return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+                if (sCat == tCat && sId == tId)
+                    return new ChangeResult().update(null, false, Resources.getString("swapWithIdSameSlot"));
+                if (sId < ThingCategory.getMinId(sCat) || tId < ThingCategory.getMinId(tCat))
+                    return new ChangeResult().update(null, false, Resources.getString("swapWithIdInvalidId"));
+
+                var sourceThing:ThingType = getThingType(sId, sCat);
+                if (!sourceThing || sourceThing.isEmpty())
+                    return new ChangeResult().update(null, false, Resources.getString(
+                            "thingNotFound",
+                            Resources.getString(sCat),
+                            sId));
+
+                var sKey:String = sCat + ":" + sId;
+                var tKey:String = tCat + ":" + tId;
+                if (sourceKeys[sKey])
+                    continue;
+                sourceKeys[sKey] = true;
+                destKeys[tKey] = true;
+                mappings.push({ sCat: sCat, sId: sId, tCat: tCat, tId: tId, sKey: sKey, tKey: tKey });
+            }
+
+            if (mappings.length == 0)
+                return new ChangeResult().update(null, false, Resources.getString("swapWithIdBatchNothing"));
+
+            var oldClones:Object = {};
+            var oldExisted:Object = {};
+            var oldCounts:Object = {};
+            var involved:Object = {};
+
+            for (i = 0; i < mappings.length; i++)
+            {
+                involved[mappings[i].sKey] = { category: mappings[i].sCat, id: mappings[i].sId };
+                involved[mappings[i].tKey] = { category: mappings[i].tCat, id: mappings[i].tId };
+            }
+
+            for (var ik:String in involved)
+            {
+                var slot:Object = involved[ik];
+                var cat:String = String(slot.category);
+                var id:uint = uint(slot.id);
+                var existing:ThingType = getThingType(id, cat);
+                oldExisted[ik] = existing != null;
+                oldClones[ik] = existing ? existing.clone() : null;
+                if (oldCounts[cat] === undefined)
+                    oldCounts[cat] = getCategoryCount(cat);
+            }
+
+            var frameGroups:Boolean = _currentFeatures ? _currentFeatures.frameGroups : false;
+            var newClones:Object = {};
+
+            for (i = 0; i < mappings.length; i++)
+            {
+                var m:Object = mappings[i];
+                var moving:ThingType = ThingType(oldClones[m.sKey]).clone();
+                newClones[m.tKey] = moving;
+            }
+
+            for (i = 0; i < mappings.length; i++)
+            {
+                m = mappings[i];
+                if (newClones[m.sKey] !== undefined)
+                    continue;
+
+                var destOld:ThingType = oldClones[m.tKey] as ThingType;
+                var destOccupied:Boolean = destOld != null && !destOld.isEmpty();
+                if (destOccupied && !sourceKeys[m.tKey])
+                    newClones[m.sKey] = destOld.clone();
+                else
+                {
+                    newClones[m.sKey] = ThingType.create(
+                            uint(m.sId),
+                            String(m.sCat),
+                            frameGroups,
+                            _settings.getDefaultDuration(String(m.sCat)));
+                }
+            }
+
+            var undoSlots:Array = [];
+            for (ik in involved)
+            {
+                slot = involved[ik];
+                undoSlots.push({
+                    category: String(slot.category),
+                    id: uint(slot.id),
+                    clone: oldClones[ik],
+                    existed: Boolean(oldExisted[ik]),
+                    count: uint(oldCounts[String(slot.category)])
+                });
+            }
+            _swapUndo = { batch: true, slots: undoSlots };
+
+            for (ik in newClones)
+            {
+                slot = involved[ik];
+                var place:ThingType = ThingType(newClones[ik]);
+                var placed:ChangeResult = internalReplaceThing(
+                        place,
+                        String(slot.category),
+                        uint(slot.id),
+                        CHANGE_RESULT_HELPER);
+                if (!placed.done)
+                    return new ChangeResult().update(null, false, placed.message);
+            }
+
+            _changed = true;
+            if (hasEventListener(StorageEvent.CHANGE))
+                dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+
+            var movedList:Array = [];
+            for (i = 0; i < mappings.length; i++)
+            {
+                m = mappings[i];
+                movedList.push(getThingType(uint(m.tId), String(m.tCat)));
+            }
+            return new ChangeResult().update(movedList, true);
+        }
+
         public function get hasSwapOrMoveUndo():Boolean
         {
             return _swapUndo != null;
@@ -582,6 +738,42 @@ package otlib.things
 
             var rec:Object = _swapUndo;
             _swapUndo = null;
+
+            if (rec.batch)
+            {
+                var slots:Array = rec.slots as Array;
+                if (!slots || slots.length == 0)
+                    return new ChangeResult().update(null, false, Resources.getString("swapWithIdNothingToUndo"));
+
+                var firstCat:String = String(slots[0].category);
+                var firstId:uint = uint(slots[0].id);
+                for (var si:int = 0; si < slots.length; si++)
+                {
+                    var slotRec:Object = slots[si];
+                    var slotCat:String = String(slotRec.category);
+                    var slotId:uint = uint(slotRec.id);
+                    if (slotRec.clone)
+                    {
+                        var restoredBatch:ChangeResult = internalReplaceThing(
+                                ThingType(slotRec.clone),
+                                slotCat,
+                                slotId,
+                                CHANGE_RESULT_HELPER);
+                        if (!restoredBatch.done)
+                            return new ChangeResult().update(null, false, restoredBatch.message);
+                    }
+                    else
+                    {
+                        restoreMissingSlot(slotCat, slotId, uint(slotRec.count), Boolean(slotRec.existed));
+                    }
+                }
+
+                _changed = true;
+                if (hasEventListener(StorageEvent.CHANGE))
+                    dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+
+                return new ChangeResult().update([getThingType(firstId, firstCat)], true);
+            }
 
             var restored:ChangeResult = internalReplaceThing(
                     ThingType(rec.sourceClone),
@@ -612,7 +804,6 @@ package otlib.things
 
             return new ChangeResult().update([getThingType(uint(rec.sourceId), String(rec.sourceCategory))], true);
         }
-
         private function restoreMissingSlot(category:String, id:uint, previousCount:uint, existed:Boolean):void
         {
             var dict:Dictionary = getCategoryDictionary(category);

@@ -130,6 +130,7 @@ THE SOFTWARE.
             import ob.commands.sprites.SetSpriteListCommand;
             import ob.commands.things.ChangeThingCategoryCommand;
             import ob.commands.things.SwapOrMoveThingCommand;
+            import ob.commands.things.SwapOrMoveThingsBatchCommand;
             import ob.commands.things.UndoSwapOrMoveThingCommand;
             import ob.commands.things.SwapOrMoveThingDoneCommand;
             import ob.commands.things.DuplicateThingCommand;
@@ -211,6 +212,8 @@ THE SOFTWARE.
             import otlib.components.ThingList;
             import ob.components.ChangeCategoryWindow;
             import ob.components.SwapWithIdWindow;
+            import ob.components.BatchSwapWithIdWindow;
+            import otlib.components.QuantityPromptWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
             import otlib.core.PokeMythContract;
@@ -289,6 +292,8 @@ THE SOFTWARE.
             private var _bulkEditWindow:BulkEditWindow;
             private var _changeCategoryWindow:ChangeCategoryWindow;
             private var _swapWithIdWindow:SwapWithIdWindow;
+            private var _batchSwapWithIdWindow:BatchSwapWithIdWindow;
+            private var _createThingsPrompt:QuantityPromptWindow;
             private var _autosave:Boolean;
             private var _autosaveChanged:Boolean;
             private var _showPreviewPanel:Boolean = true;
@@ -3902,22 +3907,58 @@ THE SOFTWARE.
             
             protected function newThingHandler(event:Event):void
             {
-                if (clientLoaded)
+                if (!clientLoaded)
+                    return;
+                if (_settings && _settings.hideEmptyObjects)
                 {
-                    if (_settings && _settings.hideEmptyObjects)
-                    {
-                        Alert.show("Cannot create new object while 'Hide Empty Objects' filter is enabled.\n\nThe new object would be empty and immediately hidden.\n\nDisable the filter first, then create the object.",
-                                "Filter Active",
-                                Alert.OK);
-                        return;
-                    }
-            
-                    var cat:String = resolveWorkingCategory();
-                    if (cat)
-                        sendCommand(new NewThingCommand(cat));
+                    Alert.show("Cannot create new object while 'Hide Empty Objects' filter is enabled.\n\nThe new object would be empty and immediately hidden.\n\nDisable the filter first, then create the object.",
+                            "Filter Active",
+                            Alert.OK);
+                    return;
                 }
+
+                var cat:String = resolveWorkingCategory();
+                if (!cat)
+                    return;
+
+                if (_createThingsPrompt)
+                {
+                    _createThingsPrompt.removeEventListener(Event.CLOSE, createThingsPromptCloseHandler);
+                    _createThingsPrompt = null;
+                }
+                _createThingsPrompt = new QuantityPromptWindow();
+                _createThingsPrompt.configure(
+                        resourceManager.getString("strings", "createThingsTitle"),
+                        resourceManager.getString("strings", "createThingsMessage"),
+                        1,
+                        999999,
+                        1);
+                _createThingsPrompt.addEventListener(Event.CLOSE, createThingsPromptCloseHandler);
+                _createThingsPrompt.open(this);
             }
-            
+
+            private function createThingsPromptCloseHandler(event:Event):void
+            {
+                var win:QuantityPromptWindow = _createThingsPrompt;
+                if (win)
+                    win.removeEventListener(Event.CLOSE, createThingsPromptCloseHandler);
+                _createThingsPrompt = null;
+                if (!win || win.detail != DialogDetail.OK)
+                    return;
+                var qty:uint = win.quantity;
+                if (qty < 1)
+                {
+                    Alert.show(
+                            resourceManager.getString("strings", "createThingsInvalid"),
+                            resourceManager.getString("strings", "error"),
+                            Alert.OK, this);
+                    return;
+                }
+                var cat:String = resolveWorkingCategory();
+                if (cat)
+                    sendCommand(new NewThingCommand(cat, 0, qty));
+            }
+
             protected function removeThingHandler(event:Event):void
             {
                 if (clientLoaded)
@@ -4169,8 +4210,15 @@ THE SOFTWARE.
                     return;
                 }
                 var src:ThingList = resolveThingListSource(event);
-                if (!src || src.multipleSelected)
+                if (!src)
                     return;
+
+                if (src.multipleSelected)
+                {
+                    openBatchSwapWithId(src);
+                    return;
+                }
+
                 var thing:ThingType = src.selectedThing;
                 if (!thing)
                     return;
@@ -4190,6 +4238,139 @@ THE SOFTWARE.
                 _swapWithIdWindow.addEventListener(Event.CLOSE, swapWithIdCloseHandler);
                 _swapWithIdWindow.open(this);
                 swapWithIdTargetChangedHandler(null);
+            }
+
+            private function openBatchSwapWithId(src:ThingList):void
+            {
+                var things:Vector.<ThingType> = src.selectedThings;
+                if (!things || things.length == 0)
+                    return;
+                var items:Array = [];
+                var workingCat:String = resolveWorkingCategory();
+                for (var i:int = 0; i < things.length; i++)
+                {
+                    var t:ThingType = things[i];
+                    if (!t || t.isEmpty())
+                        continue;
+                    items.push({
+                        category: t.category ? t.category : workingCat,
+                        id: t.id
+                    });
+                }
+                if (items.length == 0)
+                    return;
+
+                if (_batchSwapWithIdWindow)
+                {
+                    _batchSwapWithIdWindow.removeEventListener(Event.CLOSE, batchSwapWithIdCloseHandler);
+                    _batchSwapWithIdWindow = null;
+                }
+                _batchSwapWithIdWindow = new BatchSwapWithIdWindow();
+                _batchSwapWithIdWindow.configure(items, workingCat);
+                _batchSwapWithIdWindow.addEventListener(Event.CLOSE, batchSwapWithIdCloseHandler);
+                _batchSwapWithIdWindow.open(this);
+            }
+
+            private function batchSwapWithIdCloseHandler(event:Event):void
+            {
+                var win:BatchSwapWithIdWindow = _batchSwapWithIdWindow;
+                if (win)
+                    win.removeEventListener(Event.CLOSE, batchSwapWithIdCloseHandler);
+                _batchSwapWithIdWindow = null;
+                if (!win || win.detail != DialogDetail.OK)
+                    return;
+
+                var mappings:Array = win.getMappings();
+                if (!mappings || mappings.length == 0)
+                    return;
+
+                var sourceCategories:Array = [];
+                var sourceIds:Vector.<uint> = new Vector.<uint>();
+                var targetCategories:Array = [];
+                var targetIds:Vector.<uint> = new Vector.<uint>();
+                var seenDest:Object = {};
+                var emptySkipped:uint = 0;
+                var dupSkipped:uint = 0;
+                var dupIds:Object = {};
+                var warnings:Array = [];
+
+                for (var i:int = 0; i < mappings.length; i++)
+                {
+                    var m:Object = mappings[i];
+                    var dest:uint = uint(m.targetId);
+                    if (dest == 0)
+                    {
+                        emptySkipped++;
+                        continue;
+                    }
+                    var destKey:String = String(m.targetCategory) + ":" + dest;
+                    if (seenDest[destKey])
+                    {
+                        dupSkipped++;
+                        if (dupIds[dest] === undefined)
+                            dupIds[dest] = 0;
+                        dupIds[dest] = uint(dupIds[dest]) + 1;
+                        continue;
+                    }
+                    if (String(m.sourceCategory) == String(m.targetCategory) && uint(m.sourceId) == dest)
+                        continue;
+                    seenDest[destKey] = true;
+                    sourceCategories.push(String(m.sourceCategory));
+                    sourceIds.push(uint(m.sourceId));
+                    targetCategories.push(String(m.targetCategory));
+                    targetIds.push(dest);
+                }
+
+                if (emptySkipped > 0)
+                {
+                    warnings.push(resourceManager.getString(
+                            "strings", "swapWithIdBatchEmptySkipped", [emptySkipped]));
+                }
+                if (dupSkipped > 0)
+                {
+                    for (var dk:String in dupIds)
+                    {
+                        warnings.push(resourceManager.getString(
+                                "strings", "swapWithIdBatchDupWarn",
+                                [dk, uint(dupIds[dk])]));
+                    }
+                }
+
+                if (sourceIds.length == 0)
+                {
+                    var msg:String = resourceManager.getString("strings", "swapWithIdBatchNothing");
+                    if (warnings.length > 0)
+                        msg += "\n" + warnings.join("\n");
+                    Alert.show(msg, resourceManager.getString("strings", "warning"), Alert.OK, this);
+                    return;
+                }
+
+                for (i = 0; i < targetIds.length; i++)
+                {
+                    if (!ThingCategory.sameFamily(String(sourceCategories[i]), String(targetCategories[i])))
+                    {
+                        Alert.show(
+                                resourceManager.getString("strings", "swapWithIdCrossFamily"),
+                                resourceManager.getString("strings", "error"),
+                                Alert.OK, this);
+                        return;
+                    }
+                    rememberSwapRecent(String(targetCategories[i]), targetIds[i]);
+                }
+
+                sendCommand(new SwapOrMoveThingsBatchCommand(
+                        sourceCategories, sourceIds, targetCategories, targetIds));
+                // Stay on source category; worker done-callback refreshes selection there.
+
+                if (warnings.length > 0)
+                {
+                    Alert.show(
+                            resourceManager.getString(
+                                    "strings", "swapWithIdBatchPartial",
+                                    [sourceIds.length, warnings.join(" | ")]),
+                            resourceManager.getString("strings", "warning"),
+                            Alert.OK, this);
+                }
             }
 
             private function swapWithIdCloseHandler(event:Event):void
@@ -4213,7 +4394,7 @@ THE SOFTWARE.
                     {
                         rememberSwapRecent(targetCategory, targetId);
                         sendCommand(new SwapOrMoveThingCommand(sourceCategory, sourceId, targetCategory, targetId));
-                        selectCategoryTab(targetCategory);
+                        // Stay on source category; worker done-callback refreshes selection there.
                     }
                 }
                 _swapWithIdWindow = null;

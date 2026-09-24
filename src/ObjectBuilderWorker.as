@@ -87,6 +87,7 @@ package
     import ob.commands.sprites.SetSpriteListCommand;
     import ob.commands.things.ChangeThingCategoryCommand;
     import ob.commands.things.SwapOrMoveThingCommand;
+    import ob.commands.things.SwapOrMoveThingsBatchCommand;
     import ob.commands.things.UndoSwapOrMoveThingCommand;
     import ob.commands.things.SwapOrMoveThingDoneCommand;
     import ob.commands.things.DuplicateThingCommand;
@@ -409,6 +410,7 @@ package
             _communicator.registerCallback(DuplicateThingCommand, duplicateThingCallback);
             _communicator.registerCallback(ChangeThingCategoryCommand, changeThingCategoryCallback);
             _communicator.registerCallback(SwapOrMoveThingCommand, swapOrMoveThingCallback);
+            _communicator.registerCallback(SwapOrMoveThingsBatchCommand, swapOrMoveThingsBatchCallback);
             _communicator.registerCallback(UndoSwapOrMoveThingCommand, undoSwapOrMoveThingCallback);
             _communicator.registerCallback(BulkUpdateThingsCommand, bulkUpdateThingsCallback);
             _communicator.registerCallback(MigrateReplaceCommand, migrateReplaceCallback);
@@ -791,7 +793,7 @@ package
                 return;
             }
 
-            // If DAT failed via ErrorEvent, storage is not loaded — stop before SPR.
+            // If DAT failed via ErrorEvent, storage is not loaded â€” stop before SPR.
             // If a retry handler already finished DAT+SPR, do not load SPR again.
             if (!_refThings || !_refThings.loaded)
                 return;
@@ -886,7 +888,7 @@ package
                     _refFeatures = LegacyVersionMigration.featuresForLegacy(_refVersion.value);
             }
 
-            Log.info("Client 1 (Referência) resolved version=" + _refVersion.valueStr
+            Log.info("Client 1 (ReferÃªncia) resolved version=" + _refVersion.valueStr
                     + " extended=" + _refFeatures.extended
                     + " improvedAnimations=" + _refFeatures.improvedAnimations
                     + " frameGroups=" + _refFeatures.frameGroups
@@ -1099,7 +1101,7 @@ package
                     return;
                 }
 
-                // 3/3 Server items — only when user explicitly opts in
+                // 3/3 Server items â€” only when user explicitly opts in
                 if (saveServerItems && otbLoaded && _items && _items.loaded)
                 {
                     var validationError:String = _items.validateServerIds();
@@ -1569,7 +1571,7 @@ package
                 }
 
                 // Always refresh by the NEW client id + this Server ID.
-                // Shared placeholder CIDs (many SID → 100) make getItemByClientId ambiguous.
+                // Shared placeholder CIDs (many SID â†’ 100) make getItemByClientId ambiguous.
                 var viewClientId:uint = (updated && updated.clientId > 0)
                         ? updated.clientId
                         : (data.clientId > 0 ? data.clientId : refreshClientId);
@@ -1704,43 +1706,61 @@ package
             }
         }
 
-        private function newThingCallback(category:String, targetId:uint = 0):void
+        private function newThingCallback(category:String, targetId:uint = 0, count:uint = 1):void
         {
             if (!ThingCategory.getCategory(category))
             {
                 throw new Error(Resources.getString("invalidCategory"));
             }
 
-            var thing:ThingType = ThingType.create(0, category, _features.frameGroups, _settings.getDefaultDuration(category));
-            var result:ChangeResult = targetId > 0
-                    ? _things.addThingAt(thing, category, targetId)
-                    : _things.addThing(thing, category);
-            if (!result.done)
+            if (count < 1)
+                count = 1;
+
+            var createdIds:Vector.<uint> = new Vector.<uint>();
+            var firstId:uint = 0;
+            var lastId:uint = 0;
+            var i:uint;
+            for (i = 0; i < count; i++)
             {
-                Log.error(result.message);
-                return;
+                var thing:ThingType = ThingType.create(0, category, _features.frameGroups, _settings.getDefaultDuration(category));
+                var result:ChangeResult = (i == 0 && targetId > 0)
+                        ? _things.addThingAt(thing, category, targetId)
+                        : _things.addThing(thing, category);
+                if (!result.done)
+                {
+                    Log.error(result.message);
+                    if (createdIds.length == 0)
+                        return;
+                    break;
+                }
+                // New empties stay unbound: never invent ServerID/OTB on create.
+                createdIds.push(thing.id);
+                if (firstId == 0)
+                    firstId = thing.id;
+                lastId = thing.id;
             }
 
-            // ============================================================================
-            // Sync with OTB
-            syncOrCreateItem(thing.id, category);
+            if (createdIds.length == 0)
+                return;
 
-            // ============================================================================
-            // Send changes
             sendClientInfo();
+            sendCommand(new SetCreatedThingIdsCommand(createdIds, category));
+            getThingCallback(lastId, category);
+            setSelectedThingIds(createdIds, category);
 
-            // Send thing to preview.
-            sendCommand(new SetCreatedThingIdsCommand(Vector.<uint>([thing.id]), category));
-            getThingCallback(thing.id, category);
-            setSelectedThingIds(Vector.<uint>([thing.id]), category);
-
-            // Send message to log.
-            var message:String = Resources.getString(
-                    "logAdded",
-                    toLocale(category),
-                    thing.id);
-
-            Log.info(message);
+            if (createdIds.length == 1)
+            {
+                Log.info(Resources.getString("logAdded", toLocale(category), lastId));
+            }
+            else
+            {
+                Log.info(Resources.getString(
+                        "logAddedMultiple",
+                        createdIds.length,
+                        toLocale(category),
+                        firstId,
+                        lastId));
+            }
         }
 
         private function updateThingCallback(thingData:ThingData, replaceSprites:Boolean):void
@@ -1864,7 +1884,7 @@ package
                 setSelectedSpriteIds(spritesIds);
             }
 
-            // Sync flags on existing OTB only — never invent a ServerID for an unbound Thing.
+            // Sync flags on existing OTB only â€” never invent a ServerID for an unbound Thing.
             syncExistingOtbForThing(thing.id, thingData.category);
 
             // Sync XML attributes to ServerItem (from Attributes tab edits)
@@ -2143,7 +2163,7 @@ package
 
             var category:String = list[0].thing.category;
 
-            // Replace updates existing Things — do not create OTB for unbound looks.
+            // Replace updates existing Things â€” do not create OTB for unbound looks.
             syncExistingOtbForThings(thingsIds, category);
 
             // Now send updated list to UI
@@ -2548,7 +2568,7 @@ package
                     }
                     else
                     {
-                        // No source ServerItem (rare — e.g. duplicating an item that was
+                        // No source ServerItem (rare â€” e.g. duplicating an item that was
                         // added via New Thing while syncOtbOnAdd was off). Force-create
                         // a fresh ServerItem from the new ThingType. This honors the user's
                         // explicit opt-in (`duplicateCopiesServerItem`) and bypasses the
@@ -2568,7 +2588,7 @@ package
             }
             else
             {
-                // Setting OFF or non-ITEM/no OTB — legacy sync (creates fresh from DAT
+                // Setting OFF or non-ITEM/no OTB â€” legacy sync (creates fresh from DAT
                 // when syncOtbOnAdd allows; no-op for non-ITEM categories).
                 syncItemsHelper(thingIds, category);
             }
@@ -2852,12 +2872,103 @@ package
                 applyOtbLooks(sourceSnaps, targetCategory, targetId, remapped);
                 applyOtbLooks(targetSnaps, sourceCategory, sourceId, remapped);
 
+                // Stay on source category after Trocar (do not jump to destination).
                 finishSwapOrMove(
-                        targetCategory,
-                        targetId,
+                        sourceCategory,
+                        sourceId,
                         remapped,
                         swapped ? "swapWithIdSwapped" : "swapWithIdMoved",
                         [sourceCategory, sourceId, targetCategory, targetId]);
+            }
+            catch (error:Error)
+            {
+                Log.error(error.message);
+                if (error.getStackTrace())
+                    Log.error(error.getStackTrace());
+            }
+        }
+
+
+        private function swapOrMoveThingsBatchCallback(sourceCategories:Array,
+                sourceIds:Vector.<uint>,
+                targetCategories:Array,
+                targetIds:Vector.<uint>):void
+        {
+            try
+            {
+                if (!clientLoaded || !_things)
+                    return;
+                if (!ClientVersion.isPokeMythDatSignature(_things.signature))
+                {
+                    Log.error(Resources.getString("swapWithIdClassicBlocked"));
+                    return;
+                }
+                if (!sourceIds || sourceIds.length == 0)
+                {
+                    Log.error(Resources.getString("swapWithIdBatchNothing"));
+                    return;
+                }
+
+                var n:int = sourceIds.length;
+                var i:int;
+                var preSnaps:Object = {};
+                var sourceKeySet:Object = {};
+                for (i = 0; i < n; i++)
+                {
+                    var sCat:String = String(sourceCategories[i]);
+                    var tCat:String = String(targetCategories[i]);
+                    var sId:uint = sourceIds[i];
+                    var tId:uint = targetIds[i];
+                    var sKey:String = sCat + ":" + sId;
+                    var tKey:String = tCat + ":" + tId;
+                    sourceKeySet[sKey] = true;
+                    if (!preSnaps[sKey])
+                        preSnaps[sKey] = snapshotOtbLooks(sCat, sId);
+                    if (!preSnaps[tKey])
+                        preSnaps[tKey] = snapshotOtbLooks(tCat, tId);
+                }
+
+                var undoSnaps:Array = [];
+                for (var pk:String in preSnaps)
+                {
+                    var arr:Array = preSnaps[pk] as Array;
+                    if (arr && arr.length > 0)
+                        undoSnaps = undoSnaps.concat(arr);
+                }
+                _otbSwapUndo = undoSnaps;
+
+                var result:ChangeResult = _things.swapOrMoveThingsBatch(
+                        sourceCategories, sourceIds, targetCategories, targetIds);
+                if (!result.done)
+                {
+                    _otbSwapUndo = null;
+                    Log.error(result.message);
+                    return;
+                }
+
+                var remapped:Vector.<uint> = new Vector.<uint>();
+                for (i = 0; i < n; i++)
+                {
+                    sCat = String(sourceCategories[i]);
+                    tCat = String(targetCategories[i]);
+                    sId = sourceIds[i];
+                    tId = targetIds[i];
+                    sKey = sCat + ":" + sId;
+                    tKey = tCat + ":" + tId;
+                    applyOtbLooks(preSnaps[sKey] as Array, tCat, tId, remapped);
+                    if (!sourceKeySet[tKey])
+                        applyOtbLooks(preSnaps[tKey] as Array, sCat, sId, remapped);
+                }
+
+                // Stay on source category after batch Trocar.
+                var selectCat:String = String(sourceCategories[0]);
+                var selectId:uint = sourceIds[0];
+                finishSwapOrMove(
+                        selectCat,
+                        selectId,
+                        remapped,
+                        "swapWithIdBatchDone",
+                        [n, "", "", ""]);
             }
             catch (error:Error)
             {
@@ -3309,7 +3420,7 @@ package
                         var targetItem:ServerItem = _items.getItemByLook(category, targetId);
                         if (sourceItem && targetItem)
                         {
-                            // Deep copy — handles nested Canary-style <attribute> dictionaries
+                            // Deep copy â€” handles nested Canary-style <attribute> dictionaries
                             // without shared references between source and target.
                             targetItem.copyXmlAttributesFrom(sourceItem);
                             _items.invalidate();
@@ -3574,7 +3685,7 @@ package
                 sendClientInfo();
                 setSelectedThingIds(Vector.<uint>([destId]), destCategory, true);
                 Log.info("Migrated " + sourceCategory + " " + sourceId +
-                        " → replaced " + destCategory + " " + destId);
+                        " â†’ replaced " + destCategory + " " + destId);
             }
             catch (error:Error)
             {
@@ -5299,7 +5410,7 @@ package
                 _refImprovedAnimRetried = true;
                 _refFeatures = _refFeatures.clone();
                 _refFeatures.improvedAnimations = !_refFeatures.improvedAnimations;
-                Log.info("Retrying Client 1 (Referência) DAT with improvedAnimations="
+                Log.info("Retrying Client 1 (ReferÃªncia) DAT with improvedAnimations="
                         + _refFeatures.improvedAnimations + "...");
                 retryReferenceDatLoad("Loading Reference DAT (improvedAnimations probe)");
                 return;
@@ -5310,7 +5421,7 @@ package
                 _refExtendedRetried = true;
                 _refFeatures = _refFeatures.clone();
                 _refFeatures.extended = !_refFeatures.extended;
-                Log.info("Retrying Client 1 (Referência) DAT with extended="
+                Log.info("Retrying Client 1 (ReferÃªncia) DAT with extended="
                         + _refFeatures.extended + "...");
                 retryReferenceDatLoad("Loading Reference DAT (extended probe)");
                 return;
@@ -5325,7 +5436,7 @@ package
                 var preserveTransparency:Boolean = _refFeatures ? _refFeatures.transparency : false;
                 _refFeatures = LegacyVersionMigration.featuresForLegacy(_refVersion.value);
                 _refFeatures.transparency = preserveTransparency;
-                Log.info("Retrying Client 1 (Referência) DAT with featuresForLegacy("
+                Log.info("Retrying Client 1 (ReferÃªncia) DAT with featuresForLegacy("
                         + _refVersion.value + ")...");
                 retryReferenceDatLoad("Loading Reference DAT (legacy features retry)");
                 return;
