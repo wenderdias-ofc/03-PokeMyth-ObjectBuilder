@@ -43,13 +43,14 @@ package otlib.things
         public static const CLASSIC_MISSILES_COUNT:uint = 10;
 
         // --------------------------------------------------------------------------
-        // STATIC — Native PokeMyth 333: signature + 68 category counts = 140 bytes
-        // Wire order 0–67 is CategoryRegistry.pokemyth333() (UI tree leaf order).
-        // Previous 65-section catalogs: signature + 65 counts = 134 bytes (one-shot migrate).
+        // STATIC — Native PokeMyth 333: signature + 74 category counts = 152 bytes
+        // Wire order 0–73 is CategoryRegistry.pokemyth333() (UI tree leaf order).
+        // Previous 68-section catalogs: signature + 68 counts = 140 bytes (one-shot migrate).
         // --------------------------------------------------------------------------
 
         public static const SIGNATURE:uint = 0;
-        public static const HEADER_SIZE:uint = 140;
-        public static const LEGACY65_HEADER_SIZE:uint = 134;
+        public static const HEADER_SIZE:uint = 152;
+        public static const PREVIOUS68_HEADER_SIZE:uint = 140;
+        public static const LEGACY65_HEADER_SIZE:uint = PREVIOUS68_HEADER_SIZE;
     }
 }

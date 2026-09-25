@@ -82,6 +82,12 @@ EXPECTED = [
     "effectPokeball",
     "missile",
     "missilePokeball",
+    "pokemonLoots",
+    "economy",
+    "berries",
+    "pokemonItems",
+    "floorBorders",
+    "structures",
 ]
 
 
@@ -91,23 +97,23 @@ def fail(msg: str) -> None:
 
 
 def main() -> None:
-    if len(EXPECTED) != 68:
-        fail(f"EXPECTED length {len(EXPECTED)} != 68")
+    if len(EXPECTED) != 74:
+        fail(f"EXPECTED length {len(EXPECTED)} != 74")
 
     text = REGISTRY.read_text(encoding="utf-8")
     defs = re.findall(
         r"def\((\d+),\s*ThingCategory\.([A-Z0-9_]+)",
         text,
     )
-    # First 68 def() in pokemyth333() — skip classic4 by stopping at 67.
+    # First 74 def() in pokemyth333() — skip classic4 by stopping at 67.
     native = []
     for sid, const in defs:
         i = int(sid)
         if i == 0 and native:
             break
         native.append((i, const))
-    if len(native) != 68:
-        fail(f"parsed {len(native)} native def() rows, expected 68")
+    if len(native) != 74:
+        fail(f"parsed {len(native)} native def() rows, expected 74")
     for i, (sid, const) in enumerate(native):
         if sid != i:
             fail(f"def id {sid} out of order at index {i}")
@@ -122,14 +128,14 @@ def main() -> None:
             fail(f"docs/DAT_WIRE.md missing `{key}`")
 
     client = CLIENT.read_text(encoding="utf-8")
-    if "0x504D4433" not in client or "DAT_SECTION_COUNT:uint = 68" not in client:
+    if "0x504D4A33" not in client or "DAT_SECTION_COUNT:uint = 74" not in client:
         fail("ClientVersion native signature/count mismatch")
 
     header = (ROOT / "src/otlib/things/MetadataFilePosition.as").read_text(encoding="utf-8")
-    if "HEADER_SIZE:uint = 140" not in header:
-        fail("HEADER_SIZE must be 140 (4 + 68*2)")
+    if "HEADER_SIZE:uint = 152" not in header:
+        fail("HEADER_SIZE must be 152 (4 + 74*2)")
 
-    print("OK: 68 sections, signature 0x504D4433, registry/docs/verify aligned")
+    print("OK: 74 sections, signature 0x504D4A33, registry/docs/verify aligned")
 
 
 if __name__ == "__main__":

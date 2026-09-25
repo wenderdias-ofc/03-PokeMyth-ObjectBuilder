@@ -1,5 +1,5 @@
 /*
-*  Local check that CategoryRegistry native leaves match the locked 68-section wire.
+*  Local check that CategoryRegistry native leaves match the locked 74-section wire.
 *  Run via tools/verify_dat_wire.py (source parse) or call DatWireVerify.errors().
 */
 
@@ -14,8 +14,8 @@ package otlib.things
             throw new AbstractClassError(DatWireVerify);
         }
 
-        public static const NATIVE_SIGNATURE:uint = 0x504D4433;
-        public static const NATIVE_SECTION_COUNT:uint = 68;
+        public static const NATIVE_SIGNATURE:uint = 0x504D4A33;
+        public static const NATIVE_SECTION_COUNT:uint = 74;
 
         public static const EXPECTED_KEYS:Array = [
             "item", "pokeball", "evolveStone", "evolveStoneShiny", "megaStone",
@@ -36,7 +36,9 @@ package otlib.things
             "pokemonAddon", "pokemonAddonShiny", "pokemonAddonMega", "pokemonAddonAlolan",
             "pokemonAddonGalarian", "pokemonAddonHisuian", "pokemonAddonPaldean", "pokemonAddonOriginal",
             "pokemonFly", "pokemonSurf", "pokemonRide", "pokemonCombat",
-            "visualEffect", "effectPokeball", "missile", "missilePokeball"
+            "visualEffect", "effectPokeball", "missile", "missilePokeball",
+            "pokemonLoots", "economy", "berries", "pokemonItems",
+            "floorBorders", "structures"
         ];
 
         public static function errors():Vector.<String>

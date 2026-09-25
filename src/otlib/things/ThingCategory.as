@@ -97,6 +97,12 @@ package otlib.things
         public static const HELD_X:String = "heldX";
         public static const HELD_Y:String = "heldY";
         public static const HELD_Z:String = "heldZ";
+        public static const POKEMON_LOOTS:String = "pokemonLoots";
+        public static const ECONOMY:String = "economy";
+        public static const BERRIES:String = "berries";
+        public static const POKEMON_ITEMS:String = "pokemonItems";
+        public static const FLOOR_BORDERS:String = "floorBorders";
+        public static const STRUCTURES:String = "structures";
         /** Previous single Held leaf. Convert maps this to heldX. */
         public static const HELD:String = "held";
         public static const EFFECT_POKEBALL:String = "effectPokeball";
@@ -107,7 +113,7 @@ package otlib.things
         public static const EFFECTS:String = "effects";
         public static const MISSILES:String = "missiles";
 
-        /** Native PokeMyth 333 DAT / protocol sections (68). */
+        /** Native PokeMyth 333 DAT / protocol sections (74). */
         private static var _pokemythCategories:Vector.<String>;
         public static function get POKEMYTH_CATEGORIES():Vector.<String>
         {

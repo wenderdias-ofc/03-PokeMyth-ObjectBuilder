@@ -930,7 +930,7 @@ package otlib.things
 
                 writer.features = compileFeatures;
                 writer.open(tmpFile, FileMode.WRITE);
-                // Native product write: always 68-section PokeMyth 333 (0x504D4433).
+                // Native product write: always 74-section PokeMyth 333 (0x504D4A33).
                 var writeSignature:uint = ClientVersion.DAT_SIGNATURE;
                 writer.writeUnsignedInt(writeSignature);
                 _signature = writeSignature;
@@ -1570,8 +1570,8 @@ package otlib.things
         }
 
         /**
-         * Promote an imported classic catalog to the native 68-section
-         * PokeMyth 333 in-memory model. Compile writes 0x504D4433.
+         * Promote an imported classic catalog to the native 74-section
+         * PokeMyth 333 in-memory model. Compile writes 0x504D4A33.
          */
         public function promoteToPokeMyth333():Boolean
         {
@@ -2203,7 +2203,7 @@ package otlib.things
 
         private function loadPokeMythLegacy65Categories(reader:MetadataReader):Boolean
         {
-            return loadCategoriesFromKeys(reader, CategoryRegistry.legacy65SectionKeys());
+            return loadCategoriesFromKeys(reader, CategoryRegistry.previous68SectionKeys());
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT body. Never written. */
@@ -2214,8 +2214,8 @@ package otlib.things
 
         /**
          * Signature policy:
-         *   0x504D4433 (native, 68 sections) — required layout; reject mismatches.
-         *   0x504D4133 (previous 65-section native) — one-shot convert into 68 sections.
+         *   0x504D4A33 (native, 74 sections) — required layout; reject mismatches.
+         *   0x504D4433 (previous 68-section native) — one-shot convert into 74 sections.
          *   Other PokeMyth catalogs are rejected (no long-term multi-version reader).
          * Classic 4-section catalogs stay import-only.
          */
@@ -2301,7 +2301,7 @@ package otlib.things
         }
 
         /**
-         * One-shot convert of the previous 65-section 0x504D4133 catalog.
+         * One-shot convert of the previous 68-section 0x504D4433 catalog.
          * Thing bodies are copied old key → new key. Missile Legacy+Move merge into General.
          */
         private function tryLoadPokeMythLegacy65Format(reader:MetadataReader):Boolean
@@ -2317,7 +2317,7 @@ package otlib.things
                 if (sig != ClientVersion.LEGACY65_DAT_SIGNATURE)
                     return false;
 
-                var keys:Vector.<String> = CategoryRegistry.legacy65SectionKeys();
+                var keys:Vector.<String> = CategoryRegistry.previous68SectionKeys();
                 applySectionCounts(reader.readSectionCounts(ClientVersion.LEGACY65_DAT_SECTION_COUNT), keys);
 
                 if (!loadPokeMythLegacy65Categories(reader))
@@ -2342,10 +2342,7 @@ package otlib.things
 
         private function convertLegacy65CatalogToNative():void
         {
-            relabelDictionary(_pokemonAbilities, ThingCategory.POKEMON_COMBAT);
-            renameExtraSection(ThingCategory.POKEMON_MOVEMENT, ThingCategory.POKEMON_FLY);
-            renameExtraSection(ThingCategory.HELD, ThingCategory.HELD_X);
-            mergeMissileMoveIntoGeneral();
+            // Previous native 68-section catalog → append empty leaves 68-73, bump signature.
             ensurePokeMyth333Sections();
             _signature = ClientVersion.DAT_SIGNATURE;
             _convertedFromLegacy65 = true;
@@ -2359,7 +2356,7 @@ package otlib.things
                 _version.category = ClientVersion.CATEGORY_NEW;
             }
             _changed = true;
-            Log.info("Converted PokeMyth DAT 0x504D4133 (65 sections) to native 0x504D4433 ("
+            Log.info("Converted PokeMyth DAT 0x504D4433 (68 sections) to native 0x504D4A33 ("
                 + ClientVersion.DAT_SECTION_COUNT + " sections). Compile to write the new catalog.");
         }
 

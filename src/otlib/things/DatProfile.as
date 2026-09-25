@@ -19,7 +19,7 @@ package otlib.things
             throw new AbstractClassError(DatProfile);
         }
 
-        /** Native PokeMyth 3.33 — 68 sections, signature 0x504D4433 / PMSP. */
+        /** Native PokeMyth 3.33 — 74 sections, signature 0x504D4A33 / PMSP. */
         public static const POKEMYTH_333:String = "pokemyth333";
 
         /**

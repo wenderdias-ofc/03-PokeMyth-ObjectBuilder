@@ -4,7 +4,7 @@
 *  Native category table for PokeMyth 3.33. CLASSIC_4 is import-only.
 *  Lua/OTB keys are camelCase (corpseBase). UI labels come from locale.
 *  Hierarchy is first-class CategoryNode (groups are not DAT sections).
-*  Wire order of DAT sections 0–67 follows the UI tree (leaves only).
+*  Wire order of DAT sections 0–73 follows the UI tree (leaves only).
 */
 
 package otlib.things
@@ -215,6 +215,19 @@ package otlib.things
             ]);
         }
 
+
+        /** Frozen 68-section key order of signature 0x504D4433 (convert-on-open only). */
+        public static function previous68SectionKeys():Vector.<String>
+        {
+            var all:Vector.<String> = sectionKeys(DatProfile.POKEMYTH_333);
+            var out:Vector.<String> = new Vector.<String>();
+            var n:uint = Math.min(all.length, 68);
+            for (var i:uint = 0; i < n; i++)
+                out.push(all[i]);
+            // If registry already has 74, first 68 are the previous native leaves (append-only).
+            return out;
+        }
+
         public static function keyByLegacy65Id(id:uint):String
         {
             var keys:Vector.<String> = legacy65SectionKeys();
@@ -327,7 +340,7 @@ package otlib.things
             if (!_pokemyth333)
             {
                 _pokemyth333 = Vector.<CategoryDefinition>([
-                    // Wire ids 0–67 = UI tree leaf order. Groups are not sections.
+                    // Wire ids 0–73 = UI tree leaf order. Groups are not sections.
                     def(0, ThingCategory.ITEM, "Uncategorized", 100, false, true, "item", "mapItem", false, true, true, "", ""),
                     def(1, ThingCategory.POKEBALL, "Poké Balls", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
                     def(2, ThingCategory.EVOLVE_STONE, "Evo. Stones", 1, false, true, "item", "mapItem", false, true, false, "EvoItems", "evoItems"),
@@ -395,7 +408,13 @@ package otlib.things
                     def(64, ThingCategory.VISUAL_EFFECT, "Move Effects", 1, false, false, "effect", "browseOnly", false, false, false, "", "effects"),
                     def(65, ThingCategory.EFFECT_POKEBALL, "Poké Ball Effects", 1, false, false, "effect", "browseOnly", false, false, false, "", "effects"),
                     def(66, ThingCategory.MISSILE, "General", 1, false, false, "missile", "browseOnly", false, false, false, "", "missiles"),
-                    def(67, ThingCategory.MISSILE_POKEBALL, "Poké Balls", 1, false, false, "missile", "browseOnly", false, false, false, "", "missiles")
+                    def(67, ThingCategory.MISSILE_POKEBALL, "Poké Balls", 1, false, false, "missile", "browseOnly", false, false, false, "", "missiles"),
+                    def(68, ThingCategory.POKEMON_LOOTS, "Pokemon Loots", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(69, ThingCategory.ECONOMY, "Economy", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(70, ThingCategory.BERRIES, "Berries", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(71, ThingCategory.POKEMON_ITEMS, "Pokemon Items", 1, false, true, "item", "mapItem", false, true, false, "", "itemsPokemon"),
+                    def(72, ThingCategory.FLOOR_BORDERS, "Floor Borders", 1, false, true, "item", "mapItem", false, true, false, "", "world"),
+                    def(73, ThingCategory.STRUCTURES, "Structures", 1, false, true, "item", "mapItem", false, true, false, "", "world")
                 ]);
             }
             return _pokemyth333;
@@ -485,6 +504,10 @@ package otlib.things
                 ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL
             ]));
             itemsPokemon.addChild(icons);
+            itemsPokemon.addChild(leaf(ThingCategory.POKEMON_LOOTS));
+            itemsPokemon.addChild(leaf(ThingCategory.ECONOMY));
+            itemsPokemon.addChild(leaf(ThingCategory.BERRIES));
+            itemsPokemon.addChild(leaf(ThingCategory.POKEMON_ITEMS));
             item.addChild(itemsPokemon);
 
             var world:CategoryNode = groupNode("world");
@@ -496,6 +519,8 @@ package otlib.things
             ]));
             world.addChild(leaf(ThingCategory.DECORATION));
             world.addChild(leaf(ThingCategory.FOOD));
+            world.addChild(leaf(ThingCategory.FLOOR_BORDERS));
+            world.addChild(leaf(ThingCategory.STRUCTURES));
             item.addChild(world);
 
             var outfits:CategoryNode = rootGroup(ThingCategory.OUTFITS);
@@ -868,6 +893,21 @@ package otlib.things
                 case "heldz":
                 case "held_z":
                     return ThingCategory.HELD_Z;
+                case "pokemonloots":
+                case "pokemon_loots":
+                    return ThingCategory.POKEMON_LOOTS;
+                case "economy":
+                    return ThingCategory.ECONOMY;
+                case "berries":
+                    return ThingCategory.BERRIES;
+                case "pokemonitems":
+                case "pokemon_items":
+                    return ThingCategory.POKEMON_ITEMS;
+                case "floorborders":
+                case "floor_borders":
+                    return ThingCategory.FLOOR_BORDERS;
+                case "structures":
+                    return ThingCategory.STRUCTURES;
                 case "effectpokeball":
                 case "effect_pokeball":
                     return ThingCategory.EFFECT_POKEBALL;
