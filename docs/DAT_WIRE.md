@@ -5,39 +5,21 @@ Object Builder native catalog. **Server, OTClient, and RME must match this table
 | Field | Value |
 | --- | --- |
 | Client version | 333 / `3.33` |
-| Native DAT signature | `0x504D4A33` (`"PM"` + `0x44` = **74** sections + `0x33`) |
+| Native DAT signature | `0x504D4A33` (`"PM"` + `0x4A` = **74** sections + `0x33`) |
 | Previous DAT signature (one-shot convert) | `0x504D4433` (`"PM"` + `0x44` = 68 + `0x33`) |
 | SPR signature | `0x504D5350` (`PMSP`) |
 | Header | `uint32` signature + **74** × `uint16` section max ids (little-endian) |
-| Header size | 140 bytes |
+| Header size | 152 bytes |
 | OTB minor | 59 |
 | `datCategory` | camelCase key below; OTB attr `0x2E` |
 
-After convert, Object Builder **reads and writes only** `0x504D4A33`. Classic Tibia 4-section DATs stay import-only and are unchanged. Previous PokeMyth signatures other than `0x504D4133` (including `0x504D2433`) are **rejected**.
+After convert, Object Builder **reads and writes only** `0x504D4A33`. Classic Tibia 4-section DATs stay import-only and are unchanged. Every other PokeMyth signature (including `0x504D4133` and `0x504D2433`) is **rejected**.
 
 Wire ids **0–73 follow the UI tree (leaves only)**. Groups are not DAT sections.
 
-## Convert from `0x504D4A33` (74 sections)
+## Convert from `0x504D4433` (68 sections)
 
-One-shot on open. Thing bodies are copied **old key → new key**. OTB/lua `datCategory` + ClientID rows are retargeted. Unbound Things do **not** get empty ServerID rows.
-
-| Old 65-section key (id) | New leaf | ClientIDs |
-| --- | --- | --- |
-| `item` (0) | Items / **Uncategorized** | unchanged |
-| `outfit` (1) | Outfits / **Trainers** | unchanged |
-| `npc` (2) | Outfits / **NPCs** | unchanged |
-| `pokemon` (3) | Pokémon / Sprites / **Base** | unchanged |
-| `pokemonAddon` (4) | Addons / **Base** | unchanged |
-| `pokemonAbility` (5) | Actions / **Combat** (`pokemonCombat`) | unchanged |
-| `visualEffect` (6) | Effects / **Move Effects** | unchanged |
-| `missile` (7) | Missiles / **General** | unchanged; Move missiles **appended** after these |
-| `missileMove` (34) | Missiles / **General** (merged) | remapped to new ids after last Legacy missile |
-| `missilePokeball` (35) | Missiles / **Poké Balls** | unchanged |
-| `pokemonMovement` (50) | Actions / Movement / **Fly** (`pokemonFly`) | unchanged |
-| `held` (32) | Held Items / **HeldX** | unchanged |
-| corpse / icon / evo / nature / architecture / decoration / container / food / potion / pokeball / effectPokeball / variant pokemon+addon+icon keys | same key, **new wire id** | unchanged |
-
-New empty leaves (ID-1 DAT stub only): **HeldY**, **HeldZ**, **Surf**, **Ride**.
+One-shot on open. Ids 0–67 are unchanged (append-only), so Thing bodies, ClientIDs and OTB/lua `datCategory` rows are kept as they are. Leaves 68–73 are added empty. Compile writes `0x504D4A33`. Unbound Things do **not** get empty ServerID rows.
 
 ## Locked section index → key
 
@@ -111,14 +93,14 @@ UI groups (`itemsPokemon`, `evoItems`, `heldItems`, `corpses`, `pokemonIcons`, `
 | 63 | `pokemonCombat` | Pokémon / Actions / Combat | from `pokemonAbility` (E2b) |
 | 64 | `visualEffect` | Effects / Move Effects | |
 | 65 | `effectPokeball` | Effects / Poké Ball Effects | |
-| 66 | `missile` | Missiles / General | I2a merge Legacy+Move |
-| 67 | `missilePokeball` |
-| 68 | `pokemonLoots` |
-| 69 | `economy` |
-| 70 | `berries` |
-| 71 | `pokemonItems` |
-| 72 | `floorBorders` |
-| 73 | `structures` | Missiles / Poké Balls | |
+| 66 | `missile` | Missiles / General | |
+| 67 | `missilePokeball` | Missiles / Poké Balls | |
+| 68 | `pokemonLoots` | Items / Pokémon / Pokemon Loots | new/empty |
+| 69 | `economy` | Items / Pokémon / Economy | new/empty |
+| 70 | `berries` | Items / Pokémon / Berries | new/empty |
+| 71 | `pokemonItems` | Items / Pokémon / Pokemon Items | new/empty |
+| 72 | `floorBorders` | Items / World / Floor Borders | new/empty |
+| 73 | `structures` | Items / World / Structures | new/empty |
 
 Do **not** reorder or renumber these ids.
 
@@ -126,14 +108,12 @@ Dedicated ThingTypeStorage maps (not extra-section dict): `item`, `outfit`, `npc
 
 ## Test checklist
 
-1. Open a previous 65-section `0x504D4133` DAT → log says convert to native `0x504D4A33`; catalog is dirty; info panel shows convert warning until Compile.
-2. Sidebar: Items, Outfits, Pokémon, Effects, Missiles. Items tree: Uncategorized, Pokémon (Poké Balls, Evo. Items, Potions, HeldX/Y/Z, Containers, Corpses, Icons), World (Nature, Architecture, Decorations, Food).
-3. Pokémon / Sprites / Base still has old Pokémon sprites; Addons / Base has old addons; Combat has old ability sprites; Fly has old movement sprites; Surf/Ride empty (ID-1 stub).
-4. Missiles / General contains former Legacy missiles plus former Move missiles (appended ids); Poké Balls unchanged.
-5. HeldX has former Held content; HeldY/HeldZ empty stubs. No new empty OTB rows.
-6. OTB attr `0x2E` rows from a 65-section catalog retarget to new keys/ids (especially `missileMove` → `missile` with remapped ClientID).
-7. Compile writes `0x504D4A33` with 68 counts; re-open does not convert again.
-8. Open a classic 4-section Tibia DAT → still import-only; not rewritten as 65-section 4133.
-9. New / Compile As of a blank catalog writes 68-section 4433.
-10. Subcategory tree shows object counts; search box filters the tree and jumps ClientID (Enter) or ServerID (`#id`).
-11. Trocar com ID… shows source/target previews and recent IDs. AIR: NativeMenuItem is add/remove, not `.visible`.
+1. Open a previous 68-section `0x504D4433` DAT → log says convert to native `0x504D4A33`; catalog is dirty; info panel shows the convert warning until Compile.
+2. Sidebar: Items, Outfits, Pokémon, Effects, Missiles. Items tree: Uncategorized, Pokémon (Poké Balls, Evo. Items, Potions, HeldX/Y/Z, Containers, Corpses, Icons, Pokemon Loots, Economy, Berries, Pokemon Items), World (Nature, Architecture, Decorations, Food, Floor Borders, Structures).
+3. Ids 0–67 keep their Things and ClientIDs; leaves 68–73 are empty. No new empty OTB rows; OTB `datCategory` values are unchanged.
+4. Compile writes `0x504D4A33` with 74 counts; re-open does not convert again.
+5. Open a `0x504D4133` or `0x504D2433` DAT → rejected with a clear error.
+6. Open a classic 4-section Tibia DAT → still import-only.
+7. New / Compile As of a blank catalog writes 74-section `0x504D4A33`.
+8. Subcategory tree shows object counts; search box filters the tree and jumps ClientID (Enter) or ServerID (`#id`).
+9. Trocar com ID… shows source/target previews and recent IDs. AIR: NativeMenuItem is add/remove, not `.visible`.

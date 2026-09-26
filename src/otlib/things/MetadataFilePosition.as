@@ -51,6 +51,5 @@ package otlib.things
         public static const SIGNATURE:uint = 0;
         public static const HEADER_SIZE:uint = 152;
         public static const PREVIOUS68_HEADER_SIZE:uint = 140;
-        public static const LEGACY65_HEADER_SIZE:uint = PREVIOUS68_HEADER_SIZE;
     }
 }

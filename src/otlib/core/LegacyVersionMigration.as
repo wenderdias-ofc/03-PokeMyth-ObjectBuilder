@@ -50,7 +50,7 @@ package otlib.core
          * MetadataReader for a client version value.
          * 333 and 10.10+ use MetadataReader6. Readers 1–5 decode 7.10–9.86 catalogs.
          * Header section count is handled by ThingTypeStorage
-         * (68 native 0x504D4433, one-shot 65-section 0x504D4133 convert, or 4-section classic import).
+         * (74 native 0x504D4A33, one-shot 68-section 0x504D4433 convert, or 4-section classic import).
          */
         public static function createReader(versionValue:uint):MetadataReader
         {

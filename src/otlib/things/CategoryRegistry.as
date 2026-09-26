@@ -141,120 +141,14 @@ package otlib.things
             return keys;
         }
 
-        /**
-         * Frozen 65-section key order of signature 0x504D4133 (convert-on-open only).
-         */
-        public static function legacy65SectionKeys():Vector.<String>
-        {
-            return Vector.<String>([
-                ThingCategory.ITEM,
-                ThingCategory.OUTFIT,
-                ThingCategory.NPC,
-                ThingCategory.POKEMON,
-                ThingCategory.POKEMON_ADDON,
-                ThingCategory.POKEMON_ABILITY,
-                ThingCategory.VISUAL_EFFECT,
-                ThingCategory.MISSILE,
-                ThingCategory.CORPSE_BASE,
-                ThingCategory.CORPSE_SHINY,
-                ThingCategory.CORPSE_ORIGINAL,
-                ThingCategory.POKEBALL,
-                ThingCategory.POKEMON_ICON_ALIVE,
-                ThingCategory.POKEMON_ICON_FAINTED,
-                ThingCategory.EVOLVE_STONE,
-                ThingCategory.MEGA_STONE,
-                ThingCategory.CORPSE_ALOLAN,
-                ThingCategory.CORPSE_GALARIAN,
-                ThingCategory.CORPSE_HISUIAN,
-                ThingCategory.CORPSE_PALDEAN,
-                ThingCategory.EVOLVE_STONE_SHINY,
-                ThingCategory.NATURE_VEGETATION,
-                ThingCategory.NATURE_WATER,
-                ThingCategory.NATURE_TERRAIN,
-                ThingCategory.FLOOR,
-                ThingCategory.WALL,
-                ThingCategory.DOOR,
-                ThingCategory.WINDOW,
-                ThingCategory.DECORATION,
-                ThingCategory.CONTAINER,
-                ThingCategory.FOOD,
-                ThingCategory.POTION,
-                ThingCategory.HELD,
-                ThingCategory.EFFECT_POKEBALL,
-                ThingCategory.MISSILE_MOVE,
-                ThingCategory.MISSILE_POKEBALL,
-                ThingCategory.POKEMON_SHINY,
-                ThingCategory.POKEMON_MEGA,
-                ThingCategory.POKEMON_ALOLAN,
-                ThingCategory.POKEMON_GALARIAN,
-                ThingCategory.POKEMON_HISUIAN,
-                ThingCategory.POKEMON_PALDEAN,
-                ThingCategory.POKEMON_ORIGINAL,
-                ThingCategory.POKEMON_ADDON_SHINY,
-                ThingCategory.POKEMON_ADDON_MEGA,
-                ThingCategory.POKEMON_ADDON_ALOLAN,
-                ThingCategory.POKEMON_ADDON_GALARIAN,
-                ThingCategory.POKEMON_ADDON_HISUIAN,
-                ThingCategory.POKEMON_ADDON_PALDEAN,
-                ThingCategory.POKEMON_ADDON_ORIGINAL,
-                ThingCategory.POKEMON_MOVEMENT,
-                ThingCategory.POKEMON_ICON_ALIVE_SHINY,
-                ThingCategory.POKEMON_ICON_ALIVE_MEGA,
-                ThingCategory.POKEMON_ICON_ALIVE_ALOLAN,
-                ThingCategory.POKEMON_ICON_ALIVE_GALARIAN,
-                ThingCategory.POKEMON_ICON_ALIVE_HISUIAN,
-                ThingCategory.POKEMON_ICON_ALIVE_PALDEAN,
-                ThingCategory.POKEMON_ICON_ALIVE_ORIGINAL,
-                ThingCategory.POKEMON_ICON_FAINTED_SHINY,
-                ThingCategory.POKEMON_ICON_FAINTED_MEGA,
-                ThingCategory.POKEMON_ICON_FAINTED_ALOLAN,
-                ThingCategory.POKEMON_ICON_FAINTED_GALARIAN,
-                ThingCategory.POKEMON_ICON_FAINTED_HISUIAN,
-                ThingCategory.POKEMON_ICON_FAINTED_PALDEAN,
-                ThingCategory.POKEMON_ICON_FAINTED_ORIGINAL
-            ]);
-        }
-
-
         /** Frozen 68-section key order of signature 0x504D4433 (convert-on-open only). */
         public static function previous68SectionKeys():Vector.<String>
         {
             var all:Vector.<String> = sectionKeys(DatProfile.POKEMYTH_333);
             var out:Vector.<String> = new Vector.<String>();
-            var n:uint = Math.min(all.length, 68);
-            for (var i:uint = 0; i < n; i++)
+            for (var i:uint = 0; i < ClientVersion.PREVIOUS68_DAT_SECTION_COUNT; i++)
                 out.push(all[i]);
-            // If registry already has 74, first 68 are the previous native leaves (append-only).
             return out;
-        }
-
-        public static function keyByLegacy65Id(id:uint):String
-        {
-            var keys:Vector.<String> = legacy65SectionKeys();
-            if (id >= keys.length)
-                return null;
-            return keys[id];
-        }
-
-        public static function migrateKeyFromLegacy65(oldKey:String):String
-        {
-            if (!oldKey || oldKey.length == 0)
-                return ThingCategory.ITEM;
-            switch (oldKey)
-            {
-                case ThingCategory.POKEMON_ABILITY:
-                    return ThingCategory.POKEMON_COMBAT;
-                case ThingCategory.POKEMON_MOVEMENT:
-                    return ThingCategory.POKEMON_FLY;
-                case ThingCategory.HELD:
-                    return ThingCategory.HELD_X;
-                case ThingCategory.MISSILE_MOVE:
-                    return ThingCategory.MISSILE;
-            }
-            var def:CategoryDefinition = getByKey(DatProfile.POKEMYTH_333, oldKey);
-            if (def && def.isDatSection)
-                return def.key;
-            return oldKey;
         }
 
         /** Sidebar roots as CategoryNode trees. */

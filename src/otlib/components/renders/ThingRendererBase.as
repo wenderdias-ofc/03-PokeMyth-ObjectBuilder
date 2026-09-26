@@ -98,19 +98,19 @@ package otlib.components.renders
             removeMenu.data = ThingListEvent.REMOVE;
 
             var migrateReplaceMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "migrateReplace") || "Migrate → Replace...", true);
+                    resource.getString("strings", "migrateReplace"), true);
             migrateReplaceMenu.data = ThingListEvent.MIGRATE_REPLACE;
 
             var migrateNewMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "migrateNew") || "Migrate → New...");
+                    resource.getString("strings", "migrateNew"));
             migrateNewMenu.data = ThingListEvent.MIGRATE_NEW;
 
             var unmarkMigratedMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "unmarkMigrated") || "Unmark migrated", true);
+                    resource.getString("strings", "unmarkMigrated"), true);
             unmarkMigratedMenu.data = ThingListEvent.UNMARK_MIGRATED;
 
             var clearMigratedMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "clearAllMigrated") || "Clear all migrated (this pair)");
+                    resource.getString("strings", "clearAllMigrated"));
             clearMigratedMenu.data = ThingListEvent.CLEAR_MIGRATED;
 
             var copyIdMenu:ContextMenuItem = new ContextMenuItem(resource.getString("strings", "copyClientId", ["-"]), true);
@@ -120,7 +120,7 @@ package otlib.components.renders
             copyServerIdMenu.data = ThingListEvent.COPY_SERVER_ID;
 
             var moveToSubcategoryMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "moveToSubcategory") || "Move to subcategory");
+                    resource.getString("strings", "moveToSubcategory"));
             moveToSubcategoryMenu.data = ThingListEvent.MOVE_TO_SUBCATEGORY;
             moveToSubcategoryMenu.submenu = new NativeMenu();
 

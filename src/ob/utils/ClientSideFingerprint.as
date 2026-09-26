@@ -46,7 +46,7 @@ package ob.utils
          * Full side token: sigs + sizes + partial hashes.
          * Used for the reference side of a Dual pair.
          */
-        public static function fingerprintSide(datFile:File, sprFile:File):String
+        private static function fingerprintSide(datFile:File, sprFile:File):String
         {
             var datSig:uint = readSignature(datFile);
             var sprSig:uint = readSignature(sprFile);
@@ -68,7 +68,7 @@ package ob.utils
          * Destination identity that survives migrate/save content changes:
          * signatures only (same client version family).
          */
-        public static function fingerprintDestStable(datFile:File, sprFile:File):String
+        private static function fingerprintDestStable(datFile:File, sprFile:File):String
         {
             var datSig:uint = readSignature(datFile);
             var sprSig:uint = readSignature(sprFile);

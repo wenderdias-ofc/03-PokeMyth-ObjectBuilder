@@ -68,11 +68,6 @@ package ob.utils
             return _pairKey != null && _pairKey.length > 0;
         }
 
-        public function get pairKey():String
-        {
-            return _pairKey;
-        }
-
         /** Bind to a Dual ref+dest pair. Loads that pair's migrated set into memory. */
         public function bindPair(key:String):void
         {
@@ -107,35 +102,6 @@ package ob.utils
             return false;
         }
 
-        public function getMigratedIds(category:String):Vector.<uint>
-        {
-            var out:Vector.<uint> = new Vector.<uint>();
-            if (!isBound || !category)
-                return out;
-
-            var prefix:String = category + ":";
-            for (var k:String in _activeLookup)
-            {
-                if (k.indexOf(prefix) != 0)
-                    continue;
-                out.push(uint(k.substring(prefix.length)));
-            }
-            out.sort(Array.NUMERIC);
-            return out;
-        }
-
-        public function mark(category:String, id:uint):Boolean
-        {
-            if (!isBound || !category || id == 0)
-                return false;
-            var key:String = entryKey(category, id);
-            if (_activeLookup[key] === true)
-                return false;
-            _activeLookup[key] = true;
-            persistActive();
-            return true;
-        }
-
         public function markMany(category:String, ids:Array):uint
         {
             if (!isBound || !category || !ids)
@@ -155,18 +121,6 @@ package ob.utils
             if (added > 0)
                 persistActive();
             return added;
-        }
-
-        public function unmark(category:String, id:uint):Boolean
-        {
-            if (!isBound || !category)
-                return false;
-            var key:String = entryKey(category, id);
-            if (_activeLookup[key] !== true)
-                return false;
-            delete _activeLookup[key];
-            persistActive();
-            return true;
         }
 
         public function unmarkMany(category:String, ids:Array):uint

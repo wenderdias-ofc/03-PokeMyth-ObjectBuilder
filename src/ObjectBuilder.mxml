@@ -962,8 +962,7 @@ THE SOFTWARE.
                 if (!refIds || refIds.length != 1 || !destIds || destIds.length != 1)
                 {
                     Alert.show(
-                            resourceManager.getString("strings", "migrateReplaceNeedSelection")
-                                || "Select exactly 1 object in Reference and 1 in Destination.",
+                            resourceManager.getString("strings", "migrateReplaceNeedSelection"),
                             resourceManager.getString("strings", "warning"));
                     return;
                 }
@@ -1016,8 +1015,7 @@ THE SOFTWARE.
                 if (!refIds || refIds.length == 0)
                 {
                     Alert.show(
-                            resourceManager.getString("strings", "migrateNewNeedSelection")
-                                || "Select one or more objects in the Reference list.",
+                            resourceManager.getString("strings", "migrateNewNeedSelection"),
                             resourceManager.getString("strings", "warning"));
                     return;
                 }
@@ -1051,8 +1049,7 @@ THE SOFTWARE.
                 if (!refIds || refIds.length == 0)
                 {
                     Alert.show(
-                            resourceManager.getString("strings", "unmarkMigratedNeedSelection")
-                                || "Select one or more migrated objects in Reference (enable Show migrated).",
+                            resourceManager.getString("strings", "unmarkMigratedNeedSelection"),
                             resourceManager.getString("strings", "warning"));
                     return;
                 }
@@ -1069,9 +1066,8 @@ THE SOFTWARE.
                     return;
 
                 Alert.show(
-                        resourceManager.getString("strings", "clearAllMigratedConfirm")
-                            || "Clear all migrated hides for this Dual pair?",
-                        resourceManager.getString("strings", "confirm") || "Confirm",
+                        resourceManager.getString("strings", "clearAllMigratedConfirm"),
+                        resourceManager.getString("strings", "confirm"),
                         Alert.YES | Alert.NO,
                         this,
                         dualClearMigratedConfirmHandler);

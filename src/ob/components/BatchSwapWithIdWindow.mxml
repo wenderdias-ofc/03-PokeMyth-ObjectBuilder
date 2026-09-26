@@ -44,11 +44,6 @@
                 return _detail;
             }
 
-            public function get targetCategory():String
-            {
-                return _targetCategory;
-            }
-
             /**
              * items: Array of { category:String, id:uint }
              * All rows are from the same source category (current category).

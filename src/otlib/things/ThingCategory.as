@@ -304,7 +304,7 @@ package otlib.things
         }
 
         /**
-         * Protocol / PokeMyth 333 DAT section index (0–67).
+         * Protocol / PokeMyth 333 DAT section index (0–73).
          * OTB attr 0x2E and lua datCategory use this native table.
          */
         public static function getCategoryByValue(value:uint):String
@@ -313,7 +313,7 @@ package otlib.things
             return def ? def.key : null;
         }
 
-        /** Protocol / PokeMyth 333 DAT section index (0–67). */
+        /** Protocol / PokeMyth 333 DAT section index (0–73). */
         public static function getValue(category:String):uint
         {
             var def:CategoryDefinition = CategoryRegistry.getByKey(DatProfile.POKEMYTH_333, category);

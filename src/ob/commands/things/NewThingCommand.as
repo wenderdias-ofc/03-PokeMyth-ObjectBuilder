@@ -30,9 +30,9 @@ package ob.commands.things
         // CONSTRUCTOR
         // --------------------------------------------------------------------------
 
-        public function NewThingCommand(categoty:String, targetId:uint = 0, count:uint = 1)
+        public function NewThingCommand(category:String, targetId:uint = 0, count:uint = 1)
         {
-            super(categoty, targetId, count);
+            super(category, targetId, count);
         }
     }
 }

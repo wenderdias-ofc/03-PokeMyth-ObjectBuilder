@@ -1,3 +1,9 @@
+### 0.6.9
+
+* CategoryNode: six new item leaves 68–73 (Pokemon Loots, Economy, Berries, Pokemon Items, Floor Borders, Structures). Native DAT `0x504D4A33` (**74** sections). One-shot convert from `0x504D4433` (68 sections) on open: ids 0–67 and OTB `datCategory` stay unchanged. Every other PokeMyth signature is rejected.
+* Batch **Trocar com ID** and **Create N** for multiple selected objects. New objects never get an invented ServerID.
+* Open Dual: hide reference objects already migrated to the destination (client-pair fingerprint).
+
 ### 0.6.8
 
 * CategoryNode K-full: wire ids 0–67 follow the UI tree. Native DAT `0x504D4433` (**68** sections). One-shot convert from `0x504D4133` (65 sections) on open; compile writes only 4433. Classic 4-section DAT still import-only. `0x504D2433` is rejected.

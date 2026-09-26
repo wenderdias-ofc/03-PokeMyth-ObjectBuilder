@@ -102,10 +102,9 @@ THE SOFTWARE.
                 datSignatureLabel.text = info.datSignature.toString(16).toUpperCase();
                 if (convertWarningLabel)
                 {
-                    convertWarningLabel.visible = convertWarningLabel.includeInLayout = info.convertedFromLegacy65;
-                    convertWarningLabel.text = info.convertedFromLegacy65
-                        ? (resourceManager.getString("strings", "datNeedsConvert")
-                            || "Needs compile: converted from 0x504D4133")
+                    convertWarningLabel.visible = convertWarningLabel.includeInLayout = info.convertedFromPrevious68;
+                    convertWarningLabel.text = info.convertedFromPrevious68
+                        ? resourceManager.getString("strings", "datNeedsConvert")
                         : "";
                 }
                 itemsCountLabel.text = info.maxItemId.toString() + (info.otbLoaded ? " (OTB " + info.otbItemsCount.toString() + ")" : "");

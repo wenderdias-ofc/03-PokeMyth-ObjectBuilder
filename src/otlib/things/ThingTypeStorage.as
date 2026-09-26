@@ -94,8 +94,7 @@ package otlib.things
         private var _settings:ObjectBuilderSettings;
         private var _currentFeatures:ClientFeatures;
         private var _swapUndo:Object;
-        private var _convertedFromLegacy65:Boolean;
-        private var _missileMoveIdRemap:Dictionary;
+        private var _convertedFromPrevious68:Boolean;
 
         // --------------------------------------
         // Getters / Setters
@@ -145,9 +144,9 @@ package otlib.things
         {
             return _missilesCount;
         }
-        public function get convertedFromLegacy65():Boolean
+        public function get convertedFromPrevious68():Boolean
         {
-            return _convertedFromLegacy65;
+            return _convertedFromPrevious68;
         }
 
         /**
@@ -274,7 +273,7 @@ package otlib.things
             _changed = false;
             _loaded = true;
 
-            if (_convertedFromLegacy65)
+            if (_convertedFromPrevious68)
                 _changed = true;
             else if (ThingCategory.isPokeMythVersion(_version.value) && ensureItemFamilyLeafPlaceholders())
                 _changed = true;
@@ -322,8 +321,7 @@ package otlib.things
             _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_COMBAT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_COMBAT));
             ensureItemFamilyLeafPlaceholders();
             _signature = ClientVersion.DAT_SIGNATURE;
-            _convertedFromLegacy65 = false;
-            _missileMoveIdRemap = null;
+            _convertedFromPrevious68 = false;
             if (_version)
             {
                 _version.value = ClientVersion.CURRENT;
@@ -1008,8 +1006,7 @@ package otlib.things
                 // Rename temporary file
                 _file = FileUtil.rename(tmpFile, fileName);
                 _changed = false;
-                _convertedFromLegacy65 = false;
-                _missileMoveIdRemap = null;
+                _convertedFromPrevious68 = false;
             }
             else if (tmpFile.exists)
             {
@@ -1312,18 +1309,6 @@ package otlib.things
             return map;
         }
 
-        public function mapLegacy65Look(oldCategory:String, oldClientId:uint):Object
-        {
-            var newCategory:String = CategoryRegistry.migrateKeyFromLegacy65(oldCategory);
-            var newId:uint = oldClientId;
-            if (oldCategory == ThingCategory.MISSILE_MOVE && _missileMoveIdRemap
-                    && _missileMoveIdRemap[oldClientId] !== undefined)
-            {
-                newId = uint(_missileMoveIdRemap[oldClientId]);
-            }
-            return { category: newCategory, clientId: newId };
-        }
-
         public function addThingAt(thing:ThingType, category:String, id:uint):ChangeResult
         {
             if (!thing)
@@ -1548,8 +1533,7 @@ package otlib.things
             _missilesCount = 0;
             resetExtraSections();
             _swapUndo = null;
-            _convertedFromLegacy65 = false;
-            _missileMoveIdRemap = null;
+            _convertedFromPrevious68 = false;
             _signature = 0;
             _changed = false;
             _loaded = false;
@@ -2015,8 +1999,7 @@ package otlib.things
             _pokemonAbilities = new Dictionary();
             _effects = new Dictionary();
             _missiles = new Dictionary();
-            _convertedFromLegacy65 = false;
-            _missileMoveIdRemap = null;
+            _convertedFromPrevious68 = false;
             resetExtraSections();
         }
 
@@ -2201,7 +2184,7 @@ package otlib.things
             return loadCategoriesFromProfile(reader, DatProfile.POKEMYTH_333);
         }
 
-        private function loadPokeMythLegacy65Categories(reader:MetadataReader):Boolean
+        private function loadPrevious68Categories(reader:MetadataReader):Boolean
         {
             return loadCategoriesFromKeys(reader, CategoryRegistry.previous68SectionKeys());
         }
@@ -2247,14 +2230,14 @@ package otlib.things
                 return true;
             }
 
-            if (sig == ClientVersion.LEGACY65_DAT_SIGNATURE)
+            if (sig == ClientVersion.PREVIOUS68_DAT_SIGNATURE)
             {
-                if (!tryLoadPokeMythLegacy65Format(reader))
+                if (!tryLoadPrevious68Format(reader))
                 {
                     throw new Error(Resources.getString(
                         "datSignatureSectionCountMismatch",
                         sig.toString(16).toUpperCase(),
-                        String(ClientVersion.LEGACY65_DAT_SECTION_COUNT)));
+                        String(ClientVersion.PREVIOUS68_DAT_SECTION_COUNT)));
                 }
                 return true;
             }
@@ -2302,50 +2285,49 @@ package otlib.things
 
         /**
          * One-shot convert of the previous 68-section 0x504D4433 catalog.
-         * Thing bodies are copied old key → new key. Missile Legacy+Move merge into General.
+         * Ids 0-67 are unchanged; leaves 68-73 are appended empty.
          */
-        private function tryLoadPokeMythLegacy65Format(reader:MetadataReader):Boolean
+        private function tryLoadPrevious68Format(reader:MetadataReader):Boolean
         {
             try
             {
                 reader.position = 0;
-                if (reader.bytesAvailable < MetadataFilePosition.LEGACY65_HEADER_SIZE)
+                if (reader.bytesAvailable < MetadataFilePosition.PREVIOUS68_HEADER_SIZE)
                     return false;
 
                 resetCategoryDictionaries();
                 var sig:uint = reader.readSignature();
-                if (sig != ClientVersion.LEGACY65_DAT_SIGNATURE)
+                if (sig != ClientVersion.PREVIOUS68_DAT_SIGNATURE)
                     return false;
 
                 var keys:Vector.<String> = CategoryRegistry.previous68SectionKeys();
-                applySectionCounts(reader.readSectionCounts(ClientVersion.LEGACY65_DAT_SECTION_COUNT), keys);
+                applySectionCounts(reader.readSectionCounts(ClientVersion.PREVIOUS68_DAT_SECTION_COUNT), keys);
 
-                if (!loadPokeMythLegacy65Categories(reader))
+                if (!loadPrevious68Categories(reader))
                     return false;
 
                 if (reader.bytesAvailable != 0)
                 {
-                    Log.debug("tryLoadPokeMythLegacy65: leftover bytes=" + reader.bytesAvailable);
+                    Log.debug("tryLoadPrevious68: leftover bytes=" + reader.bytesAvailable);
                     return false;
                 }
 
-                convertLegacy65CatalogToNative();
+                convertPrevious68ToNative();
                 return true;
             }
             catch (error:Error)
             {
-                Log.debug("tryLoadPokeMythLegacy65: " + error.message);
+                Log.debug("tryLoadPrevious68: " + error.message);
                 return false;
             }
             return false;
         }
 
-        private function convertLegacy65CatalogToNative():void
+        private function convertPrevious68ToNative():void
         {
-            // Previous native 68-section catalog → append empty leaves 68-73, bump signature.
             ensurePokeMyth333Sections();
             _signature = ClientVersion.DAT_SIGNATURE;
-            _convertedFromLegacy65 = true;
+            _convertedFromPrevious68 = true;
             if (_version)
             {
                 _version.value = ClientVersion.CURRENT;
@@ -2358,56 +2340,6 @@ package otlib.things
             _changed = true;
             Log.info("Converted PokeMyth DAT 0x504D4433 (68 sections) to native 0x504D4A33 ("
                 + ClientVersion.DAT_SECTION_COUNT + " sections). Compile to write the new catalog.");
-        }
-
-        private function relabelDictionary(list:Dictionary, newKey:String):void
-        {
-            if (!list)
-                return;
-            for each (var thing:ThingType in list)
-            {
-                if (thing)
-                    thing.category = newKey;
-            }
-        }
-
-        private function renameExtraSection(oldKey:String, newKey:String):void
-        {
-            ensureExtraSection(oldKey);
-            var src:Dictionary = _extraSections[oldKey] as Dictionary;
-            var count:uint = extraCount(oldKey);
-            if (oldKey != newKey)
-            {
-                _extraSections[newKey] = src ? src : new Dictionary();
-                _extraCounts[newKey] = count;
-                delete _extraSections[oldKey];
-                delete _extraCounts[oldKey];
-            }
-            relabelDictionary(_extraSections[newKey] as Dictionary, newKey);
-        }
-
-        private function mergeMissileMoveIntoGeneral():void
-        {
-            _missileMoveIdRemap = new Dictionary();
-            var src:Dictionary = ensureExtraSection(ThingCategory.MISSILE_MOVE);
-            var srcMax:uint = extraCount(ThingCategory.MISSILE_MOVE);
-            if (!_missiles)
-                _missiles = new Dictionary();
-            var destId:uint = _missilesCount;
-            for (var id:uint = 1; id <= srcMax; id++)
-            {
-                var thing:ThingType = src[id] as ThingType;
-                if (!thing)
-                    continue;
-                destId++;
-                thing.category = ThingCategory.MISSILE;
-                thing.id = destId;
-                _missiles[destId] = thing;
-                _missileMoveIdRemap[id] = destId;
-            }
-            _missilesCount = destId;
-            delete _extraSections[ThingCategory.MISSILE_MOVE];
-            delete _extraCounts[ThingCategory.MISSILE_MOVE];
         }
 
         /** IMPORT-ONLY: 4-section classic Tibia DAT. Destination catalogs are promoted after load. */

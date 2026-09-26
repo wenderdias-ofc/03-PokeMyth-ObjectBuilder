@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 	New Version: only PokeMyth 3.33 (dat 504D4A33, 74 sections).
-	Previous 65-section 504D4133 catalogs are converted once on open.
+	Previous 68-section 504D4433 catalogs are converted once on open.
 	Previous PokeMyth catalogs are rejected and are not selectable.
 	Legacy: classic Tibia 7.10–13.10 for Open / Open Dual.
 -->
 <versions>
-	<version value="333" string="3.33" dat="504D4433" spr="504D5350" otb="59" category="new" />
+	<version value="333" string="3.33" dat="504D4A33" spr="504D5350" otb="59" category="new" />
 	<version value="710" string="7.10" dat="3DFF4B2A" spr="3DFF4AEB" otb="0" category="legacy" />
 	<version value="730" string="7.30" dat="411A6233" spr="411A6279" otb="0" category="legacy" />
 	<version value="740" string="7.40" dat="41BF619C" spr="41B9EA86" otb="1" category="legacy" />

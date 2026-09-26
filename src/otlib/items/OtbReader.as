@@ -28,7 +28,6 @@ package otlib.items
     import flash.utils.ByteArray;
     import flash.utils.Endian;
 
-    import otlib.things.CategoryRegistry;
     import otlib.things.ThingCategory;
 
     /**
@@ -45,7 +44,6 @@ package otlib.items
         private var _currentNodePosition:uint;
         private var _items:ServerItemList;
         private var _lastError:String;
-        public var useLegacy65DatCategory:Boolean;
 
         // --------------------------------------------------------------------------
         // CONSTRUCTOR
@@ -250,15 +248,7 @@ package otlib.items
                             var catId:uint = (attrLen >= 1) ? node.readUnsignedByte() : 0;
                             if (attrLen > 1)
                                 node.position += (attrLen - 1);
-                            if (useLegacy65DatCategory)
-                            {
-                                var legacyKey:String = CategoryRegistry.keyByLegacy65Id(catId);
-                                item.datCategory = legacyKey ? legacyKey : "item";
-                            }
-                            else
-                            {
-                                item.datCategory = ThingCategory.luaKey(ThingCategory.getCategoryByValue(catId));
-                            }
+                            item.datCategory = ThingCategory.luaKey(ThingCategory.getCategoryByValue(catId));
                             break;
 
                         case ServerItemAttribute.GROUND_SPEED:

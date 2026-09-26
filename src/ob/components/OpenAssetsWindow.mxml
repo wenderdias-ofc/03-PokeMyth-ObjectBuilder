@@ -463,7 +463,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             {
                 if (!info)
                 {
-                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion"));
                     updateProperties();
                     return;
                 }
@@ -508,7 +508,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 if (!info || info.maxItemId == 0)
                 {
                     resetClient2Info();
-                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion"));
                     updateProperties();
                     return;
                 }
@@ -517,7 +517,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 if (!resolved)
                 {
                     resetClient2Info();
-                    setErrorText(resourceManager.getString("strings", "unsupportedVersion") || "Unsupported version.");
+                    setErrorText(resourceManager.getString("strings", "unsupportedVersion"));
                     updateProperties();
                     return;
                 }

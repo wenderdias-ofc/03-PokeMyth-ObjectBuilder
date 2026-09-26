@@ -29,12 +29,12 @@ Evo. Items: Evo. Stones, Shiny Stones, Mega Stones.
 
 Signatures:
 
-* DAT `0x504D4433` — native write/open, **68 sections** (`"PM"` + `0x44` = 68 + `0x33`). Written by New / Compile. Files with this signature that do not contain 68 section counts are **rejected** with a clear error.
-* DAT `0x504D4133` — previous **65-section** native. Converted **once** on open (explicit key map; missiles Legacy+Move merge into General). After convert, only `0x504D4433` is written.
+* DAT `0x504D4A33` — native write/open, **74 sections** (`"PM"` + `0x4A` = 74 + `0x33`). Written by New / Compile. Files with this signature that do not contain 74 section counts are **rejected** with a clear error.
+* DAT `0x504D4433` — previous **68-section** native. Converted **once** on open (ids 0–67 unchanged, leaves 68–73 appended empty). After convert, only `0x504D4A33` is written.
 * Other PokeMyth signatures are **rejected**. Classic Tibia DATs stay import-only.
 * SPR `0x504D5350` (PMSP).
 
-Protocol revision **5** is Server / OTClient. Object Builder documents and writes **4433**.
+Protocol revision **10** is Server / OTClient. Object Builder documents and writes **4A33**.
 
 OTB minor 59. OTB attribute `0x2E` stores `datCategory`. `items.lua` always writes `datCategory` (camelCase).
 
@@ -45,8 +45,8 @@ Hierarchy is first-class (`parentKey` / `isGroup`). Adding a future DAT section 
 
 ### Workflow
 
-* **New / Compile / Compile As** — always write PokeMyth 3.33 (68 sections, `0x504D4433`)  
-* **Open** — open a native 68-section `0x504D4433` catalog, convert a previous 65-section `0x504D4133` catalog once, or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
+* **New / Compile / Compile As** — always write PokeMyth 3.33 (74 sections, `0x504D4A33`)  
+* **Open** — open a native 74-section `0x504D4A33` catalog, convert a previous 68-section `0x504D4433` catalog once, or import a classic Tibia DAT (promoted to 3.33 in memory; ITEM ids stay put)  
 * **Open Dual** — open a second client as reference and copy items, outfits, effects, missiles (and PokeMyth categories) into the destination  
 * **Move to subcategory** — move objects within the current sidebar root’s CategoryNode tree without changing ServerID; ClientID + `datCategory` update; loaded Server Items (items.xml / otb / lua) sync and Item Editor refreshes  
 * **Item Editor** — OTB flags + `items.lua` attributes, including `datCategory`  

@@ -1295,13 +1295,8 @@ package
                 _items.knownAttributeKeys = _knownAttributeKeys;
             }
 
-            if (_items.load(otbFile, _things && _things.convertedFromLegacy65))
+            if (_items.load(otbFile))
             {
-                if (_things && _things.convertedFromLegacy65)
-                {
-                    var remapped:uint = _items.migrateLegacy65Looks(_things);
-                    Log.info("Retargeted " + remapped + " OTB/lua look(s) after DAT convert to 0x504D4A33.");
-                }
                 // Update client info with otbLoaded state
                 sendClientInfo();
 
@@ -4644,7 +4639,7 @@ package
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();
                 info.categoryThingCounts = _things.getCategoryThingCounts();
-                info.convertedFromLegacy65 = _things.convertedFromLegacy65;
+                info.convertedFromPrevious68 = _things.convertedFromPrevious68;
 
                 if (_datFile)
                 {

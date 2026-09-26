@@ -103,7 +103,7 @@ THE SOFTWARE.
     </fx:Script>
 
     <fx:Declarations>
-            <otlib:Version id="typicalVersion" value="333" valueStr="3.33" datSignature="0x504D4433" sprSignature="0x504D5350" otbVersion="59" category="new"/>
+            <otlib:Version id="typicalVersion" value="333" valueStr="3.33" datSignature="0x504D4A33" sprSignature="0x504D5350" otbVersion="59" category="new"/>
     </fx:Declarations>
 
     <s:Label id="infoLabel" width="100%" color="0xCCCCCC"/>
