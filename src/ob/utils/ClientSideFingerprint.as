@@ -65,24 +65,23 @@ package ob.utils
         }
 
         /**
-         * Destination identity that survives migrate/save content changes:
-         * signatures only (same client version family).
+         * Destination identity that survives migrate/save content changes and DAT
+         * format bumps: SPR signature only. The DAT signature carries the section
+         * count and changes on every DAT convert.
          */
-        private static function fingerprintDestStable(datFile:File, sprFile:File):String
+        private static function fingerprintDestStable(sprFile:File):String
         {
-            var datSig:uint = readSignature(datFile);
-            var sprSig:uint = readSignature(sprFile);
-            return "d" + datSig.toString(16) + ":s" + sprSig.toString(16);
+            return "s" + readSignature(sprFile).toString(16);
         }
 
         /**
-         * Pair key = full ref fingerprint + stable dest signatures.
+         * Pair key = full ref fingerprint + stable dest identity.
          * Path-independent; moving folders still matches.
          */
-        public static function pairKey(refDat:File, refSpr:File, destDat:File, destSpr:File):String
+        public static function pairKey(refDat:File, refSpr:File, destSpr:File):String
         {
             var refFp:String = fingerprintSide(refDat, refSpr);
-            var destFp:String = fingerprintDestStable(destDat, destSpr);
+            var destFp:String = fingerprintDestStable(destSpr);
             var token:ByteArray = new ByteArray();
             token.writeUTFBytes(refFp + "|" + destFp);
             var digest:String = MD5.hashBytes(token);

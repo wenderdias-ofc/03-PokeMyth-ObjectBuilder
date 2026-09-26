@@ -35,6 +35,8 @@ package ob.utils
     public final class MigratedHideStore
     {
         private static const FILE_NAME:String = "migrated-hides.json";
+        /** 2 = pair keys use the dest SPR signature only (ClientSideFingerprint.pairKey). */
+        private static const STORE_VERSION:uint = 2;
 
         private var _file:File;
         private var _root:Object;
@@ -51,7 +53,7 @@ package ob.utils
             var settingsDir:File = File.applicationStorageDirectory.resolvePath("settings");
             settingsDir.createDirectory();
             _file = settingsDir.resolvePath(FILE_NAME);
-            _root = { version: 1, pairs: {} };
+            _root = { version: STORE_VERSION, pairs: {} };
             _activeLookup = {};
             loadFromDisk();
         }
@@ -218,7 +220,7 @@ package ob.utils
             catch (error:Error)
             {
                 try { stream.close(); } catch (closeError:Error) {}
-                _root = { version: 1, pairs: {} };
+                _root = { version: STORE_VERSION, pairs: {} };
             }
         }
 
@@ -227,8 +229,7 @@ package ob.utils
             var stream:FileStream = new FileStream();
             try
             {
-                if (!_root.version)
-                    _root.version = 1;
+                _root.version = STORE_VERSION;
                 stream.open(_file, FileMode.WRITE);
                 stream.writeUTFBytes(JSON.stringify(_root));
                 stream.close();

@@ -4873,8 +4873,7 @@ package
 
             try
             {
-                var key:String = ClientSideFingerprint.pairKey(
-                        _refDatFile, _refSprFile, _datFile, _sprFile);
+                var key:String = ClientSideFingerprint.pairKey(_refDatFile, _refSprFile, _sprFile);
                 MigratedHideStore.getInstance().bindPair(key);
             }
             catch (error:Error)
