@@ -17,6 +17,7 @@
         [Event(name="pageRequested", type="flash.events.Event")]
         [Event(name="migrateReplace", type="flash.events.Event")]
         [Event(name="migrateNew", type="flash.events.Event")]
+        [Event(name="detectMigrated", type="flash.events.Event")]
     [Event(name="unmarkMigrated", type="flash.events.Event")]
     [Event(name="clearMigrated", type="flash.events.Event")]
         [Event(name="hideEmptyChanged", type="flash.events.Event")]
@@ -695,6 +696,11 @@
                 dispatchEvent(new Event("migrateNew"));
             }
 
+            private function detectMigratedHandler(event:ThingListEvent):void
+            {
+                dispatchEvent(new Event("detectMigrated"));
+            }
+
             private function unmarkMigratedHandler(event:ThingListEvent):void
             {
                 dispatchEvent(new Event("unmarkMigrated"));
@@ -920,6 +926,7 @@
                     change="listChangeHandler(event)"
                     migrateReplace="migrateReplaceHandler(event)"
                     migrateNew="migrateNewHandler(event)"
+                    detectMigrated="detectMigratedHandler(event)"
                                unmarkMigrated="unmarkMigratedHandler(event)"
                                clearMigrated="clearMigratedHandler(event)"
                     replace="redispatchThingListEvent(event)"
@@ -955,6 +962,7 @@
                     change="listChangeHandler(event)"
                     migrateReplace="migrateReplaceHandler(event)"
                     migrateNew="migrateNewHandler(event)"
+                    detectMigrated="detectMigratedHandler(event)"
                                unmarkMigrated="unmarkMigratedHandler(event)"
                                clearMigrated="clearMigratedHandler(event)"
                     replace="redispatchThingListEvent(event)"

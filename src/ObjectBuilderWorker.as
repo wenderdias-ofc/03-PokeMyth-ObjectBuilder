@@ -113,9 +113,11 @@ package
     import ob.commands.things.MigrateReplaceCommand;
     import ob.commands.things.UnmarkMigratedCommand;
     import ob.commands.things.ClearMigratedCommand;
+    import ob.commands.things.DetectMigratedCommand;
     import ob.commands.things.SetRefShowMigratedCommand;
     import ob.utils.ClientSideFingerprint;
     import ob.utils.MigratedHideStore;
+    import ob.utils.ThingSpriteSignature;
     import ob.commands.things.SetRefThingDataCommand;
     import ob.commands.things.SetRefThingListCommand;
     import ob.commands.things.PasteThingDataCommand;
@@ -416,6 +418,7 @@ package
             _communicator.registerCallback(MigrateReplaceCommand, migrateReplaceCallback);
             _communicator.registerCallback(UnmarkMigratedCommand, unmarkMigratedCallback);
             _communicator.registerCallback(ClearMigratedCommand, clearMigratedCallback);
+            _communicator.registerCallback(DetectMigratedCommand, detectMigratedCallback);
             _communicator.registerCallback(SetRefShowMigratedCommand, setRefShowMigratedCallback);
             _communicator.registerCallback(MigrateNewCommand, migrateNewCallback);
             _communicator.registerCallback(RemoveThingCommand, removeThingsCallback);
@@ -4871,15 +4874,25 @@ package
                 return;
             }
 
+            if (!_sprFile.parent)
+            {
+                MigratedHideStore.getInstance().unbind();
+                Log.error("Migrated-hide store has no destination folder.");
+                return;
+            }
+
             try
             {
-                var key:String = ClientSideFingerprint.pairKey(_refDatFile, _refSprFile, _sprFile);
-                MigratedHideStore.getInstance().bindPair(key);
+                var key:String = ClientSideFingerprint.referenceKey(_refDatFile, _refSprFile);
+                MigratedHideStore.getInstance().bind(_sprFile.parent, key);
+                var problem:String = MigratedHideStore.getInstance().takeLoadError();
+                if (problem)
+                    Log.error(problem);
             }
             catch (error:Error)
             {
                 MigratedHideStore.getInstance().unbind();
-                Log.warn("Migrated-hide pair bind failed: " + error.message);
+                Log.error("Migrated-hide pair bind failed: " + error.message);
             }
         }
 
@@ -4947,7 +4960,12 @@ package
         {
             if (!MigratedHideStore.getInstance().isBound)
             {
-                Log.warn("No Dual pair bound for unmark migrated.");
+                if (MigratedHideStore.getInstance().readOnly)
+                    Log.error(Resources.getString("migratedHideUnreadable",
+                            MigratedHideStore.getInstance().filePath,
+                            MigratedHideStore.getInstance().loadError));
+                else
+                    Log.warn("No Dual pair bound for unmark migrated.");
                 return;
             }
             if (!ids || ids.length == 0 || !category)
@@ -4957,11 +4975,167 @@ package
             refreshRefThingListAfterMigrate(category, ids.length > 0 ? uint(ids[0]) : 0);
         }
 
+        private function detectMigratedCallback():void
+        {
+            if (!referenceLoaded || !clientLoaded)
+            {
+                Log.error(Resources.getString("detectMigratedNeedDual"));
+                return;
+            }
+
+            bindMigratedHidePair();
+            var store:MigratedHideStore = MigratedHideStore.getInstance();
+            if (store.readOnly)
+            {
+                Log.error(Resources.getString("migratedHideUnreadable", store.filePath, store.loadError));
+                return;
+            }
+            if (!store.isBound)
+            {
+                Log.error(Resources.getString("detectMigratedNeedDual"));
+                return;
+            }
+
+            var categories:Vector.<String> = sharedDualCategories();
+            var total:uint = 0;
+            var c:uint;
+            for (c = 0; c < categories.length; c++)
+                total += _refThings.countThings(categories[c]) + _things.countThings(categories[c]);
+            if (total == 0)
+                total = 1;
+
+            var processed:uint = 0;
+            var markedTotal:uint = 0;
+            var details:Array = [];
+            sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, 0, total,
+                    Resources.getString("detectMigratedProgress")));
+
+            try
+            {
+                for (c = 0; c < categories.length; c++)
+                {
+                    var category:String = categories[c];
+                    var index:Object = {};
+                    processed = indexThingSignatures(_things, _sprites, category, index, processed, total);
+                    var ids:Array = [];
+                    processed = collectMatchingRefIds(_refThings, _refSprites, category, index, ids, processed, total);
+                    var added:uint = store.markMany(category, ids);
+                    if (added > 0)
+                    {
+                        markedTotal += added;
+                        var label:String = Resources.getString(category);
+                        if (!label)
+                            label = category;
+                        details.push(label + ": " + added);
+                    }
+                }
+            }
+            catch (error:Error)
+            {
+                Log.error("Detect migrated failed: " + error.message);
+            }
+
+            sendCommand(new HideProgressBarCommand(ProgressBarID.DEFAULT));
+
+            if (markedTotal > 0)
+            {
+                Log.info(Resources.getString("detectMigratedDone", markedTotal, details.join(", ")));
+                var cat:String = _refThingListCategory;
+                if (!cat)
+                    cat = ThingCategory.ITEM;
+                refreshRefThingListAfterMigrate(cat, 0);
+            }
+            else
+            {
+                Log.info(Resources.getString("detectMigratedNone"));
+            }
+        }
+
+        private function sharedDualCategories():Vector.<String>
+        {
+            var result:Vector.<String> = new Vector.<String>();
+            if (!_refVersion || !_version)
+                return result;
+
+            var refCats:Vector.<String> = ThingCategory.getCategoriesForVersion(_refVersion.value);
+            var destCats:Vector.<String> = ThingCategory.getCategoriesForVersion(_version.value);
+            var destSet:Object = {};
+            var i:uint;
+            for (i = 0; i < destCats.length; i++)
+                destSet[destCats[i]] = true;
+            for (i = 0; i < refCats.length; i++)
+            {
+                if (destSet[refCats[i]])
+                    result.push(refCats[i]);
+            }
+            return result;
+        }
+
+        private function indexThingSignatures(things:ThingTypeStorage,
+                sprites:SpriteStorage,
+                category:String,
+                index:Object,
+                processed:uint,
+                total:uint):uint
+        {
+            var first:uint = things.getMinId(category);
+            var last:uint = things.getMaxId(category);
+            for (var id:uint = first; id <= last; id++)
+            {
+                var thing:ThingType = things.getThingType(id, category);
+                if (!thing)
+                    continue;
+                processed++;
+                if ((processed % 25) == 0)
+                {
+                    sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, processed, total,
+                            Resources.getString("detectMigratedProgress")));
+                }
+                var key:String = ThingSpriteSignature.contentKey(thing, sprites);
+                if (key)
+                    index[key] = true;
+            }
+            return processed;
+        }
+
+        private function collectMatchingRefIds(things:ThingTypeStorage,
+                sprites:SpriteStorage,
+                category:String,
+                index:Object,
+                ids:Array,
+                processed:uint,
+                total:uint):uint
+        {
+            var first:uint = things.getMinId(category);
+            var last:uint = things.getMaxId(category);
+            for (var id:uint = first; id <= last; id++)
+            {
+                var thing:ThingType = things.getThingType(id, category);
+                if (!thing)
+                    continue;
+                processed++;
+                if ((processed % 25) == 0)
+                {
+                    sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, processed, total,
+                            Resources.getString("detectMigratedProgress")));
+                }
+                var key:String = ThingSpriteSignature.contentKey(thing, sprites);
+                if (key && index[key] === true)
+                    ids.push(id);
+            }
+            return processed;
+        }
+
         private function clearMigratedCallback():void
         {
             if (!MigratedHideStore.getInstance().isBound)
             {
-                Log.warn("No Dual pair bound for clear migrated.");
+                if (MigratedHideStore.getInstance().readOnly)
+                    Log.error(Resources.getString("migratedHideUnreadable",
+                            MigratedHideStore.getInstance().filePath,
+                            MigratedHideStore.getInstance().loadError));
+                else
+                    Log.warn("No Dual pair bound for clear migrated.");
                 return;
             }
             var cleared:uint = MigratedHideStore.getInstance().clearCurrentPair();

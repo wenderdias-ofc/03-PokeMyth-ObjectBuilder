@@ -105,8 +105,12 @@ package otlib.components.renders
                     resource.getString("strings", "migrateNew"));
             migrateNewMenu.data = ThingListEvent.MIGRATE_NEW;
 
+            var detectMigratedMenu:ContextMenuItem = new ContextMenuItem(
+                    resource.getString("strings", "detectMigrated"), true);
+            detectMigratedMenu.data = ThingListEvent.DETECT_MIGRATED;
+
             var unmarkMigratedMenu:ContextMenuItem = new ContextMenuItem(
-                    resource.getString("strings", "unmarkMigrated"), true);
+                    resource.getString("strings", "unmarkMigrated"));
             unmarkMigratedMenu.data = ThingListEvent.UNMARK_MIGRATED;
 
             var clearMigratedMenu:ContextMenuItem = new ContextMenuItem(
@@ -131,7 +135,7 @@ package otlib.components.renders
                     copyPatternsMenu, pastePatternsMenu,
                     copyPropertiesMenu, pastePropertiesMenu,
                     copyAttributesMenu, pasteAttributesMenu,
-                    removeMenu, migrateReplaceMenu, migrateNewMenu, unmarkMigratedMenu, clearMigratedMenu, copyIdMenu, copyServerIdMenu,
+                    removeMenu, migrateReplaceMenu, migrateNewMenu, detectMigratedMenu, unmarkMigratedMenu, clearMigratedMenu, copyIdMenu, copyServerIdMenu,
                     moveToSubcategoryMenu
                 ];
 

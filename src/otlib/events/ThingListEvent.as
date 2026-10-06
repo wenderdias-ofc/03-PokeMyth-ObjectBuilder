@@ -74,6 +74,7 @@ package otlib.events
         public static const COPY_SERVER_ID:String = "copyServerId";
         public static const MIGRATE_REPLACE:String = "migrateReplace";
         public static const MIGRATE_NEW:String = "migrateNew";
+        public static const DETECT_MIGRATED:String = "detectMigrated";
         public static const UNMARK_MIGRATED:String = "unmarkMigrated";
         public static const CLEAR_MIGRATED:String = "clearMigrated";
         public static const DISPLAYING_CONTEXT_MENU:String = "displayingContextMenu";
