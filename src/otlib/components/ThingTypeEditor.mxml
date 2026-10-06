@@ -899,31 +899,110 @@ THE SOFTWARE.
                 return true;
             }
 
-            private function eachObjectFrame(visitor:Function):void
+            /**
+             * Union opaque bounds across every animation frame and layer of one
+             * frame-group + direction (patternX / patternY / patternZ).
+             * Returns null when that set has no opaque pixels.
+             * gridWidth and gridHeight are written into outSize (width, height).
+             */
+            private function unionDirectionBounds(frameGroup:FrameGroup, groupType:uint,
+                    patX:uint, patY:uint, patZ:uint, outSize:Rectangle):Rectangle
+            {
+                var union:Rectangle = null;
+                outSize.width = 0;
+                outSize.height = 0;
+                for (var f:uint = 0; f < frameGroup.frames; f++)
+                {
+                    for (var l:uint = 0; l < frameGroup.layers; l++)
+                    {
+                        var composite:BitmapData = composeFrameBitmap(
+                            frameGroup, groupType, l, patX, patY, patZ, f);
+                        outSize.width = composite.width;
+                        outSize.height = composite.height;
+                        var bounds:Rectangle = measureContentBounds(composite);
+                        composite.dispose();
+                        if (!bounds)
+                            continue;
+                        if (!union)
+                            union = bounds;
+                        else
+                        {
+                            var x0:Number = Math.min(union.x, bounds.x);
+                            var y0:Number = Math.min(union.y, bounds.y);
+                            var x1:Number = Math.max(union.x + union.width, bounds.x + bounds.width);
+                            var y1:Number = Math.max(union.y + union.height, bounds.y + bounds.height);
+                            union = new Rectangle(x0, y0, x1 - x0, y1 - y0);
+                        }
+                    }
+                }
+                return union;
+            }
+
+            /**
+             * One dx/dy for the whole direction set, applied to every frame and layer.
+             * onClip(frameCount) is called instead of moving when the union would leave the grid.
+             */
+            private function alignDirectionSets(dxFor:Function, onClip:Function):Boolean
             {
                 if (!_thingBinding || !_thingBinding.frameGroups)
-                    return;
+                    return false;
+                var changed:Boolean = false;
                 var groupCount:uint = _thingBinding.groups;
+                var grid:Rectangle = new Rectangle();
                 for (var g:uint = 0; g < groupCount; g++)
                 {
                     var frameGroup:FrameGroup = _thingBinding.getFrameGroup(g);
                     if (!frameGroup)
                         continue;
-                    for (var f:uint = 0; f < frameGroup.frames; f++)
+                    for (var z:uint = 0; z < frameGroup.patternZ; z++)
                     {
-                        for (var z:uint = 0; z < frameGroup.patternZ; z++)
+                        for (var y:uint = 0; y < frameGroup.patternY; y++)
                         {
-                            for (var y:uint = 0; y < frameGroup.patternY; y++)
+                            for (var x:uint = 0; x < frameGroup.patternX; x++)
                             {
-                                for (var x:uint = 0; x < frameGroup.patternX; x++)
+                                var bounds:Rectangle = unionDirectionBounds(frameGroup, g, x, y, z, grid);
+                                if (!bounds || grid.width <= 0)
+                                    continue;
+                                var shift:Point = dxFor(bounds, grid);
+                                var dx:int = shift.x;
+                                var dy:int = shift.y;
+                                var minX:int = bounds.x;
+                                var minY:int = bounds.y;
+                                var maxX:int = bounds.x + bounds.width - 1;
+                                var maxY:int = bounds.y + bounds.height - 1;
+                                if (minX + dx < 0 || maxX + dx >= grid.width
+                                    || minY + dy < 0 || maxY + dy >= grid.height)
+                                {
+                                    onClip(frameGroup.frames);
+                                    continue;
+                                }
+                                if (dx == 0 && dy == 0)
+                                    continue;
+                                for (var f:uint = 0; f < frameGroup.frames; f++)
                                 {
                                     for (var l:uint = 0; l < frameGroup.layers; l++)
-                                        visitor(frameGroup, g, l, x, y, z, f);
+                                    {
+                                        if (translateFrame(frameGroup, g, l, x, y, z, f, dx, dy))
+                                            changed = true;
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                return changed;
+            }
+
+            private function reportAlignSkips(skippedSets:uint, skippedFrames:uint):void
+            {
+                if (skippedSets > 0)
+                {
+                    var msg:String = resourceManager.getString(
+                        "strings", "floorPixelsSkipped", [skippedSets, skippedFrames]);
+                    _pixelAlignStatus = msg ? msg : (skippedSets + " set(s), " + skippedFrames + " frame(s) skipped");
+                }
+                else
+                    _pixelAlignStatus = "";
             }
 
             private function finishPixelAlign(changed:Boolean):void
@@ -940,75 +1019,57 @@ THE SOFTWARE.
                 dispatchEvent(new ThingEditorEvent(ThingEditorEvent.THING_PROPERTY_CHANGE, _thingData));
             }
 
-            /** Move opaque content so its horizontal midpoint matches the grid center. Y stays put. */
+            /**
+             * One horizontal shift per frame group + direction, from the union opaque box
+             * of every animation frame and layer. Y is unchanged. The set is skipped when
+             * that shift would leave the grid.
+             */
             private function centerPixelsOnAxis():void
             {
                 if (!_thingData || !_thingBinding)
                     return;
-                _pixelAlignStatus = "";
-                var changed:Boolean = false;
-                eachObjectFrame(function(frameGroup:FrameGroup, groupType:uint,
-                        layer:uint, patX:uint, patY:uint, patZ:uint, frame:uint):void
-                {
-                    var composite:BitmapData = composeFrameBitmap(frameGroup, groupType, layer, patX, patY, patZ, frame);
-                    var bounds:Rectangle = measureContentBounds(composite);
-                    var gridMid:int = (composite.width - 1) >> 1;
-                    composite.dispose();
-                    if (!bounds)
-                        return;
-                    var minX:int = bounds.x;
-                    var maxX:int = bounds.x + bounds.width - 1;
-                    var contentMid:int = (minX + maxX) >> 1;
-                    var dx:int = gridMid - contentMid;
-                    if (dx == 0)
-                        return;
-                    if (translateFrame(frameGroup, groupType, layer, patX, patY, patZ, frame, dx, 0))
-                        changed = true;
-                });
+                var skippedSets:uint = 0;
+                var skippedFrames:uint = 0;
+                var changed:Boolean = alignDirectionSets(
+                    function(bounds:Rectangle, grid:Rectangle):Point
+                    {
+                        var minX:int = bounds.x;
+                        var maxX:int = bounds.x + bounds.width - 1;
+                        var contentMid:int = (minX + maxX) >> 1;
+                        var gridMid:int = (int(grid.width) - 1) >> 1;
+                        return new Point(gridMid - contentMid, 0);
+                    },
+                    function(frameCount:uint):void
+                    {
+                        skippedSets++;
+                        skippedFrames += frameCount;
+                    });
+                reportAlignSkips(skippedSets, skippedFrames);
                 finishPixelAlign(changed);
             }
 
             /**
-             * Drop opaque content so its lowest pixel sits on the bottom row.
-             * Frames whose opaque height would leave the top of the grid are left in place.
+             * One downward shift per frame group + direction so the union's lowest pixel
+             * sits on the bottom row. The whole set is skipped when that would clip the top.
              */
             private function floorPixels():void
             {
                 if (!_thingData || !_thingBinding)
                     return;
-                var skipped:uint = 0;
-                var changed:Boolean = false;
-                eachObjectFrame(function(frameGroup:FrameGroup, groupType:uint,
-                        layer:uint, patX:uint, patY:uint, patZ:uint, frame:uint):void
-                {
-                    var composite:BitmapData = composeFrameBitmap(frameGroup, groupType, layer, patX, patY, patZ, frame);
-                    var bounds:Rectangle = measureContentBounds(composite);
-                    var totalH:int = composite.height;
-                    composite.dispose();
-                    if (!bounds)
-                        return;
-                    var minY:int = bounds.y;
-                    var maxY:int = bounds.y + bounds.height - 1;
-                    var dy:int = (totalH - 1) - maxY;
-                    if (dy == 0)
-                        return;
-                    if (minY + dy < 0)
+                var skippedSets:uint = 0;
+                var skippedFrames:uint = 0;
+                var changed:Boolean = alignDirectionSets(
+                    function(bounds:Rectangle, grid:Rectangle):Point
                     {
-                        skipped++;
-                        return;
-                    }
-                    if (translateFrame(frameGroup, groupType, layer, patX, patY, patZ, frame, 0, dy))
-                        changed = true;
-                    else
-                        skipped++;
-                });
-                if (skipped > 0)
-                {
-                    var msg:String = resourceManager.getString("strings", "floorPixelsSkipped", [skipped]);
-                    _pixelAlignStatus = msg ? msg : (skipped + " frame(s) skipped");
-                }
-                else
-                    _pixelAlignStatus = "";
+                        var maxY:int = bounds.y + bounds.height - 1;
+                        return new Point(0, (int(grid.height) - 1) - maxY);
+                    },
+                    function(frameCount:uint):void
+                    {
+                        skippedSets++;
+                        skippedFrames += frameCount;
+                    });
+                reportAlignSkips(skippedSets, skippedFrames);
                 finishPixelAlign(changed);
             }
 
