@@ -65,25 +65,13 @@ package ob.utils
         }
 
         /**
-         * Destination identity that survives migrate/save content changes and DAT
-         * format bumps: SPR signature only. The DAT signature carries the section
-         * count and changes on every DAT convert.
+         * Reference identity: MD5 of the DAT+SPR fingerprint (signatures, sizes, partial hashes).
+         * Path-independent. The destination client is identified by where migrated-hides.json lives.
          */
-        private static function fingerprintDestStable(sprFile:File):String
+        public static function referenceKey(refDat:File, refSpr:File):String
         {
-            return "s" + readSignature(sprFile).toString(16);
-        }
-
-        /**
-         * Pair key = full ref fingerprint + stable dest identity.
-         * Path-independent; moving folders still matches.
-         */
-        public static function pairKey(refDat:File, refSpr:File, destSpr:File):String
-        {
-            var refFp:String = fingerprintSide(refDat, refSpr);
-            var destFp:String = fingerprintDestStable(destSpr);
             var token:ByteArray = new ByteArray();
-            token.writeUTFBytes(refFp + "|" + destFp);
+            token.writeUTFBytes(fingerprintSide(refDat, refSpr));
             var digest:String = MD5.hashBytes(token);
             token.clear();
             return digest;

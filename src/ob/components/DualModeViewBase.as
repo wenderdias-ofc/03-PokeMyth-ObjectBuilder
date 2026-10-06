@@ -32,6 +32,7 @@ package ob.components
     [Event(name="destPageRequested", type="flash.events.Event")]
     [Event(name="migrateReplace", type="flash.events.Event")]
     [Event(name="migrateNew", type="flash.events.Event")]
+    [Event(name="detectMigrated", type="flash.events.Event")]
     [Event(name="unmarkMigrated", type="flash.events.Event")]
     [Event(name="clearMigrated", type="flash.events.Event")]
     [Event(name="showMigratedChanged", type="flash.events.Event")]

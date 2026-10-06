@@ -27,21 +27,51 @@ package ob.utils
     import flash.filesystem.FileStream;
 
     import nail.errors.SingletonClassError;
+    import nail.logging.Log;
+
+    import otlib.resources.Resources;
 
     /**
-     * Dual-mode sidecar: migrated reference thing ids keyed by pair fingerprint.
+     * Dual-mode list of reference thing ids already migrated.
      * UI + JSON only — never touches DAT/SPR on disk.
+     *
+     * The file is <code>migrated-hides.json</code> in the destination client folder
+     * (the folder that contains the destination SPR). Several reference clients can
+     * share that folder. Version 3:
+     *
+     * <listing version="3.0">
+     * {
+     *   "version": 3,
+     *   "pairs": {
+     *     "&lt;referenceKey&gt;": [ { "category": "item", "id": 100 } ]
+     *   }
+     * }
+     * </listing>
+     *
+     * <code>referenceKey</code> is <code>ClientSideFingerprint.referenceKey</code>
+     * (reference DAT+SPR signatures, sizes, and partial hashes). The destination is
+     * the folder, so the key does not include a destination signature.
+     *
+     * Saves write <code>migrated-hides.json.tmp</code> and then replace the real file.
+     * Each save copies the previous file to <code>migrated-hides.json.bak</code>.
+     * If the file exists but cannot be read or parsed, it is left unchanged and the
+     * store stays read-only for the session.
      */
     public final class MigratedHideStore
     {
         private static const FILE_NAME:String = "migrated-hides.json";
-        /** 2 = pair keys use the dest SPR signature only (ClientSideFingerprint.pairKey). */
-        private static const STORE_VERSION:uint = 2;
+        private static const TMP_NAME:String = "migrated-hides.json.tmp";
+        private static const BAK_NAME:String = "migrated-hides.json.bak";
+        /** 3 = reference-only keys, file lives beside the destination client. */
+        private static const STORE_VERSION:uint = 3;
 
         private var _file:File;
         private var _root:Object;
         private var _pairKey:String;
         private var _activeLookup:Object;
+        private var _readOnly:Boolean;
+        private var _loadError:String;
+        private var _loadErrorReported:Boolean;
 
         public function MigratedHideStore()
         {
@@ -49,13 +79,8 @@ package ob.utils
                 throw new SingletonClassError(MigratedHideStore);
 
             s_instance = this;
-
-            var settingsDir:File = File.applicationStorageDirectory.resolvePath("settings");
-            settingsDir.createDirectory();
-            _file = settingsDir.resolvePath(FILE_NAME);
-            _root = { version: STORE_VERSION, pairs: {} };
+            _root = emptyRoot();
             _activeLookup = {};
-            loadFromDisk();
         }
 
         public static function getInstance():MigratedHideStore
@@ -67,21 +92,61 @@ package ob.utils
 
         public function get isBound():Boolean
         {
-            return _pairKey != null && _pairKey.length > 0;
+            return !_readOnly && _file != null && _pairKey != null && _pairKey.length > 0;
         }
 
-        /** Bind to a Dual ref+dest pair. Loads that pair's migrated set into memory. */
-        public function bindPair(key:String):void
+        public function get readOnly():Boolean
         {
-            _pairKey = key;
+            return _readOnly;
+        }
+
+        public function get loadError():String
+        {
+            return _loadError;
+        }
+
+        public function get filePath():String
+        {
+            return _file ? _file.nativePath : "";
+        }
+
+        /**
+         * Bind to the destination folder and one reference identity.
+         * Loads that file once per folder; switching reference only swaps the in-memory set.
+         */
+        public function bind(directory:File, refKey:String):void
+        {
+            if (!directory || !refKey)
+            {
+                unbind();
+                return;
+            }
+
+            var next:File = directory.resolvePath(FILE_NAME);
+            var fileChanged:Boolean = !_file || _file.nativePath != next.nativePath;
+            _pairKey = refKey;
+            if (fileChanged)
+            {
+                _file = next;
+                loadFromDisk();
+            }
             rebuildLookup();
         }
 
-        /** Leave Dual / single mode — no hides applied. */
+        /** Leave Dual / single mode — hides are not applied. The file stays on disk. */
         public function unbind():void
         {
             _pairKey = null;
             _activeLookup = {};
+        }
+
+        /** Load error text for the UI, once per failed file. */
+        public function takeLoadError():String
+        {
+            if (!_readOnly || !_loadError || _loadErrorReported)
+                return null;
+            _loadErrorReported = true;
+            return Resources.getString("migratedHideUnreadable", filePath, _loadError);
         }
 
         public function isMigrated(category:String, id:uint):Boolean
@@ -161,6 +226,11 @@ package ob.utils
             return category + ":" + id;
         }
 
+        private function emptyRoot():Object
+        {
+            return { version: STORE_VERSION, pairs: {} };
+        }
+
         private function rebuildLookup():void
         {
             _activeLookup = {};
@@ -203,8 +273,13 @@ package ob.utils
 
         private function loadFromDisk():void
         {
-            if (!_file.exists)
+            _readOnly = false;
+            _loadError = null;
+            _loadErrorReported = false;
+            _root = emptyRoot();
+            if (!_file || !_file.exists)
                 return;
+
             var stream:FileStream = new FileStream();
             try
             {
@@ -212,31 +287,43 @@ package ob.utils
                 var text:String = stream.readUTFBytes(stream.bytesAvailable);
                 stream.close();
                 if (!text || text.length == 0)
-                    return;
+                    throw new Error("File is empty.");
                 var parsed:Object = JSON.parse(text);
-                if (parsed && parsed.pairs)
-                    _root = parsed;
+                if (!parsed || uint(parsed.version) != STORE_VERSION || !parsed.pairs || (parsed.pairs is Array))
+                    throw new Error("Unsupported migrated-hides format.");
+                _root = parsed;
             }
             catch (error:Error)
             {
                 try { stream.close(); } catch (closeError:Error) {}
-                _root = { version: STORE_VERSION, pairs: {} };
+                _root = emptyRoot();
+                _readOnly = true;
+                _loadError = error.message;
             }
         }
 
         private function saveToDisk():void
         {
+            if (_readOnly || !_file || !_file.parent)
+                return;
+
+            var tmp:File = _file.parent.resolvePath(TMP_NAME);
+            var bak:File = _file.parent.resolvePath(BAK_NAME);
             var stream:FileStream = new FileStream();
             try
             {
                 _root.version = STORE_VERSION;
-                stream.open(_file, FileMode.WRITE);
+                stream.open(tmp, FileMode.WRITE);
                 stream.writeUTFBytes(JSON.stringify(_root));
                 stream.close();
+                if (_file.exists)
+                    _file.copyTo(bak, true);
+                tmp.moveTo(_file, true);
             }
             catch (error:Error)
             {
                 try { stream.close(); } catch (closeError:Error) {}
+                Log.error(Resources.getString("migratedHideSaveFailed", filePath, error.message));
             }
         }
 

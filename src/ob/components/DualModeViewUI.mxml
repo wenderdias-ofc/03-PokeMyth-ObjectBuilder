@@ -79,6 +79,10 @@
             label="@Resource(key='migrateNew', bundle='strings')"
             height="26"
             click="bubble('migrateNew')"/>
+        <s:Button id="detectMigratedButton"
+            label="@Resource(key='detectMigrated', bundle='strings')"
+            height="26"
+            click="bubble('detectMigrated')"/>
         <s:Button id="unmarkMigratedButton"
             label="@Resource(key='unmarkMigrated', bundle='strings')"
             height="26"
@@ -105,6 +109,7 @@
             pageRequested="bubble('refPageRequested')"
             migrateReplace="bubble('migrateReplace')"
             migrateNew="bubble('migrateNew')"
+            detectMigrated="bubble('detectMigrated')"
             unmarkMigrated="bubble('unmarkMigrated')"
             clearMigrated="bubble('clearMigrated')"
             hideEmptyChanged="onHideEmptyChanged(event)"

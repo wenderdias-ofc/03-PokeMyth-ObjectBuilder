@@ -143,6 +143,7 @@ THE SOFTWARE.
             import ob.commands.things.MigrateReplaceCommand;
         import ob.commands.things.UnmarkMigratedCommand;
         import ob.commands.things.ClearMigratedCommand;
+        import ob.commands.things.DetectMigratedCommand;
         import ob.commands.things.SetRefShowMigratedCommand;
             import ob.commands.things.SetRefThingDataCommand;
             import ob.commands.things.SetRefThingListCommand;
@@ -1039,6 +1040,13 @@ THE SOFTWARE.
                 window.open(this);
             }
             
+
+            private function dualDetectMigratedHandler(event:Event):void
+            {
+                if (!_dualMode || !dualModeView)
+                    return;
+                sendCommand(new DetectMigratedCommand());
+            }
 
             private function dualUnmarkMigratedHandler(event:Event):void
             {
@@ -6403,6 +6411,7 @@ THE SOFTWARE.
                         destPageRequested="dualDestPageRequestedHandler(event)"
                         migrateReplace="dualMigrateReplaceHandler(event)"
                         migrateNew="dualMigrateNewHandler(event)"
+                        detectMigrated="dualDetectMigratedHandler(event)"
                         unmarkMigrated="dualUnmarkMigratedHandler(event)"
                         clearMigrated="dualClearMigratedHandler(event)"
                         showMigratedChanged="dualShowMigratedChangedHandler(event)"
