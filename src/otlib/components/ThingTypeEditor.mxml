@@ -3345,14 +3345,16 @@ THE SOFTWARE.
 
                             <s:Button id="centerPixelsButton"
                                 label="|"
-                                width="22" height="22"
+                                minWidth="28"
+                                minHeight="22"
                                 toolTip="@Resource(key='centerPixelsTip', bundle='strings')"
                                 visible="{_editPixelsMode}"
                                 includeInLayout="{_editPixelsMode}"
                                 click="centerPixelsOnAxis()"/>
                             <s:Button id="floorPixelsButton"
                                 label="@Resource(key='floorPixels', bundle='strings')"
-                                height="22"
+                                minWidth="48"
+                                minHeight="22"
                                 toolTip="@Resource(key='floorPixelsTip', bundle='strings')"
                                 visible="{_editPixelsMode}"
                                 includeInLayout="{_editPixelsMode}"
