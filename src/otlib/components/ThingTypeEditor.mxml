@@ -409,12 +409,12 @@ THE SOFTWARE.
 
             private function getDirectionMappings():Array
             {
-                var hasDirectionalSprites:Boolean = (_thingData && ThingCategory.hasDirectionalSprites(_thingData.category));
+                var isMissile:Boolean = (_thingData && ThingCategory.isMissileFamily(_thingData.category));
                 return [
-                    { patX: hasDirectionalSprites ? 0 : 1, patY: 0 },
-                    { patX: hasDirectionalSprites ? 1 : 2, patY: hasDirectionalSprites ? 0 : 1 },
-                    { patX: hasDirectionalSprites ? 2 : 1, patY: hasDirectionalSprites ? 0 : 2 },
-                    { patX: hasDirectionalSprites ? 3 : 0, patY: hasDirectionalSprites ? 0 : 1 }
+                    { patX: isMissile ? 1 : 0, patY: 0 },
+                    { patX: isMissile ? 2 : 1, patY: isMissile ? 1 : 0 },
+                    { patX: isMissile ? 1 : 2, patY: isMissile ? 2 : 0 },
+                    { patX: isMissile ? 0 : 3, patY: isMissile ? 1 : 0 }
                 ];
             }
 
@@ -1165,7 +1165,7 @@ THE SOFTWARE.
                     refreshFrameDurationsTime();
                 }
             
-                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || _thingData.category == ThingCategory.MISSILE);
+                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || ThingCategory.isMissileFamily(_thingData.category));
 
                 if (hasDirectionalSpritesOrMissile)
                 {
@@ -1354,7 +1354,7 @@ THE SOFTWARE.
                 if (thingData)
                 {
                     var hasDirectionalSprites:Boolean = ThingCategory.hasDirectionalSprites(thingData.category);
-                    var isMissile:Boolean = (thingData.category == ThingCategory.MISSILE);
+                    var isMissile:Boolean = ThingCategory.isMissileFamily(thingData.category);
                     directionGroup.visible = (hasDirectionalSprites || isMissile);
                     topLeftButton.visible = isMissile;
                     topLeftButton.includeInLayout = isMissile;
@@ -1404,7 +1404,7 @@ THE SOFTWARE.
                     return;
             
                 var category:String = thingData.category;
-                var visible:Boolean = category != ThingCategory.MISSILE;
+                var visible:Boolean = !ThingCategory.isMissileFamily(category);
                 flagsGroupBox.visible = visible;
                 flagsGroupBox.includeInLayout = visible;
             
@@ -1849,13 +1849,14 @@ THE SOFTWARE.
                 var z:uint = mountSlider.value;
                 var currentFrame:uint = animationSlider.value;
                 var hasDirectionalSprites:Boolean = (_thingData && ThingCategory.hasDirectionalSprites(_thingData.category));
+                var isMissile:Boolean = (_thingData && ThingCategory.isMissileFamily(_thingData.category));
 
                 var addonY:uint = hasDirectionalSprites ? addonsSlider.value : 0;
                 var directions:Array = [
-                    { label: "N", patX: hasDirectionalSprites ? 0 : 1, patY: addonY },
-                    { label: "E",  patX: hasDirectionalSprites ? 1 : 2, patY: hasDirectionalSprites ? addonY : 1 },
-                    { label: "S", patX: hasDirectionalSprites ? 2 : 1, patY: hasDirectionalSprites ? addonY : 2 },
-                    { label: "W",  patX: hasDirectionalSprites ? 3 : 0, patY: hasDirectionalSprites ? addonY : 1 }
+                    { label: "N", patX: isMissile ? 1 : 0, patY: isMissile ? 0 : addonY },
+                    { label: "E", patX: isMissile ? 2 : 1, patY: isMissile ? 1 : addonY },
+                    { label: "S", patX: isMissile ? 1 : 2, patY: isMissile ? 2 : addonY },
+                    { label: "W", patX: isMissile ? 0 : 3, patY: isMissile ? 1 : addonY }
                 ];
 
                 var labelW:uint = 15;
@@ -2299,7 +2300,7 @@ THE SOFTWARE.
                 _rect.x = 0; _rect.y = 0;
                 _rect.width = SpriteExtent.DEFAULT_SIZE; _rect.height = SpriteExtent.DEFAULT_SIZE;
 
-                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || _thingData.category == ThingCategory.MISSILE);
+                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || ThingCategory.isMissileFamily(_thingData.category));
 
                 _viewBitmap.fillRect(_viewBitmap.rect, 0x00FF00FF);
 
@@ -2381,7 +2382,7 @@ THE SOFTWARE.
                 var l:uint = layerSlider.value;
                 var z:uint = mountSlider.value;
                 var f:uint = animationSlider.value;
-                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || _thingData.category == ThingCategory.MISSILE);
+                var hasDirectionalSpritesOrMissile:Boolean = (ThingCategory.hasDirectionalSprites(_thingData.category) || ThingCategory.isMissileFamily(_thingData.category));
 
                 _rect.x = 0; _rect.y = 0;
                 _rect.width = size; _rect.height = size;
@@ -2551,26 +2552,26 @@ THE SOFTWARE.
                     }
                 }
             
-                var hasDirectionalSprites:Boolean = (_thingData && ThingCategory.hasDirectionalSprites(_thingData.category));
+                var isMissile:Boolean = ThingCategory.isMissileFamily(_thingData.category);
                 button.selected = true;
             
                 switch (button.direction)
                 {
                     case Direction.NORTH:
-                        _patternX = hasDirectionalSprites ? 0 : 1;
+                        _patternX = isMissile ? 1 : 0;
                         _patternY = 0;
                         break;
                     case Direction.EAST:
-                        _patternX = hasDirectionalSprites ? 1 : 2;
-                        _patternY = hasDirectionalSprites ? 0 : 1;
+                        _patternX = isMissile ? 2 : 1;
+                        _patternY = isMissile ? 1 : 0;
                         break;
                     case Direction.SOUTH:
-                        _patternX = hasDirectionalSprites ? 2 : 1;
-                        _patternY = hasDirectionalSprites ? 0 : 2;
+                        _patternX = isMissile ? 1 : 2;
+                        _patternY = isMissile ? 2 : 0;
                         break;
                     case Direction.WEST:
-                        _patternX = hasDirectionalSprites ? 3 : 0;
-                        _patternY = hasDirectionalSprites ? 0 : 1;
+                        _patternX = isMissile ? 0 : 3;
+                        _patternY = isMissile ? 1 : 0;
                         break;
                     case Direction.NORTHWEST:
                         _patternX = 0;

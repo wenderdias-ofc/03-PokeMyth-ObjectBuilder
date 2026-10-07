@@ -433,7 +433,7 @@ package otlib.things
             else
             {
                 group = new FrameGroup();
-                if (category == ThingCategory.MISSILE)
+                if (ThingCategory.isMissileFamily(category))
                 {
                     group.patternX = 3;
                     group.patternY = 3;
