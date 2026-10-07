@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="680"
+    height="560"
+    fontSize="11"
+    title="@Resource(key='findDuplicatesTitle', bundle='strings')"
+    close="closeClickHandler(null)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+        [Event(name="findDuplicatesStart", type="flash.events.Event")]
+        [Event(name="findDuplicatesCancel", type="flash.events.Event")]
+        [Event(name="findDuplicatesApply", type="flash.events.Event")]
+        [Event(name="findDuplicatesUndo", type="flash.events.Event")]
+        [Event(name="findDuplicatesShow", type="flash.events.Event")]
+        [Event(name="findDuplicatesOptimize", type="flash.events.Event")]
+        [Event(name="findDuplicatesSaveReference", type="flash.events.Event")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.desktop.Clipboard;
+            import flash.desktop.ClipboardFormats;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+            import flash.filesystem.File;
+            import flash.filesystem.FileMode;
+            import flash.filesystem.FileStream;
+
+            import mx.collections.ArrayCollection;
+            import mx.events.CloseEvent;
+
+            import nail.components.controls.Alert;
+
+            import ob.utils.DuplicateFinder;
+
+            import otlib.things.CategoryRegistry;
+            import otlib.things.DatProfile;
+            import otlib.things.ThingCategory;
+
+            private static const MAX_LISTED_IDS:uint = 12;
+
+            [Bindable] private var _showOptions:Boolean = true;
+            [Bindable] private var _showProgress:Boolean = false;
+            [Bindable] private var _showResults:Boolean = false;
+            [Bindable] private var _showApplied:Boolean = false;
+            [Bindable] private var _targets:ArrayCollection = new ArrayCollection();
+            [Bindable] private var _categories:ArrayCollection = new ArrayCollection();
+            [Bindable] private var _groups:ArrayCollection = new ArrayCollection();
+            [Bindable] private var _resultInfo:String = "";
+            [Bindable] private var _warning:String = "";
+            [Bindable] private var _otbNote:String = "";
+            [Bindable] private var _tickedInfo:String = "";
+            [Bindable] private var _canApply:Boolean = false;
+            [Bindable] private var _canUndo:Boolean = false;
+            [Bindable] private var _referenceApplied:Boolean = false;
+            [Bindable] private var _destinationApplied:Boolean = false;
+
+            public var running:Boolean = false;
+
+            private var _result:Object;
+            private var _appliedText:String = "";
+            private var _showId:uint;
+
+            /** Each target is { target, label, version, current }. */
+            public function setTargets(targets:Array):void
+            {
+                _targets = new ArrayCollection(targets);
+                if (targetList)
+                {
+                    targetList.selectedIndex = 0;
+                    refreshCategories();
+                }
+            }
+
+            public function get target():String
+            {
+                return targetList && targetList.selectedItem ? targetList.selectedItem.target : DuplicateFinder.DESTINATION;
+            }
+
+            public function get category():String
+            {
+                return categoryList && categoryList.selectedItem ? categoryList.selectedItem.key : null;
+            }
+
+            public function get spritesOnly():Boolean
+            {
+                return spritesOnlyCheck != null && spritesOnlyCheck.selected;
+            }
+
+            public function get resultTarget():String
+            {
+                return _result ? _result.target : target;
+            }
+
+            public function get resultCategory():String
+            {
+                return _result ? _result.category : category;
+            }
+
+            public function get showId():uint
+            {
+                return _showId;
+            }
+
+            /** Ticked groups as sent to the worker: { mode, key, kept, ids }. */
+            public function tickedGroups():Array
+            {
+                var list:Array = [];
+                for (var i:uint = 0; i < _groups.length; i++)
+                {
+                    var group:Object = _groups.getItemAt(i);
+                    if (group.selected)
+                        list.push({ mode: group.mode, key: group.key, kept: group.kept, ids: group.ids });
+                }
+                return list;
+            }
+
+            public function setProgress(current:uint, total:uint, label:String):void
+            {
+                if (!_showProgress)
+                    showView("progress");
+                if (progressLabel)
+                    progressLabel.text = label || "";
+                if (progressBar)
+                    progressBar.setProgress(current, total > 0 ? total : 1);
+            }
+
+            public function showResults(result:Object):void
+            {
+                running = false;
+                _result = result;
+                var groups:Array = result.groups as Array || [];
+                var blanks:uint = 0;
+                for (var i:uint = 0; i < groups.length; i++)
+                {
+                    var group:Object = groups[i];
+                    group.selected = result.itemFamily && group.mode == DuplicateFinder.STRICT;
+                    blanks += (group.ids as Array).length;
+                }
+                _groups = new ArrayCollection(groups);
+
+                var lines:Array = [];
+                if (result.error)
+                    lines.push(result.error);
+                if (result.cancelled)
+                    lines.push(resourceManager.getString("strings", "findDuplicatesCancelled"));
+                if (!result.error && !result.cancelled)
+                    lines.push(resourceManager.getString("strings", "findDuplicatesResultInfo",
+                            [targetLabel(result.target), categoryLabel(result.category, versionOf(result.target)),
+                             uint(result.scanned), uint(result.skippedEmpty), groups.length, blanks]));
+                _resultInfo = lines.join("\n");
+                _warning = groups.length > 0 && !result.itemFamily
+                        ? resourceManager.getString("strings", "findDuplicatesWarnReferenced") : "";
+                _otbNote = groups.length > 0 && result.otbNote ? String(result.otbNote) : "";
+                updateTicked();
+                showView("results");
+            }
+
+            public function showApplied(result:Object):void
+            {
+                running = false;
+                var text:String = String(result.summary || "");
+                if (result.mapping)
+                    text += "\n\n" + resourceManager.getString("strings", "findDuplicatesMappingTitle") + "\n" + result.mapping;
+                if (result.canUndo)
+                {
+                    text += "\n\n" + resourceManager.getString("strings", result.target == DuplicateFinder.REFERENCE
+                            ? "findDuplicatesSaveReferenceHint" : "findDuplicatesOptimizeHint");
+                }
+                _appliedText = text;
+                _canUndo = result.canUndo == true;
+                _referenceApplied = result.canUndo == true && result.target == DuplicateFinder.REFERENCE;
+                _destinationApplied = result.canUndo == true && result.target == DuplicateFinder.DESTINATION;
+                if (appliedText)
+                    appliedText.text = text;
+                showView("applied");
+            }
+
+            public function showSaveResult(ok:Boolean, message:String):void
+            {
+                if (ok)
+                {
+                    _canUndo = false;
+                    _referenceApplied = false;
+                }
+                _appliedText += "\n\n" + message;
+                if (appliedText)
+                    appliedText.text = _appliedText;
+            }
+
+            private function showView(view:String):void
+            {
+                _showOptions = view == "options";
+                _showProgress = view == "progress";
+                _showResults = view == "results";
+                _showApplied = view == "applied";
+                if (_showProgress && progressBar)
+                    progressBar.setProgress(0, 1);
+            }
+
+            private function refreshCategories():void
+            {
+                var item:Object = targetList ? targetList.selectedItem : null;
+                var list:Array = [];
+                var selected:int = 0;
+                if (item)
+                {
+                    var keys:Vector.<String> = ThingCategory.getCategoriesForVersion(item.version);
+                    for (var i:uint = 0; i < keys.length; i++)
+                    {
+                        if (keys[i] == item.current)
+                            selected = i;
+                        list.push({ key: keys[i], label: categoryLabel(keys[i], item.version) });
+                    }
+                }
+                _categories = new ArrayCollection(list);
+                if (categoryList)
+                    categoryList.selectedIndex = list.length > 0 ? selected : -1;
+            }
+
+            private function versionOf(target:String):uint
+            {
+                for (var i:uint = 0; i < _targets.length; i++)
+                {
+                    if (_targets.getItemAt(i).target == target)
+                        return _targets.getItemAt(i).version;
+                }
+                return 0;
+            }
+
+            private function targetLabel(target:String):String
+            {
+                for (var i:uint = 0; i < _targets.length; i++)
+                {
+                    if (_targets.getItemAt(i).target == target)
+                        return _targets.getItemAt(i).label;
+                }
+                return target;
+            }
+
+            private static function categoryLabel(key:String, version:uint):String
+            {
+                var profile:String = CategoryRegistry.profileForVersion(version);
+                if (profile != DatProfile.POKEMYTH_333)
+                {
+                    var classic:Object = CategoryRegistry.getByKey(profile, key);
+                    return (classic ? classic.name : key) + "  (" + key + ")";
+                }
+                return ThingCategory.breadcrumb(key) + "  (" + key + ")";
+            }
+
+            public function groupLabel(group:Object):String
+            {
+                if (!group)
+                    return "";
+                var ids:Array = group.ids as Array;
+                var shown:Array = ids.length > MAX_LISTED_IDS ? ids.slice(0, MAX_LISTED_IDS) : ids;
+                var text:String = resourceManager.getString("strings", "findDuplicatesGroupLine",
+                        [group.kept, "#" + shown.join(", #") + (ids.length > shown.length ? ", ..." : ""), ids.length]);
+                if (group.mode == DuplicateFinder.SPRITES)
+                    text += "  [" + resourceManager.getString("strings", "findDuplicatesSpritesTag") + "]";
+                if (group.otbRows)
+                    text += "  " + resourceManager.getString("strings", "findDuplicatesOtbRows", [group.otbRows]);
+                return text;
+            }
+
+            public function groupToggled():void
+            {
+                updateTicked();
+            }
+
+            private function updateTicked():void
+            {
+                var groups:uint = 0;
+                var blanks:uint = 0;
+                for (var i:uint = 0; i < _groups.length; i++)
+                {
+                    var group:Object = _groups.getItemAt(i);
+                    if (group.selected)
+                    {
+                        groups++;
+                        blanks += (group.ids as Array).length;
+                    }
+                }
+                _canApply = blanks > 0;
+                _tickedInfo = resourceManager.getString("strings", "findDuplicatesTicked", [groups, blanks]);
+            }
+
+            private function setAllTicked(value:Boolean):void
+            {
+                for (var i:uint = 0; i < _groups.length; i++)
+                    _groups.getItemAt(i).selected = value;
+                _groups.refresh();
+                updateTicked();
+            }
+
+            private function previewText():String
+            {
+                var lines:Array = [];
+                var cat:String = resultCategory;
+                for (var i:uint = 0; i < _groups.length; i++)
+                {
+                    var group:Object = _groups.getItemAt(i);
+                    if (!group.selected)
+                        continue;
+                    var ids:Array = group.ids as Array;
+                    for (var n:uint = 0; n < ids.length; n++)
+                        lines.push(cat + ":" + ids[n] + " -> " + cat + ":" + group.kept
+                                + (group.mode == DuplicateFinder.SPRITES ? " (" + resourceManager.getString("strings", "findDuplicatesSpritesTag") + ")" : ""));
+                }
+                return lines.join("\n");
+            }
+
+            private function copyText(text:String):void
+            {
+                if (!text)
+                    return;
+                Clipboard.generalClipboard.clear();
+                Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, text);
+            }
+
+            private function exportText(text:String):void
+            {
+                if (!text)
+                    return;
+                var owner:FindDuplicatesWindow = this;
+                var file:File = File.documentsDirectory.resolvePath("duplicates-" + resultCategory + ".txt");
+                file.addEventListener(Event.SELECT, function(event:Event):void
+                {
+                    var stream:FileStream = new FileStream();
+                    try
+                    {
+                        stream.open(file, FileMode.WRITE);
+                        stream.writeUTFBytes(text);
+                    }
+                    catch (error:Error)
+                    {
+                        Alert.show(error.message, owner.resourceManager.getString("strings", "error"), Alert.OK, owner);
+                    }
+                    finally
+                    {
+                        stream.close();
+                    }
+                });
+                file.browseForSave(resourceManager.getString("strings", "findDuplicatesExport"));
+            }
+
+            protected function startClickHandler(event:MouseEvent):void
+            {
+                if (!category)
+                {
+                    Alert.show(resourceManager.getString("strings", "findDuplicatesPickCategory"),
+                            resourceManager.getString("strings", "findDuplicatesTitle"), Alert.OK, this);
+                    return;
+                }
+                running = true;
+                _result = null;
+                showView("progress");
+                dispatchEvent(new Event("findDuplicatesStart"));
+            }
+
+            protected function applyClickHandler(event:MouseEvent):void
+            {
+                var ticked:Array = tickedGroups();
+                var blanks:uint = 0;
+                for (var i:uint = 0; i < ticked.length; i++)
+                    blanks += (ticked[i].ids as Array).length;
+
+                if (blanks == 0)
+                {
+                    Alert.show(resourceManager.getString("strings", "findDuplicatesApplyBlocked"),
+                            resourceManager.getString("strings", "findDuplicatesTitle"), Alert.OK, this);
+                    return;
+                }
+
+                var question:String = resourceManager.getString("strings", "findDuplicatesConfirm",
+                        [blanks, categoryLabel(resultCategory, versionOf(resultTarget)), targetLabel(resultTarget)]);
+                if (_warning)
+                    question += "\n\n" + _warning;
+                if (_otbNote)
+                    question += "\n\n" + _otbNote;
+
+                Alert.show(question, resourceManager.getString("strings", "confirm"), Alert.YES | Alert.NO, this,
+                        function(close:CloseEvent):void
+                        {
+                            if (close.detail != Alert.YES)
+                                return;
+                            running = true;
+                            dispatchEvent(new Event("findDuplicatesApply"));
+                        });
+            }
+
+            protected function groupDoubleClickHandler(event:MouseEvent):void
+            {
+                var group:Object = groupList ? groupList.selectedItem : null;
+                if (!group)
+                    return;
+                _showId = group.kept;
+                dispatchEvent(new Event("findDuplicatesShow"));
+            }
+
+            protected function closeClickHandler(event:MouseEvent):void
+            {
+                if (_showProgress)
+                {
+                    dispatchEvent(new Event("findDuplicatesCancel"));
+                    return;
+                }
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <s:VGroup width="100%" height="100%" paddingLeft="12" paddingRight="12" paddingTop="10" paddingBottom="10" gap="8">
+
+        <s:Label width="100%"
+            visible="{_showOptions}" includeInLayout="{_showOptions}"
+            text="@Resource(key='findDuplicatesIntro', bundle='strings')"/>
+        <s:HGroup width="100%" verticalAlign="middle"
+            visible="{_showOptions &amp;&amp; _targets.length &gt; 1}" includeInLayout="{_showOptions &amp;&amp; _targets.length &gt; 1}">
+            <s:Label width="80" text="@Resource(key='findDuplicatesClient', bundle='strings')"/>
+            <s:DropDownList id="targetList" width="100%" dataProvider="{_targets}" labelField="label"
+                requireSelection="true" change="refreshCategories()"
+                creationComplete="refreshCategories()"/>
+        </s:HGroup>
+        <s:HGroup width="100%" verticalAlign="middle"
+            visible="{_showOptions}" includeInLayout="{_showOptions}">
+            <s:Label width="80" text="@Resource(key='findDuplicatesCategory', bundle='strings')"/>
+            <s:DropDownList id="categoryList" width="100%" dataProvider="{_categories}" labelField="label"/>
+        </s:HGroup>
+        <s:CheckBox id="spritesOnlyCheck"
+            visible="{_showOptions}" includeInLayout="{_showOptions}"
+            label="@Resource(key='findDuplicatesSpritesOnly', bundle='strings')"
+            toolTip="@Resource(key='findDuplicatesSpritesOnlyTip', bundle='strings')"/>
+        <s:Label width="100%" color="0xAAAAAA"
+            visible="{_showOptions}" includeInLayout="{_showOptions}"
+            text="@Resource(key='findDuplicatesSpritesOnlyTip', bundle='strings')"/>
+
+        <s:Label id="progressLabel" width="100%"
+            visible="{_showProgress}" includeInLayout="{_showProgress}"
+            text=""/>
+        <mx:ProgressBar id="progressBar" width="100%" mode="manual" label=""
+            visible="{_showProgress}" includeInLayout="{_showProgress}"/>
+
+        <s:Label width="100%" text="{_resultInfo}"
+            visible="{_showResults}" includeInLayout="{_showResults}"/>
+        <s:Label width="100%" color="0xFFAA33" text="{_warning}"
+            visible="{_showResults &amp;&amp; _warning.length &gt; 0}" includeInLayout="{_showResults &amp;&amp; _warning.length &gt; 0}"/>
+        <s:Label width="100%" color="0xFFAA33" text="{_otbNote}"
+            visible="{_showResults &amp;&amp; _otbNote.length &gt; 0}" includeInLayout="{_showResults &amp;&amp; _otbNote.length &gt; 0}"/>
+        <s:List id="groupList" width="100%" height="100%" dataProvider="{_groups}"
+            doubleClickEnabled="true" doubleClick="groupDoubleClickHandler(event)"
+            toolTip="@Resource(key='findDuplicatesShowTip', bundle='strings')"
+            visible="{_showResults}" includeInLayout="{_showResults}">
+            <s:itemRenderer>
+                <fx:Component>
+                    <s:ItemRenderer autoDrawBackground="true">
+                        <fx:Script>
+                            <![CDATA[
+                                override public function set data(value:Object):void
+                                {
+                                    super.data = value;
+                                    if (tick)
+                                        tick.selected = value && value.selected;
+                                    if (line)
+                                        line.text = outerDocument.groupLabel(value);
+                                }
+
+                                private function tickChanged():void
+                                {
+                                    if (data)
+                                        data.selected = tick.selected;
+                                    outerDocument.groupToggled();
+                                }
+                            ]]>
+                        </fx:Script>
+                        <s:HGroup width="100%" verticalAlign="middle" paddingLeft="4" paddingRight="4" paddingTop="2" paddingBottom="2">
+                            <s:CheckBox id="tick" change="tickChanged()"/>
+                            <s:Label id="line" width="100%" maxDisplayedLines="1"/>
+                        </s:HGroup>
+                    </s:ItemRenderer>
+                </fx:Component>
+            </s:itemRenderer>
+        </s:List>
+        <s:Label width="100%" text="{_tickedInfo}"
+            visible="{_showResults}" includeInLayout="{_showResults}"/>
+
+        <s:TextArea id="appliedText" width="100%" height="100%" editable="false"
+            visible="{_showApplied}" includeInLayout="{_showApplied}"/>
+
+        <s:Spacer height="100%"
+            visible="{_showOptions || _showProgress}" includeInLayout="{_showOptions || _showProgress}"/>
+
+        <s:HGroup width="100%" gap="6"
+            visible="{_showResults}" includeInLayout="{_showResults}">
+            <s:Button label="@Resource(key='findDuplicatesTickAll', bundle='strings')" click="setAllTicked(true)"/>
+            <s:Button label="@Resource(key='findDuplicatesTickNone', bundle='strings')" click="setAllTicked(false)"/>
+            <s:Button label="@Resource(key='copy', bundle='strings')" click="copyText(previewText())"/>
+            <s:Button label="@Resource(key='findDuplicatesExport', bundle='strings')" click="exportText(previewText())"/>
+            <s:Spacer width="100%"/>
+            <s:Button label="@Resource(key='findDuplicatesApply', bundle='strings')"
+                alpha="{_canApply ? 1 : 0.45}"
+                toolTip="{_canApply ? null : resourceManager.getString('strings', 'findDuplicatesApplyBlocked')}"
+                click="applyClickHandler(event)"/>
+        </s:HGroup>
+
+        <s:HGroup width="100%" gap="6"
+            visible="{_showApplied}" includeInLayout="{_showApplied}">
+            <s:Button label="@Resource(key='findDuplicatesUndo', bundle='strings')"
+                visible="{_canUndo}" includeInLayout="{_canUndo}"
+                click="dispatchEvent(new Event('findDuplicatesUndo'))"/>
+            <s:Button label="@Resource(key='findDuplicatesSaveReference', bundle='strings')"
+                visible="{_referenceApplied}" includeInLayout="{_referenceApplied}"
+                click="dispatchEvent(new Event('findDuplicatesSaveReference'))"/>
+            <s:Button label="@Resource(key='spritesOptimizer', bundle='strings')"
+                visible="{_destinationApplied}" includeInLayout="{_destinationApplied}"
+                click="dispatchEvent(new Event('findDuplicatesOptimize'))"/>
+            <s:Button label="@Resource(key='copy', bundle='strings')" click="copyText(_appliedText)"/>
+            <s:Button label="@Resource(key='findDuplicatesExport', bundle='strings')" click="exportText(_appliedText)"/>
+        </s:HGroup>
+
+        <s:HGroup width="100%" horizontalAlign="right" gap="6">
+            <s:Button label="@Resource(key='findDuplicatesNewScan', bundle='strings')"
+                visible="{_showResults || _showApplied}" includeInLayout="{_showResults || _showApplied}"
+                click="showView('options')"/>
+            <s:Button label="@Resource(key='findDuplicatesStart', bundle='strings')"
+                visible="{_showOptions}" includeInLayout="{_showOptions}"
+                click="startClickHandler(event)"/>
+            <s:Button label="@Resource(key='cancel', bundle='strings')"
+                visible="{_showProgress}" includeInLayout="{_showProgress}"
+                click="closeClickHandler(event)"/>
+            <s:Button label="@Resource(key='close', bundle='strings')"
+                visible="{!_showProgress}" includeInLayout="{!_showProgress}"
+                click="close()"/>
+        </s:HGroup>
+    </s:VGroup>
+</mg:TitleWindow>

@@ -120,9 +120,19 @@ package
     import ob.commands.things.DetectMigratedCommand;
     import ob.commands.things.CancelDetectMigratedCommand;
     import ob.commands.things.DetectMigratedResultCommand;
+    import ob.commands.things.FindDuplicatesCommand;
+    import ob.commands.things.CancelFindDuplicatesCommand;
+    import ob.commands.things.FindDuplicatesResultCommand;
+    import ob.commands.things.ApplyDuplicatesCommand;
+    import ob.commands.things.UndoDuplicatesCommand;
+    import ob.commands.things.DuplicatesAppliedCommand;
+    import ob.commands.things.SaveReferenceCommand;
+    import ob.commands.things.SaveReferenceResultCommand;
     import ob.commands.things.SetRefShowMigratedCommand;
     import ob.utils.ClientSideFingerprint;
     import ob.utils.MigratedDetector;
+    import ob.utils.DuplicateFinder;
+    import ob.utils.SpriteHashCache;
     import ob.utils.MigratedHideStore;
     import ob.commands.things.SetRefThingDataCommand;
     import ob.commands.things.SetRefThingListCommand;
@@ -270,6 +280,9 @@ package
         private var _pixelAlignKeyPos:int;
         private var _otbSwapUndo:Array;
         private var _detector:MigratedDetector;
+        private var _dupFinder:DuplicateFinder;
+        private var _dupTarget:String;
+        private var _dupUndo:Object;
 
         /** Safe page size for sprite list payloads (full pixels per ID over MessageChannel). */
         private static const MAX_SPRITE_LIST_AMOUNT:uint = 500;
@@ -448,6 +461,11 @@ package
             _communicator.registerCallback(ClearMigratedCommand, clearMigratedCallback);
             _communicator.registerCallback(DetectMigratedCommand, detectMigratedCallback);
             _communicator.registerCallback(CancelDetectMigratedCommand, cancelDetectMigratedCallback);
+            _communicator.registerCallback(FindDuplicatesCommand, findDuplicatesCallback);
+            _communicator.registerCallback(CancelFindDuplicatesCommand, cancelFindDuplicatesCallback);
+            _communicator.registerCallback(ApplyDuplicatesCommand, applyDuplicatesCallback);
+            _communicator.registerCallback(UndoDuplicatesCommand, undoDuplicatesCallback);
+            _communicator.registerCallback(SaveReferenceCommand, saveReferenceCallback);
             _communicator.registerCallback(SetRefShowMigratedCommand, setRefShowMigratedCallback);
             _communicator.registerCallback(MigrateNewCommand, migrateNewCallback);
             _communicator.registerCallback(RemoveThingCommand, removeThingsCallback);
@@ -1217,6 +1235,8 @@ package
         private function unloadDestinationOnly():void
         {
             _otbSwapUndo = null;
+            if (_dupUndo && _dupUndo.target == DuplicateFinder.DESTINATION)
+                _dupUndo = null;
             if (_things)
             {
                 _things.unload();
@@ -1266,6 +1286,8 @@ package
 
         private function unloadReferenceInternal(notifyUI:Boolean):void
         {
+            if (_dupUndo && _dupUndo.target == DuplicateFinder.REFERENCE)
+                _dupUndo = null;
             if (_refThings)
             {
                 _refThings.unload();
@@ -4620,6 +4642,8 @@ package
 
         private function clientCompileComplete():void
         {
+            if (_dupUndo && _dupUndo.target == DuplicateFinder.DESTINATION)
+                _dupUndo = null;
             sendClientInfo();
             sendCommand(new HideProgressBarCommand(ProgressBarID.METADATA));
             Log.info(Resources.getString("compileComplete"));
@@ -5111,6 +5135,495 @@ package
                 refreshRefThingListAfterMigrate(category, 0);
             }
             sendCommand(new DetectMigratedResultCommand(summary));
+        }
+
+        private function duplicateThings(target:String):ThingTypeStorage
+        {
+            if (target == DuplicateFinder.REFERENCE)
+                return referenceLoaded ? _refThings : null;
+            return clientLoaded ? _things : null;
+        }
+
+        private function duplicateSprites(target:String):SpriteStorage
+        {
+            return target == DuplicateFinder.REFERENCE ? _refSprites : _sprites;
+        }
+
+        private function duplicateVersion(target:String):uint
+        {
+            if (target == DuplicateFinder.REFERENCE)
+                return _refVersion ? _refVersion.value : 0;
+            return _version ? _version.value : 0;
+        }
+
+        private function findDuplicatesCallback(target:String, category:String, spritesOnly:Boolean):void
+        {
+            if (_dupFinder)
+            {
+                sendFindDuplicatesError(target, category, Resources.getString("findDuplicatesBusy"));
+                return;
+            }
+
+            var things:ThingTypeStorage = duplicateThings(target);
+            if (!things)
+            {
+                sendFindDuplicatesError(target, category, Resources.getString("findDuplicatesNotLoaded"));
+                return;
+            }
+
+            if (ThingCategory.getCategoriesForVersion(duplicateVersion(target)).indexOf(category) < 0)
+            {
+                sendFindDuplicatesError(target, category, Resources.getString("invalidCategory"));
+                return;
+            }
+
+            _dupTarget = target;
+            _dupFinder = new DuplicateFinder(things, duplicateSprites(target), category, spritesOnly);
+            sendFindDuplicatesProgress();
+            setTimeout(findDuplicatesStep, 1);
+        }
+
+        private function cancelFindDuplicatesCallback():void
+        {
+            if (_dupFinder)
+                _dupFinder.cancelled = true;
+        }
+
+        private function findDuplicatesStep():void
+        {
+            if (!_dupFinder)
+                return;
+
+            try
+            {
+                _dupFinder.step(getTimer() + DETECT_MIGRATED_STEP_MS);
+            }
+            catch (error:Error)
+            {
+                finishFindDuplicates("Find duplicates failed: " + error.message);
+                return;
+            }
+
+            if (_dupFinder.done || _dupFinder.cancelled)
+            {
+                finishFindDuplicates(null);
+                return;
+            }
+
+            sendFindDuplicatesProgress();
+            setTimeout(findDuplicatesStep, 1);
+        }
+
+        private function sendFindDuplicatesProgress():void
+        {
+            sendCommand(new ProgressCommand(ProgressBarID.FIND_DUPLICATES,
+                    _dupFinder.processed, _dupFinder.total, _dupFinder.progressLabel));
+        }
+
+        private function sendFindDuplicatesError(target:String, category:String, message:String):void
+        {
+            sendCommand(new FindDuplicatesResultCommand({ target: target, category: category, error: message, groups: [] }));
+        }
+
+        private function finishFindDuplicates(error:String):void
+        {
+            var finder:DuplicateFinder = _dupFinder;
+            var target:String = _dupTarget;
+            _dupFinder = null;
+
+            var category:String = finder.category;
+            var itemFamily:Boolean = ThingCategory.isItemFamily(category);
+            var repoint:Boolean = itemFamily && target == DuplicateFinder.DESTINATION && otbLoaded;
+            var result:Object = {
+                target: target,
+                category: category,
+                spritesOnly: finder.spritesOnly,
+                itemFamily: itemFamily,
+                otbNote: itemFamily && !repoint ? Resources.getString(target == DuplicateFinder.REFERENCE
+                        ? "findDuplicatesNoOtbReference" : "findDuplicatesNoOtb") : null,
+                scanned: finder.scanned,
+                skippedEmpty: finder.skippedEmpty,
+                cancelled: finder.cancelled,
+                error: error,
+                groups: []
+            };
+
+            var things:ThingTypeStorage = duplicateThings(target);
+            if (!error && !finder.cancelled)
+            {
+                if (!things || !finder.usesSource(things))
+                {
+                    result.error = Resources.getString("findDuplicatesSourcesChanged");
+                }
+                else
+                {
+                    var groups:Array = finder.groups();
+                    if (repoint)
+                    {
+                        var rows:Object = otbRowsByClientId(category);
+                        for (var g:uint = 0; g < groups.length; g++)
+                        {
+                            var count:uint = 0;
+                            for each (var id:uint in groups[g].ids)
+                                count += uint(rows[id]);
+                            groups[g].otbRows = count;
+                        }
+                    }
+                    result.groups = groups;
+                }
+            }
+
+            finder.dispose();
+            sendCommand(new FindDuplicatesResultCommand(result));
+        }
+
+        private static function otbLookCategory(item:ServerItem):String
+        {
+            return item.datCategory && item.datCategory.length > 0 ? item.datCategory : ThingCategory.ITEM;
+        }
+
+        private function otbRowsByClientId(category:String):Object
+        {
+            var rows:Object = {};
+            _items.items.forEachItem(function(item:ServerItem):void
+            {
+                if (otbLookCategory(item) == category)
+                    rows[item.clientId] = uint(rows[item.clientId]) + 1;
+            });
+            return rows;
+        }
+
+        /**
+         * Blanks the ticked duplicates after checking that every kept and blanked object still
+         * has the key found by the scan. Chained groups (a sprites-only group whose blanked id
+         * is the kept id of a strict group) resolve to the lowest kept id.
+         */
+        private function applyDuplicatesCallback(target:String, category:String, groups:Array):void
+        {
+            var result:Object = { target: target, category: category, summary: "", mapping: "", canUndo: false };
+            var things:ThingTypeStorage = duplicateThings(target);
+            if (_dupFinder || _detector || !things || !groups)
+            {
+                result.summary = Resources.getString(_dupFinder || _detector ? "findDuplicatesBusy" : "findDuplicatesNotLoaded");
+                sendCommand(new DuplicatesAppliedCommand(result));
+                return;
+            }
+
+            var keptOf:Object = {};
+            var modeOf:Object = {};
+            var ids:Vector.<uint> = new Vector.<uint>();
+            var skipped:uint = 0;
+            var cache:SpriteHashCache = new SpriteHashCache(duplicateSprites(target));
+            try
+            {
+                for (var g:uint = 0; g < groups.length; g++)
+                {
+                    var group:Object = groups[g];
+                    var mode:String = String(group.mode);
+                    var key:String = String(group.key);
+                    var kept:uint = uint(group.kept);
+                    var list:Array = group.ids as Array;
+                    if (!list)
+                        continue;
+                    if (DuplicateFinder.keyFor(things.getThingType(kept, category), mode, cache) != key)
+                    {
+                        skipped += list.length;
+                        continue;
+                    }
+                    for (var n:uint = 0; n < list.length; n++)
+                    {
+                        var id:uint = uint(list[n]);
+                        if (id <= kept || keptOf[id] !== undefined
+                                || DuplicateFinder.keyFor(things.getThingType(id, category), mode, cache) != key)
+                        {
+                            skipped++;
+                            continue;
+                        }
+                        keptOf[id] = kept;
+                        modeOf[id] = mode;
+                        ids.push(id);
+                    }
+                }
+            }
+            finally
+            {
+                cache.dispose();
+            }
+
+            if (ids.length == 0)
+            {
+                result.summary = Resources.getString("findDuplicatesNothingApplied", skipped);
+                sendCommand(new DuplicatesAppliedCommand(result));
+                return;
+            }
+
+            ids.sort(Array.NUMERIC);
+            var finalOf:Object = {};
+            var i:uint;
+            for (i = 0; i < ids.length; i++)
+            {
+                var to:uint = uint(keptOf[ids[i]]);
+                while (keptOf[to] !== undefined)
+                    to = uint(keptOf[to]);
+                finalOf[ids[i]] = to;
+            }
+
+            var change:ChangeResult = things.blankThings(ids, category);
+            if (!change.done)
+            {
+                result.summary = change.message;
+                sendCommand(new DuplicatesAppliedCommand(result));
+                return;
+            }
+
+            var entries:Array = [];
+            var lines:Array = [];
+            for (i = 0; i < ids.length; i++)
+            {
+                entries.push({ id: ids[i], original: change.list[i], blank: things.getThingType(ids[i], category) });
+                lines.push(category + ":" + ids[i] + " -> " + category + ":" + finalOf[ids[i]]
+                        + (modeOf[ids[i]] == DuplicateFinder.SPRITES ? " (" + Resources.getString("findDuplicatesSpritesTag") + ")" : ""));
+            }
+
+            var notes:Array = [];
+            var otbSnaps:Array = [];
+            var remapped:Vector.<uint> = new Vector.<uint>();
+            if (target == DuplicateFinder.DESTINATION && ThingCategory.isItemFamily(category))
+            {
+                if (otbLoaded)
+                {
+                    _items.items.forEachItem(function(item:ServerItem):void
+                    {
+                        if (otbLookCategory(item) == category && finalOf[item.clientId] !== undefined)
+                            otbSnaps.push({ item: item, id: item.id, clientId: item.clientId,
+                                    datCategory: item.datCategory, newClientId: uint(finalOf[item.clientId]) });
+                    });
+                    for (i = 0; i < otbSnaps.length; i++)
+                    {
+                        _items.setItemLook(otbSnaps[i].item, category, otbSnaps[i].newClientId);
+                        remapped.push(otbSnaps[i].id);
+                    }
+                    notes.push(Resources.getString("findDuplicatesOtbRepointed", otbSnaps.length));
+                }
+                else
+                {
+                    notes.push(Resources.getString("findDuplicatesNoOtb"));
+                }
+            }
+
+            var markRecords:Array = [];
+            var markKey:String = null;
+            if (target == DuplicateFinder.REFERENCE)
+            {
+                var store:MigratedHideStore = MigratedHideStore.getInstance();
+                if (!store.isBound)
+                    bindMigratedHidePair();
+                if (store.isBound)
+                {
+                    var moves:Array = [];
+                    for (i = 0; i < ids.length; i++)
+                        moves.push({ from: ids[i], to: finalOf[ids[i]] });
+                    markRecords = store.transferMarks(category, moves);
+                    markKey = store.pairKey;
+                    notes.push(Resources.getString("findDuplicatesMarksMoved", markRecords.length));
+                }
+                else
+                {
+                    notes.push(Resources.getString("findDuplicatesMarksUnavailable"));
+                }
+                notes.push(Resources.getString("findDuplicatesReferenceInMemory"));
+            }
+
+            _dupUndo = {
+                target: target,
+                things: things,
+                items: _items,
+                category: category,
+                entries: entries,
+                otb: otbSnaps,
+                marks: markRecords,
+                markKey: markKey
+            };
+
+            refreshAfterDuplicates(target, category, uint(finalOf[ids[0]]), remapped);
+            Log.info(Resources.getString("findDuplicatesApplied", ids.length, category));
+
+            result.summary = [Resources.getString("findDuplicatesAppliedSummary", ids.length, skipped)].concat(notes).join("\n");
+            result.mapping = lines.join("\n");
+            result.canUndo = true;
+            sendCommand(new DuplicatesAppliedCommand(result));
+        }
+
+        private function undoDuplicatesCallback():void
+        {
+            var rec:Object = _dupUndo;
+            _dupUndo = null;
+            var result:Object = { target: rec ? rec.target : "", category: rec ? rec.category : "", summary: "", mapping: "", canUndo: false, undone: true };
+            if (!rec || duplicateThings(rec.target) !== rec.things)
+            {
+                result.summary = Resources.getString("findDuplicatesUndoUnavailable");
+                sendCommand(new DuplicatesAppliedCommand(result));
+                return;
+            }
+
+            var things:ThingTypeStorage = rec.things;
+            var category:String = rec.category;
+            var restore:Vector.<ThingType> = new Vector.<ThingType>();
+            var skipped:uint = 0;
+            var i:uint;
+            for (i = 0; i < rec.entries.length; i++)
+            {
+                var entry:Object = rec.entries[i];
+                if (things.getThingType(entry.id, category) === entry.blank)
+                    restore.push(entry.original);
+                else
+                    skipped++;
+            }
+
+            if (restore.length > 0)
+            {
+                var change:ChangeResult = things.replaceThings(restore);
+                if (!change.done)
+                {
+                    result.summary = change.message;
+                    sendCommand(new DuplicatesAppliedCommand(result));
+                    return;
+                }
+            }
+
+            var notes:Array = [];
+            var remapped:Vector.<uint> = new Vector.<uint>();
+            if (rec.otb.length > 0)
+            {
+                var otbSkipped:uint = 0;
+                for (i = 0; i < rec.otb.length; i++)
+                {
+                    var snap:Object = rec.otb[i];
+                    var item:ServerItem = snap.item as ServerItem;
+                    if (rec.items === _items && otbLoaded && _items.items.getItemById(snap.id) === item
+                            && item.clientId == snap.newClientId && otbLookCategory(item) == category)
+                    {
+                        _items.setItemLook(item, snap.datCategory, snap.clientId);
+                        remapped.push(item.id);
+                    }
+                    else
+                    {
+                        otbSkipped++;
+                    }
+                }
+                notes.push(Resources.getString("findDuplicatesOtbRestored", remapped.length, otbSkipped));
+            }
+
+            if (rec.marks.length > 0)
+            {
+                var store:MigratedHideStore = MigratedHideStore.getInstance();
+                if (store.isBound && store.pairKey == rec.markKey)
+                {
+                    store.restoreTransfers(category, rec.marks);
+                    notes.push(Resources.getString("findDuplicatesMarksRestored", rec.marks.length));
+                }
+                else
+                {
+                    notes.push(Resources.getString("findDuplicatesMarksNotRestored"));
+                }
+            }
+
+            refreshAfterDuplicates(rec.target, category, rec.entries[0].id, remapped);
+            Log.info(Resources.getString("findDuplicatesUndone", restore.length, category));
+            result.summary = [Resources.getString("findDuplicatesUndoSummary", restore.length, skipped)].concat(notes).join("\n");
+            sendCommand(new DuplicatesAppliedCommand(result));
+        }
+
+        private function refreshAfterDuplicates(target:String, category:String, selectId:uint, remapped:Vector.<uint>):void
+        {
+            if (target == DuplicateFinder.REFERENCE)
+            {
+                refreshRefThingListAfterMigrate(category, selectId);
+                return;
+            }
+
+            sendClientInfo();
+            setSelectedThingIds(Vector.<uint>([selectId]), category, true);
+            if (remapped.length > 0)
+            {
+                _items.invalidate();
+                sendServerItemList(remapped, true);
+            }
+        }
+
+        /**
+         * Writes the Dual reference DAT in its own format (SPR is never touched). The
+         * migrated-hides marks of the old reference fingerprint are copied to the new one
+         * before the DAT is replaced, and the old pair is removed once the new DAT is in place.
+         */
+        private function saveReferenceCallback():void
+        {
+            if (!referenceLoaded || !_refDatFile)
+            {
+                sendCommand(new SaveReferenceResultCommand(false, Resources.getString("saveReferenceNotLoaded")));
+                return;
+            }
+            if (_refSprites.changed)
+            {
+                sendCommand(new SaveReferenceResultCommand(false, Resources.getString("saveReferenceSpritesChanged")));
+                return;
+            }
+            if (!_refThings.changed)
+            {
+                sendCommand(new SaveReferenceResultCommand(false, Resources.getString("saveReferenceNoChanges")));
+                return;
+            }
+
+            var store:MigratedHideStore = MigratedHideStore.getInstance();
+            bindMigratedHidePair();
+            if (store.readOnly)
+            {
+                sendCommand(new SaveReferenceResultCommand(false,
+                        Resources.getString("saveReferenceStoreUnreadable", store.filePath, store.loadError)));
+                return;
+            }
+
+            var oldKey:String = store.isBound ? store.pairKey : null;
+            var newKey:String = null;
+            var error:String = _refThings.saveInOriginalFormat(function(tmpFile:File):Boolean
+            {
+                if (!oldKey)
+                    return true;
+                newKey = ClientSideFingerprint.referenceKey(tmpFile, _refSprFile);
+                return store.copyPair(oldKey, newKey);
+            });
+
+            if (error)
+            {
+                if (newKey && newKey != oldKey)
+                    store.removePair(newKey);
+                Log.error(error);
+                sendCommand(new SaveReferenceResultCommand(false, error));
+                return;
+            }
+
+            var marksNote:String = "";
+            if (oldKey)
+            {
+                var savedKey:String = ClientSideFingerprint.referenceKey(_refDatFile, _refSprFile);
+                if (savedKey != oldKey)
+                {
+                    if (savedKey != newKey && store.copyPair(newKey, savedKey))
+                        store.removePair(newKey);
+                    store.removePair(oldKey);
+                }
+                bindMigratedHidePair();
+                marksNote = Resources.getString(store.pairKey == savedKey ? "saveReferenceMarksKept" : "saveReferenceMarksProblem");
+            }
+
+            if (_dupUndo && _dupUndo.target == DuplicateFinder.REFERENCE)
+                _dupUndo = null;
+
+            sendRefClientInfo();
+            refreshRefThingListAfterMigrate(_refThingListCategory ? _refThingListCategory : ThingCategory.ITEM, 0);
+            var message:String = Resources.getString("saveReferenceDone", _refDatFile.nativePath) + (marksNote ? "\n" + marksNote : "");
+            Log.info(message);
+            sendCommand(new SaveReferenceResultCommand(true, message));
         }
 
         private function clearMigratedCallback():void

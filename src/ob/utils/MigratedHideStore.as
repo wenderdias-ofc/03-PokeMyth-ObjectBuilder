@@ -209,6 +209,72 @@ package ob.utils
             return removed;
         }
 
+        /**
+         * For each { from, to } move whose from id is marked: unmarks from and marks to.
+         * @return Records for restoreTransfers: { from, to, toWasMarked }.
+         */
+        public function transferMarks(category:String, moves:Array):Array
+        {
+            var records:Array = [];
+            if (!isBound || !category || !moves)
+                return records;
+            for (var i:uint = 0; i < moves.length; i++)
+            {
+                var from:uint = uint(moves[i].from);
+                var to:uint = uint(moves[i].to);
+                var fromKey:String = entryKey(category, from);
+                if (_activeLookup[fromKey] !== true || from == to)
+                    continue;
+                var toKey:String = entryKey(category, to);
+                records.push({ from: from, to: to, toWasMarked: _activeLookup[toKey] === true });
+                delete _activeLookup[fromKey];
+                _activeLookup[toKey] = true;
+            }
+            if (records.length > 0)
+                persistActive();
+            return records;
+        }
+
+        public function restoreTransfers(category:String, records:Array):void
+        {
+            if (!isBound || !category || !records || records.length == 0)
+                return;
+            for (var i:uint = 0; i < records.length; i++)
+            {
+                _activeLookup[entryKey(category, uint(records[i].from))] = true;
+                if (!records[i].toWasMarked)
+                    delete _activeLookup[entryKey(category, uint(records[i].to))];
+            }
+            persistActive();
+        }
+
+        public function get pairKey():String
+        {
+            return _pairKey;
+        }
+
+        /** Copies the marks stored under fromKey to toKey and saves. False when nothing could be saved. */
+        public function copyPair(fromKey:String, toKey:String):Boolean
+        {
+            if (_readOnly || !_file || !fromKey || !toKey)
+                return false;
+            if (!_root.pairs)
+                _root.pairs = {};
+            var list:Array = _root.pairs[fromKey] as Array;
+            if (!list || list.length == 0 || fromKey == toKey)
+                return true;
+            _root.pairs[toKey] = JSON.parse(JSON.stringify(list));
+            return saveToDisk();
+        }
+
+        public function removePair(key:String):Boolean
+        {
+            if (_readOnly || !_file || !key || !_root.pairs || _root.pairs[key] === undefined)
+                return true;
+            delete _root.pairs[key];
+            return saveToDisk();
+        }
+
         public function clearCurrentPair():uint
         {
             if (!isBound)
@@ -302,10 +368,10 @@ package ob.utils
             }
         }
 
-        private function saveToDisk():void
+        private function saveToDisk():Boolean
         {
             if (_readOnly || !_file || !_file.parent)
-                return;
+                return false;
 
             var tmp:File = _file.parent.resolvePath(TMP_NAME);
             var bak:File = _file.parent.resolvePath(BAK_NAME);
@@ -319,12 +385,14 @@ package ob.utils
                 if (_file.exists)
                     _file.copyTo(bak, true);
                 tmp.moveTo(_file, true);
+                return true;
             }
             catch (error:Error)
             {
                 try { stream.close(); } catch (closeError:Error) {}
                 Log.error(Resources.getString("migratedHideSaveFailed", filePath, error.message));
             }
+            return false;
         }
 
         private static var s_instance:MigratedHideStore;

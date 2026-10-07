@@ -26,6 +26,9 @@ package otlib.things
     import flash.events.EventDispatcher;
     import flash.filesystem.File;
     import flash.filesystem.FileMode;
+    import flash.filesystem.FileStream;
+    import flash.utils.ByteArray;
+    import flash.utils.Endian;
     import flash.utils.Dictionary;
 
     import nail.errors.NullArgumentError;
@@ -46,6 +49,9 @@ package otlib.things
     import otlib.storages.events.StorageEvent;
     import otlib.utils.ChangeResult;
     import otlib.utils.ThingUtils;
+    import otlib.animation.FrameDuration;
+    import otlib.items.ServerItemStorage;
+    import ob.utils.ThingIdentityKey;
     import otlib.animation.FrameGroup;
     import otlib.things.FrameGroupType;
     import ob.settings.ObjectBuilderSettings;
@@ -432,6 +438,146 @@ package otlib.things
                 }
             }
             return result;
+        }
+
+        /**
+         * Replaces each id with an empty object at the same id. Unlike removeThings it never
+         * shrinks the category, even for the last id.
+         * @return The ChangeResult list holds the replaced things, in ids order.
+         */
+        public function blankThings(ids:Vector.<uint>, category:String):ChangeResult
+        {
+            if (!ids)
+                throw new NullArgumentError("ids");
+
+            if (!ThingCategory.getCategory(category))
+                throw new ArgumentError(Resources.getString("invalidCategory"));
+
+            var result:ChangeResult = new ChangeResult();
+            var i:uint;
+            for (i = 0; i < ids.length; i++)
+            {
+                if (!hasThingType(category, ids[i]))
+                    return result.update(null, false, Resources.getString("thingNotFound", Resources.getString(category), ids[i]));
+            }
+
+            var duration:uint = _settings.getDefaultDuration(category);
+            var replaced:Array = [];
+            for (i = 0; i < ids.length; i++)
+            {
+                var blank:ThingType = ThingType.create(ids[i], category, _currentFeatures.frameGroups, duration);
+                replaced.push(internalReplaceThing(blank, category, ids[i], CHANGE_RESULT_HELPER).list[0]);
+            }
+
+            if (replaced.length > 0)
+            {
+                _changed = true;
+                if (hasEventListener(StorageEvent.CHANGE))
+                    dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+            }
+            return result.update(replaced, true);
+        }
+
+        /**
+         * Rewrites the loaded DAT file in its own on-disk format (classic or native), without
+         * converting it. Objects that still match the file are copied byte for byte and objects
+         * blanked in memory are written as empty objects; any other difference aborts.
+         * The new file is re-read and compared with memory before beforeReplace(tmpFile) runs
+         * and the file is replaced; the previous file is kept as name.bak.<timestamp>.
+         * @return null on success, otherwise why nothing was written.
+         */
+        public function saveInOriginalFormat(beforeReplace:Function = null):String
+        {
+            if (!_loaded || !_file || !_file.exists)
+                return Resources.getString("saveOriginalNoFile");
+            if (_convertedFromPrevious68)
+                return Resources.getString("saveOriginalConverted");
+
+            var source:ByteArray = new ByteArray();
+            var tmpFile:File = FileUtil.getDirectory(_file).resolvePath("tmp_" + _file.name);
+            try
+            {
+                readFileBytes(_file, source);
+                var layout:Object = readDatLayout(_file);
+                var problem:String = compareLayoutHeader(layout);
+                if (problem)
+                    return problem;
+
+                var legacyLayout:Boolean = layout.legacyLayout;
+                var output:ByteArray = new ByteArray();
+                output.endian = Endian.LITTLE_ENDIAN;
+                output.writeBytes(source, 0, layout.headerEnd);
+
+                var blanked:uint = 0;
+                var sections:Array = layout.sections;
+                for (var s:uint = 0; s < sections.length; s++)
+                {
+                    var section:Object = sections[s];
+                    var dict:Dictionary = getCategoryDictionary(section.key);
+                    var things:Array = section.things;
+                    var starts:Array = section.starts;
+                    var ends:Array = section.ends;
+                    for (var n:uint = 0; n < things.length; n++)
+                    {
+                        var id:uint = section.first + n;
+                        var memory:ThingType = dict ? dict[id] as ThingType : null;
+                        if (matchesFile(memory, things[n] as ThingType))
+                        {
+                            output.writeBytes(source, starts[n], ends[n] - starts[n]);
+                        }
+                        else if (memory && isBlankThing(memory))
+                        {
+                            writeBlankThing(output, memory, legacyLayout);
+                            blanked++;
+                        }
+                        else
+                        {
+                            return Resources.getString("saveOriginalUnsupportedChange", section.key, id);
+                        }
+                    }
+                }
+
+                if (blanked == 0)
+                    return Resources.getString("saveOriginalNothing");
+
+                writeFileBytes(tmpFile, output);
+                output.clear();
+
+                var check:String = verifyAgainstMemory(readDatLayout(tmpFile));
+                if (check)
+                {
+                    deleteQuietly(tmpFile);
+                    return check;
+                }
+
+                if (beforeReplace != null && !beforeReplace(tmpFile))
+                {
+                    deleteQuietly(tmpFile);
+                    return Resources.getString("saveOriginalAborted");
+                }
+
+                if (!ServerItemStorage.backupFileWithTimestamp(_file))
+                {
+                    deleteQuietly(tmpFile);
+                    return Resources.getString("saveOriginalBackupFailed", _file.nativePath);
+                }
+
+                tmpFile.moveTo(_file, true);
+            }
+            catch (error:Error)
+            {
+                deleteQuietly(tmpFile);
+                return Resources.getString("saveOriginalFailed", error.message);
+            }
+            finally
+            {
+                source.clear();
+            }
+
+            _changed = false;
+            if (hasEventListener(StorageEvent.CHANGE))
+                dispatchEvent(new StorageEvent(StorageEvent.CHANGE));
+            return null;
         }
 
         public function removeThing(id:uint, category:String):ChangeResult
@@ -2405,6 +2551,294 @@ package otlib.things
                 _pokemonAbilitiesCount = MIN_POKEMON_ABILITY_ID;
             if (!_pokemonAbilities[_pokemonAbilitiesCount])
                 _pokemonAbilities[_pokemonAbilitiesCount] = ThingType.create(_pokemonAbilitiesCount, ThingCategory.POKEMON_COMBAT, _currentFeatures.frameGroups, _settings.getDefaultDuration(ThingCategory.POKEMON_COMBAT));
+        }
+
+        /**
+         * Reads a DAT the same way load() does and records where each object starts and ends.
+         * Sections are { key, first, things, starts, ends } in file order.
+         */
+        private function readDatLayout(file:File):Object
+        {
+            var reader:MetadataReader = LegacyVersionMigration.createReader(_version.value);
+            reader.settings = _settings;
+            reader.features = _currentFeatures;
+            reader.open(file, FileMode.READ);
+            try
+            {
+                var sig:uint = reader.readSignature();
+                var profile:String;
+                var counts:Vector.<uint>;
+                if (sig == ClientVersion.DAT_SIGNATURE)
+                {
+                    profile = DatProfile.POKEMYTH_333;
+                    counts = reader.readSectionCounts(ClientVersion.DAT_SECTION_COUNT);
+                }
+                else if (sig == ClientVersion.PREVIOUS68_DAT_SIGNATURE)
+                {
+                    throw new Error(Resources.getString("saveOriginalConverted"));
+                }
+                else
+                {
+                    profile = DatProfile.CLASSIC_4;
+                    counts = new Vector.<uint>();
+                    counts.push(reader.readClassicItemsCount());
+                    counts.push(reader.readClassicOutfitsCount());
+                    counts.push(reader.readClassicEffectsCount());
+                    counts.push(reader.readClassicMissilesCount());
+                }
+
+                var layout:Object = {
+                    signature: sig,
+                    headerEnd: reader.position,
+                    legacyLayout: reader is MetadataReader1 || reader is MetadataReader2,
+                    sections: []
+                };
+
+                var defs:Vector.<CategoryDefinition> = CategoryRegistry.forProfile(profile);
+                var c:uint = 0;
+                for (var i:uint = 0; i < defs.length; i++)
+                {
+                    var def:CategoryDefinition = defs[i];
+                    if (!def.isDatSection)
+                        continue;
+
+                    var section:Object = { key: def.key, first: def.firstClientId, count: counts[c++], things: [], starts: [], ends: [] };
+                    for (var id:uint = def.firstClientId; id <= section.count; id++)
+                    {
+                        var thing:ThingType = new ThingType();
+                        thing.id = id;
+                        thing.category = def.key;
+                        section.starts.push(reader.position);
+                        if (!reader.readProperties(thing) || !reader.readTexturePatterns(thing))
+                            thing = null;
+                        section.ends.push(reader.position);
+                        section.things.push(thing);
+                    }
+                    layout.sections.push(section);
+                }
+
+                if (reader.bytesAvailable != 0)
+                    throw new Error(Resources.getString("saveOriginalTrailingBytes", reader.bytesAvailable));
+                return layout;
+            }
+            finally
+            {
+                reader.close();
+            }
+            return null;
+        }
+
+        private function compareLayoutHeader(layout:Object):String
+        {
+            if (layout.signature != _signature)
+                return Resources.getString("saveOriginalStructureChanged");
+            for (var s:uint = 0; s < layout.sections.length; s++)
+            {
+                var section:Object = layout.sections[s];
+                if (section.count != getCategoryCount(section.key))
+                    return Resources.getString("saveOriginalStructureChanged");
+            }
+            return null;
+        }
+
+        private function verifyAgainstMemory(layout:Object):String
+        {
+            var problem:String = compareLayoutHeader(layout);
+            if (problem)
+                return Resources.getString("saveOriginalVerifyFailed", problem);
+            for (var s:uint = 0; s < layout.sections.length; s++)
+            {
+                var section:Object = layout.sections[s];
+                var dict:Dictionary = getCategoryDictionary(section.key);
+                for (var n:uint = 0; n < section.things.length; n++)
+                {
+                    var id:uint = section.first + n;
+                    if (!matchesFile(dict ? dict[id] as ThingType : null, section.things[n] as ThingType))
+                        return Resources.getString("saveOriginalVerifyFailed", section.key + " #" + id);
+                }
+            }
+            return null;
+        }
+
+        /** Compares what the DAT stores; animation timing only counts when the file carries it. */
+        private function matchesFile(a:ThingType, b:ThingType):Boolean
+        {
+            if (!a || !b)
+                return a == b;
+
+            var names:Array = ThingIdentityKey.propertyNames();
+            for (var p:uint = 0; p < names.length; p++)
+            {
+                var x:* = a[names[p]];
+                var y:* = b[names[p]];
+                if (x is Array || y is Array)
+                {
+                    if (String(x) != String(y))
+                        return false;
+                }
+                else if (x != y)
+                {
+                    return false;
+                }
+            }
+
+            var length:uint = Math.max(a.frameGroups.length, b.frameGroups.length);
+            for (var t:uint = 0; t < length; t++)
+            {
+                if (!sameFrameGroup(a.frameGroups[t] as FrameGroup, b.frameGroups[t] as FrameGroup, _currentFeatures.improvedAnimations))
+                    return false;
+            }
+            return true;
+        }
+
+        private static function sameFrameGroup(a:FrameGroup, b:FrameGroup, withTiming:Boolean):Boolean
+        {
+            if (!a || !b)
+                return a == b;
+
+            if (a.width != b.width || a.height != b.height || a.exactSize != b.exactSize
+                    || a.layers != b.layers || a.patternX != b.patternX || a.patternY != b.patternY
+                    || a.patternZ != b.patternZ || a.frames != b.frames)
+                return false;
+
+            if (withTiming && a.frames > 1)
+            {
+                if (a.animationMode != b.animationMode || a.loopCount != b.loopCount || a.startFrame != b.startFrame)
+                    return false;
+                for (var f:uint = 0; f < a.frames; f++)
+                {
+                    var da:FrameDuration = a.frameDurations ? a.frameDurations[f] : null;
+                    var db:FrameDuration = b.frameDurations ? b.frameDurations[f] : null;
+                    if ((da ? da.minimum : 0) != (db ? db.minimum : 0) || (da ? da.maximum : 0) != (db ? db.maximum : 0))
+                        return false;
+                }
+            }
+
+            var sa:Vector.<uint> = a.spriteIndex;
+            var sb:Vector.<uint> = b.spriteIndex;
+            var count:uint = sa ? sa.length : 0;
+            if (count != (sb ? sb.length : 0))
+                return false;
+            for (var i:uint = 0; i < count; i++)
+            {
+                if (sa[i] != sb[i])
+                    return false;
+            }
+            return true;
+        }
+
+        private static function isBlankThing(thing:ThingType):Boolean
+        {
+            if (!ThingUtils.isEmpty(thing))
+                return false;
+            var defaults:ThingType = new ThingType();
+            var names:Array = ThingIdentityKey.propertyNames();
+            for (var p:uint = 0; p < names.length; p++)
+            {
+                var x:* = thing[names[p]];
+                var y:* = defaults[names[p]];
+                if ((x is Array || y is Array) ? String(x) != String(y) : x != y)
+                    return false;
+            }
+            return true;
+        }
+
+        /** Same bytes MetadataReader.readTexturePatterns (or the 7.x readers) expect, behind an empty flag list. */
+        private function writeBlankThing(out:ByteArray, thing:ThingType, legacyLayout:Boolean):void
+        {
+            var extended:Boolean = _currentFeatures.extended;
+            var durations:Boolean = _currentFeatures.improvedAnimations;
+            var directional:Boolean = _currentFeatures.frameGroups && (legacyLayout
+                    ? thing.category == ThingCategory.OUTFIT
+                    : ThingCategory.hasDirectionalSprites(thing.category));
+
+            out.writeByte(ThingSerializer.LAST_FLAG);
+
+            var groups:Array = [];
+            for (var t:uint = 0; t < thing.frameGroups.length; t++)
+            {
+                if (thing.frameGroups[t])
+                    groups.push(thing.frameGroups[t]);
+            }
+            if (!directional)
+                groups.length = 1;
+            else
+                out.writeByte(groups.length);
+
+            for (var g:uint = 0; g < groups.length; g++)
+            {
+                var group:FrameGroup = groups[g] as FrameGroup;
+                if (directional)
+                    out.writeByte(g);
+                out.writeByte(group.width);
+                out.writeByte(group.height);
+                if (group.width > 1 || group.height > 1)
+                    out.writeByte(group.exactSize);
+                out.writeByte(group.layers);
+                out.writeByte(group.patternX);
+                out.writeByte(group.patternY);
+                if (!legacyLayout)
+                    out.writeByte(group.patternZ);
+                out.writeByte(group.frames);
+                if (durations && group.frames > 1)
+                {
+                    out.writeByte(group.animationMode);
+                    out.writeInt(group.loopCount);
+                    out.writeByte(group.startFrame);
+                    for (var f:uint = 0; f < group.frames; f++)
+                    {
+                        out.writeUnsignedInt(group.frameDurations[f].minimum);
+                        out.writeUnsignedInt(group.frameDurations[f].maximum);
+                    }
+                }
+                for (var i:uint = 0; i < group.spriteIndex.length; i++)
+                {
+                    if (extended)
+                        out.writeUnsignedInt(group.spriteIndex[i]);
+                    else
+                        out.writeShort(group.spriteIndex[i]);
+                }
+            }
+        }
+
+        private static function readFileBytes(file:File, out:ByteArray):void
+        {
+            var stream:FileStream = new FileStream();
+            stream.open(file, FileMode.READ);
+            try
+            {
+                stream.readBytes(out, 0, stream.bytesAvailable);
+            }
+            finally
+            {
+                stream.close();
+            }
+        }
+
+        private static function writeFileBytes(file:File, bytes:ByteArray):void
+        {
+            var stream:FileStream = new FileStream();
+            stream.open(file, FileMode.WRITE);
+            try
+            {
+                stream.writeBytes(bytes, 0, bytes.length);
+            }
+            finally
+            {
+                stream.close();
+            }
+        }
+
+        private static function deleteQuietly(file:File):void
+        {
+            try
+            {
+                if (file && file.exists)
+                    file.deleteFile();
+            }
+            catch (error:Error)
+            {
+            }
         }
 
         protected function loadThingTypeList(reader:MetadataReader,
