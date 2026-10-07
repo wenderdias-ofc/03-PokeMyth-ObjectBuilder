@@ -46,5 +46,6 @@ package ob.commands
         public static const OPTIMIZE:String = "optimize";
         public static const PIXEL_ALIGN:String = "pixelAlign";
         public static const DETECT_MIGRATED:String = "detectMigrated";
+        public static const FIND_DUPLICATES:String = "findDuplicates";
     }
 }

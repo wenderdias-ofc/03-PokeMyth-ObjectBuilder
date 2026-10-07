@@ -119,6 +119,11 @@ package ob.menu
             fileCloseRefMenu.data = FILE_CLOSE_REFERENCE;
             fileMenu.addMenuItem(fileCloseRefMenu);
 
+            var fileSaveRefMenu:MenuItem = new MenuItem();
+            fileSaveRefMenu.label = Resources.getString("menu.saveReference");
+            fileSaveRefMenu.data = FILE_SAVE_REFERENCE;
+            fileMenu.addMenuItem(fileSaveRefMenu);
+
             fileMenu.addMenuItem(separator);
 
             var filePreferencesMenu:MenuItem = new MenuItem();
@@ -194,6 +199,11 @@ package ob.menu
             toolsSpritesOptimizer.label = Resources.getString("spritesOptimizer");
             toolsSpritesOptimizer.data = TOOLS_SPRITES_OPTIMIZER;
             toolsMenu.addMenuItem(toolsSpritesOptimizer);
+
+            var toolsFindDuplicates:MenuItem = new MenuItem();
+            toolsFindDuplicates.label = Resources.getString("findDuplicatesMenu");
+            toolsFindDuplicates.data = TOOLS_FIND_DUPLICATES;
+            toolsMenu.addMenuItem(toolsFindDuplicates);
 
             toolsMenu.addMenuItem(separator);
 
@@ -362,6 +372,7 @@ package ob.menu
         public static const FILE_COMPILE_AS:String = "fileCompileAs";
         public static const FILE_CLOSE:String = "fileClose";
         public static const FILE_CLOSE_REFERENCE:String = "fileCloseReference";
+        public static const FILE_SAVE_REFERENCE:String = "fileSaveReference";
         public static const FILE_PREFERENCES:String = "filePreferences";
         public static const FILE_EXIT:String = "fileExit";
         public static const VIEW_SHOW_PREVIEW:String = "viewShowPreview";
@@ -372,6 +383,7 @@ package ob.menu
         public static const TOOLS_OBJECT_VIEWER:String = "toolsObjectViewer";
         public static const TOOLS_SLICER:String = "toolsSlicer";
         public static const TOOLS_SPRITES_OPTIMIZER:String = "toolsSpritesOptimizer";
+        public static const TOOLS_FIND_DUPLICATES:String = "toolsFindDuplicates";
         public static const TOOLS_QUICK_SAVE:String = "toolsQuickSave";
         public static const EDIT_UNDO_SWAP:String = "editUndoSwap";
         public static const WINDOW_LOG:String = "windowLog";

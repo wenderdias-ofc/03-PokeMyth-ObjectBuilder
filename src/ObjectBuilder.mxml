@@ -223,6 +223,16 @@ THE SOFTWARE.
             import ob.components.BatchSwapWithIdWindow;
             import ob.components.PixelAlignBatchWindow;
             import ob.components.DetectMigratedWindow;
+            import ob.components.FindDuplicatesWindow;
+            import ob.utils.DuplicateFinder;
+            import ob.commands.things.FindDuplicatesCommand;
+            import ob.commands.things.CancelFindDuplicatesCommand;
+            import ob.commands.things.FindDuplicatesResultCommand;
+            import ob.commands.things.ApplyDuplicatesCommand;
+            import ob.commands.things.UndoDuplicatesCommand;
+            import ob.commands.things.DuplicatesAppliedCommand;
+            import ob.commands.things.SaveReferenceCommand;
+            import ob.commands.things.SaveReferenceResultCommand;
             import otlib.components.QuantityPromptWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
@@ -313,6 +323,7 @@ THE SOFTWARE.
             private var _progressWidget:ProgressWidget;
             private var _pixelAlignWindow:PixelAlignBatchWindow;
             private var _detectMigratedWindow:DetectMigratedWindow;
+            private var _findDuplicatesWindow:FindDuplicatesWindow;
             private var _pixelAlignBackupSkip:Boolean;
             private var _pixelAlignPendingMode:uint;
             private var _pixelAlignPendingList:ThingList;
@@ -1055,6 +1066,131 @@ THE SOFTWARE.
                 window.open(this);
             }
             
+
+            private function openFindDuplicates():void
+            {
+                if (!clientLoaded || !_clientInfo)
+                {
+                    Alert.show(resourceManager.getString("strings", "findDuplicatesNeedClient"),
+                            resourceManager.getString("strings", "findDuplicatesTitle"), Alert.OK, this);
+                    return;
+                }
+                if (_findDuplicatesWindow)
+                    return;
+
+                var referenceReady:Boolean = _dualMode && dualModeView && _refClientInfo && _refClientInfo.loaded;
+                var targets:Array = [{
+                    target: DuplicateFinder.DESTINATION,
+                    label: resourceManager.getString("strings", referenceReady ? "findDuplicatesDestination" : "findDuplicatesLoadedClient",
+                            [_clientInfo.clientVersionStr]),
+                    version: _clientInfo.clientVersion,
+                    current: resolveWorkingCategory()
+                }];
+                if (referenceReady)
+                {
+                    targets.push({
+                        target: DuplicateFinder.REFERENCE,
+                        label: resourceManager.getString("strings", "findDuplicatesReference", [_refClientInfo.clientVersionStr]),
+                        version: _refClientInfo.clientVersion,
+                        current: dualModeView.refPane.category
+                    });
+                }
+
+                _findDuplicatesWindow = new FindDuplicatesWindow();
+                _findDuplicatesWindow.addEventListener("findDuplicatesStart", findDuplicatesStartHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesCancel", findDuplicatesCancelHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesApply", findDuplicatesApplyHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesUndo", findDuplicatesUndoHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesShow", findDuplicatesShowHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesOptimize", findDuplicatesOptimizeHandler);
+                _findDuplicatesWindow.addEventListener("findDuplicatesSaveReference", findDuplicatesSaveReferenceHandler);
+                _findDuplicatesWindow.addEventListener(Event.CLOSE, findDuplicatesWindowClosed);
+                _findDuplicatesWindow.open(this);
+                _findDuplicatesWindow.setTargets(targets);
+            }
+
+            private function findDuplicatesStartHandler(event:Event):void
+            {
+                sendCommand(new FindDuplicatesCommand(_findDuplicatesWindow.target,
+                        _findDuplicatesWindow.category, _findDuplicatesWindow.spritesOnly));
+            }
+
+            private function findDuplicatesCancelHandler(event:Event):void
+            {
+                if (_findDuplicatesWindow && _findDuplicatesWindow.running)
+                    sendCommand(new CancelFindDuplicatesCommand());
+            }
+
+            private function findDuplicatesApplyHandler(event:Event):void
+            {
+                sendCommand(new ApplyDuplicatesCommand(_findDuplicatesWindow.resultTarget,
+                        _findDuplicatesWindow.resultCategory, _findDuplicatesWindow.tickedGroups()));
+            }
+
+            private function findDuplicatesUndoHandler(event:Event):void
+            {
+                sendCommand(new UndoDuplicatesCommand());
+            }
+
+            private function findDuplicatesShowHandler(event:Event):void
+            {
+                var id:uint = _findDuplicatesWindow.showId;
+                var category:String = _findDuplicatesWindow.resultCategory;
+                if (_findDuplicatesWindow.resultTarget == DuplicateFinder.REFERENCE)
+                    requestRefThingList(id, category);
+                else
+                    selectThing(id, category);
+            }
+
+            private function findDuplicatesOptimizeHandler(event:Event):void
+            {
+                _findDuplicatesWindow.close();
+                openSpritesOptimizer();
+            }
+
+            private function findDuplicatesSaveReferenceHandler(event:Event):void
+            {
+                saveReference();
+            }
+
+            private function findDuplicatesWindowClosed(event:Event):void
+            {
+                _findDuplicatesWindow = null;
+            }
+
+            private function findDuplicatesResultCallback(result:Object):void
+            {
+                if (_findDuplicatesWindow)
+                    _findDuplicatesWindow.showResults(result);
+                else if (result && result.error)
+                    appendLog(result.error, Log.ERROR);
+            }
+
+            private function duplicatesAppliedCallback(result:Object):void
+            {
+                if (_findDuplicatesWindow)
+                    _findDuplicatesWindow.showApplied(result);
+                else if (result)
+                    appendLog(result.summary, Log.INFO);
+            }
+
+            private function saveReference():void
+            {
+                if (!_dualMode || !_refClientInfo || !_refClientInfo.loaded)
+                {
+                    Alert.show(resourceManager.getString("strings", "saveReferenceNotLoaded"),
+                            resourceManager.getString("strings", "menu.saveReference"), Alert.OK, this);
+                    return;
+                }
+                sendCommand(new SaveReferenceCommand());
+            }
+
+            private function saveReferenceResultCallback(ok:Boolean, message:String):void
+            {
+                if (_findDuplicatesWindow)
+                    _findDuplicatesWindow.showSaveResult(ok, message);
+                Alert.show(message, resourceManager.getString("strings", ok ? "menu.saveReference" : "error"), Alert.OK, this);
+            }
 
             private function dualDetectMigratedHandler(event:Event):void
             {
@@ -1875,6 +2011,9 @@ THE SOFTWARE.
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
                 _communicator.registerCallback(BatchPixelAlignResultCommand, batchPixelAlignResultCallback);
                 _communicator.registerCallback(DetectMigratedResultCommand, detectMigratedResultCallback);
+                _communicator.registerCallback(FindDuplicatesResultCommand, findDuplicatesResultCallback);
+                _communicator.registerCallback(DuplicatesAppliedCommand, duplicatesAppliedCallback);
+                _communicator.registerCallback(SaveReferenceResultCommand, saveReferenceResultCallback);
                 _communicator.registerCallback(SetSpriteListCommand, setSpriteListCallback);
                 _communicator.registerCallback(NeedToReloadCommand, needToReloadCallback);
                 _communicator.registerCallback(SetSpriteCandidatesCommand, setSpriteCandidatesCallback);
@@ -2773,6 +2912,13 @@ THE SOFTWARE.
                 {
                     if (_pixelAlignWindow)
                         _pixelAlignWindow.setProgress(loaded, total, label);
+                    return;
+                }
+
+                if (id == ProgressBarID.FIND_DUPLICATES)
+                {
+                    if (_findDuplicatesWindow)
+                        _findDuplicatesWindow.setProgress(loaded, total, label);
                     return;
                 }
 
@@ -5703,6 +5849,10 @@ THE SOFTWARE.
                     case Menu.FILE_CLOSE_REFERENCE:
                         closeReference();
                         break;
+
+                    case Menu.FILE_SAVE_REFERENCE:
+                        saveReference();
+                        break;
             
                     case Menu.FILE_PREFERENCES:
                         openPreferencesWindow();
@@ -5738,6 +5888,10 @@ THE SOFTWARE.
             
                     case Menu.TOOLS_SPRITES_OPTIMIZER:
                         openSpritesOptimizer();
+                        break;
+
+                    case Menu.TOOLS_FIND_DUPLICATES:
+                        openFindDuplicates();
                         break;
             
                     case Menu.TOOLS_QUICK_SAVE:
