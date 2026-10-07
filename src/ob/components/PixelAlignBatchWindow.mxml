@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mx="library://ns.adobe.com/flex/mx"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="460"
+    height="320"
+    fontSize="11"
+    title="Pixel align"
+    close="closeClickHandler(null)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.desktop.Clipboard;
+            import flash.desktop.ClipboardFormats;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            [Bindable] private var _showWarning:Boolean = true;
+            [Bindable] private var _showProgress:Boolean = false;
+            [Bindable] private var _showSummary:Boolean = false;
+
+            public var dontShowAgain:Boolean = false;
+            public var proceed:Boolean = false;
+            public var cancelled:Boolean = false;
+
+            public function showWarning():void
+            {
+                _showWarning = true;
+                _showProgress = false;
+                _showSummary = false;
+                title = resourceManager.getString("strings", "pixelAlignBackupTitle") || "Backup";
+            }
+
+            public function showProgress():void
+            {
+                _showWarning = false;
+                _showProgress = true;
+                _showSummary = false;
+                proceed = true;
+                title = resourceManager.getString("strings", "pixelAlignTitle") || "Pixel align";
+                if (progressBar)
+                    progressBar.setProgress(0, 1);
+            }
+
+            public function setProgress(current:uint, total:uint, label:String):void
+            {
+                if (!_showProgress)
+                    showProgress();
+                if (progressLabel)
+                    progressLabel.text = label || "";
+                if (progressBar)
+                    progressBar.setProgress(current, total > 0 ? total : 1);
+            }
+
+            public function showSummary(text:String):void
+            {
+                _showWarning = false;
+                _showProgress = false;
+                _showSummary = true;
+                title = resourceManager.getString("strings", "pixelAlignSummaryTitle") || "Pixel align";
+                if (summaryText)
+                    summaryText.text = text || "";
+            }
+
+            protected function continueClickHandler(event:MouseEvent):void
+            {
+                dontShowAgain = dontShowCheck.selected;
+                proceed = true;
+                showProgress();
+                dispatchEvent(new Event("pixelAlignContinue"));
+            }
+
+            protected function cancelClickHandler(event:MouseEvent):void
+            {
+                cancelled = true;
+                dispatchEvent(new Event("pixelAlignCancel"));
+            }
+
+            protected function closeClickHandler(event:MouseEvent):void
+            {
+                if (_showProgress)
+                {
+                    cancelClickHandler(event);
+                    return;
+                }
+                if (_showWarning)
+                    cancelled = true;
+                close();
+            }
+
+            protected function copyClickHandler(event:MouseEvent):void
+            {
+                if (summaryText && summaryText.text)
+                {
+                    Clipboard.generalClipboard.clear();
+                    Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, summaryText.text);
+                }
+            }
+        ]]>
+    </fx:Script>
+
+    <s:VGroup width="100%" height="100%" paddingLeft="12" paddingRight="12" paddingTop="10" paddingBottom="10" gap="8">
+        <s:Label id="warningLabel" width="100%"
+            visible="{_showWarning}" includeInLayout="{_showWarning}"
+            text="@Resource(key='pixelAlignBackup', bundle='strings')"/>
+        <s:CheckBox id="dontShowCheck"
+            visible="{_showWarning}" includeInLayout="{_showWarning}"
+            label="@Resource(key='pixelAlignDontShow', bundle='strings')"/>
+
+        <s:Label id="progressLabel" width="100%"
+            visible="{_showProgress}" includeInLayout="{_showProgress}"
+            text=""/>
+        <mx:ProgressBar id="progressBar" width="100%" mode="manual" label=""
+            visible="{_showProgress}" includeInLayout="{_showProgress}"/>
+
+        <s:TextArea id="summaryText" width="100%" height="100%" editable="true"
+            visible="{_showSummary}" includeInLayout="{_showSummary}"/>
+
+        <s:HGroup width="100%" horizontalAlign="right" gap="6">
+            <s:Button label="@Resource(key='copy', bundle='strings')"
+                visible="{_showSummary}" includeInLayout="{_showSummary}"
+                click="copyClickHandler(event)"/>
+            <s:Button label="@Resource(key='pixelAlignContinue', bundle='strings')"
+                visible="{_showWarning}" includeInLayout="{_showWarning}"
+                click="continueClickHandler(event)"/>
+            <s:Button label="@Resource(key='cancel', bundle='strings')"
+                visible="{_showWarning || _showProgress}"
+                includeInLayout="{_showWarning || _showProgress}"
+                click="cancelClickHandler(event)"/>
+            <s:Button label="@Resource(key='close', bundle='strings')"
+                visible="{_showSummary}" includeInLayout="{_showSummary}"
+                click="close()"/>
+        </s:HGroup>
+    </s:VGroup>
+</mg:TitleWindow>

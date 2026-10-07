@@ -31,6 +31,7 @@ package otlib.components
     import flash.ui.ContextMenu;
     import flash.ui.Keyboard;
 
+    import mx.collections.IList;
     import mx.core.ClassFactory;
     import mx.resources.ResourceManager;
 
@@ -74,6 +75,10 @@ package otlib.components
     [Event(name="displayingContextMenu", type="otlib.events.ThingListEvent")]
     [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
     [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
+    [Event(name="selectWholeCategory", type="otlib.events.ThingListEvent")]
+    [Event(name="pixelAlignCenter", type="otlib.events.ThingListEvent")]
+    [Event(name="pixelAlignFloor", type="otlib.events.ThingListEvent")]
+    [Event(name="pixelAlignBoth", type="otlib.events.ThingListEvent")]
     [Event(name="gridMetricsChanged", type="flash.events.Event")]
 
     public class ThingList extends ListBase
@@ -125,6 +130,41 @@ package otlib.components
 
         // Clipboard action setting (0=object, 1=patterns, 2=properties)
         public var clipboardAction:uint = 0;
+
+        private var _wholeCategory:Boolean;
+        private var _armWholeCategory:Boolean;
+
+        public function get wholeCategory():Boolean
+        {
+            return _wholeCategory;
+        }
+
+        override public function set dataProvider(value:IList):void
+        {
+            _wholeCategory = false;
+            super.dataProvider = value;
+        }
+
+        override public function set selectedIndices(value:Vector.<int>):void
+        {
+            if (!_armWholeCategory)
+                _wholeCategory = false;
+            super.selectedIndices = value;
+        }
+
+        public function selectEntireCategory():void
+        {
+            if (!dataProvider)
+                return;
+            var indices:Vector.<int> = new Vector.<int>();
+            var length:int = dataProvider.length;
+            for (var i:int = 0; i < length; i++)
+                indices.push(i);
+            _armWholeCategory = true;
+            selectedIndices = indices;
+            _armWholeCategory = false;
+            _wholeCategory = true;
+        }
 
         // --------------------------------------------------------------------------
         // CONSTRUCTOR
@@ -633,6 +673,18 @@ package otlib.components
                         case ThingListEvent.SWAP_WITH_ID:
                             event = new ThingListEvent(ThingListEvent.SWAP_WITH_ID);
                             break;
+                        case ThingListEvent.SELECT_WHOLE_CATEGORY:
+                            selectEntireCategory();
+                            break;
+                        case ThingListEvent.PIXEL_ALIGN_CENTER:
+                            event = new ThingListEvent(ThingListEvent.PIXEL_ALIGN_CENTER);
+                            break;
+                        case ThingListEvent.PIXEL_ALIGN_FLOOR:
+                            event = new ThingListEvent(ThingListEvent.PIXEL_ALIGN_FLOOR);
+                            break;
+                        case ThingListEvent.PIXEL_ALIGN_BOTH:
+                            event = new ThingListEvent(ThingListEvent.PIXEL_ALIGN_BOTH);
+                            break;
                         default:
                             if (type && type.indexOf(ThingListEvent.MOVE_TO_SUBCATEGORY + ":") == 0)
                             {
@@ -703,6 +755,7 @@ package otlib.components
             setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
             ThingRendererBase.setSwapWithIdPresent(menu, pokeMythDatEnabled);
             setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled);
+            updatePixelAlignMenu(menu, isItem);
 
             if (this.multipleSelected)
             {
@@ -878,6 +931,25 @@ package otlib.components
                 }
                 this.selectedIndices = list;
             }
+        }
+
+        private function updatePixelAlignMenu(menu:ContextMenu, itemFamily:Boolean):void
+        {
+            var resource:mx.resources.IResourceManager = ResourceManager.getInstance();
+            var center:String = resource.getString("strings", "pixelAlignCenterBatch") || "Center | (batch)";
+            var floor:String = resource.getString("strings", "pixelAlignFloorBatch") || "Floor (batch)";
+            var both:String = resource.getString("strings", "pixelAlignBothBatch") || "Center + Floor (batch)";
+            var reason:String = resource.getString("strings", "pixelAlignBlockedTip")
+                    || "Not available for item categories.";
+            if (itemFamily)
+            {
+                center += " — " + reason;
+                floor += " — " + reason;
+                both += " — " + reason;
+            }
+            ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_CENTER, center);
+            ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_FLOOR, floor);
+            ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_BOTH, both);
         }
 
         private function rebuildMoveToSubcategoryMenu(menu:ContextMenu, itemIndex:int, canMove:Boolean):void
