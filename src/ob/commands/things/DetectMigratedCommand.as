@@ -26,9 +26,9 @@ package ob.commands.things
 
     public class DetectMigratedCommand extends WorkerCommand
     {
-        public function DetectMigratedCommand()
+        public function DetectMigratedCommand(includeRealigned:Boolean)
         {
-            super();
+            super(includeRealigned);
         }
     }
 }
