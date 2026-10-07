@@ -160,6 +160,9 @@ THE SOFTWARE.
             import ob.commands.things.SetThingListCommand;
             import ob.commands.things.SetCreatedThingIdsCommand;
             import ob.commands.things.UpdateThingCommand;
+            import ob.commands.things.BatchPixelAlignCommand;
+            import ob.commands.things.BatchPixelAlignResultCommand;
+            import ob.commands.things.CancelBatchPixelAlignCommand;
             import ob.commands.things.BulkUpdateThingsCommand;
             import ob.commands.things.PasteThingDataCommand;
             import ob.commands.things.CreateServerItemCommand;
@@ -211,9 +214,12 @@ THE SOFTWARE.
             import otlib.components.ListBase;
             import otlib.components.SpriteList;
             import otlib.components.ThingList;
+            import otlib.things.PixelAligner;
+            import otlib.things.PixelAlignReport;
             import ob.components.ChangeCategoryWindow;
             import ob.components.SwapWithIdWindow;
             import ob.components.BatchSwapWithIdWindow;
+            import ob.components.PixelAlignBatchWindow;
             import otlib.components.QuantityPromptWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
@@ -302,6 +308,11 @@ THE SOFTWARE.
             private var _showSpritesPanel:Boolean = true;
             private var _showPanelChanged:Boolean;
             private var _progressWidget:ProgressWidget;
+            private var _pixelAlignWindow:PixelAlignBatchWindow;
+            private var _pixelAlignBackupSkip:Boolean;
+            private var _pixelAlignPendingMode:uint;
+            private var _pixelAlignPendingList:ThingList;
+            private var _pixelAlignPendingCategory:String;
             private var _category:String;
             private var _categoryChanged:Boolean;
             private var _objectViewer:ObjectViewer;
@@ -1807,6 +1818,7 @@ THE SOFTWARE.
                 _communicator.registerClass(ServerItemListItem);
                 _communicator.registerClass(ThingProperty);
                 _communicator.registerClass(ThingType);
+                _communicator.registerClass(PixelAlignReport);
                 _communicator.registerClass(Version);
                 _communicator.registerClass(ClientFeatures);
                 _communicator.registerClass(ServerItemData);
@@ -1826,6 +1838,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetServerItemListCommand, setServerItemListCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
+                _communicator.registerCallback(BatchPixelAlignResultCommand, batchPixelAlignResultCallback);
                 _communicator.registerCallback(SetSpriteListCommand, setSpriteListCallback);
                 _communicator.registerCallback(NeedToReloadCommand, needToReloadCallback);
                 _communicator.registerCallback(SetSpriteCandidatesCommand, setSpriteCandidatesCallback);
@@ -2719,6 +2732,13 @@ THE SOFTWARE.
             {
                 if (id == ProgressBarID.FIND || id == ProgressBarID.OPTIMIZE)
                     return;
+
+                if (id == ProgressBarID.PIXEL_ALIGN)
+                {
+                    if (_pixelAlignWindow)
+                        _pixelAlignWindow.setProgress(loaded, total, label);
+                    return;
+                }
             
                 if (!_progressWidget)
                 {
@@ -3672,6 +3692,170 @@ THE SOFTWARE.
                 }
             }
             
+            public function startPixelAlignBatch(list:ThingList, mode:uint, category:String = null):void
+            {
+                if (!clientLoaded || !list)
+                    return;
+
+                if (!category)
+                    category = resolveWorkingCategory();
+                if (!ThingCategory.supportsPixelAlign(category))
+                {
+                    var reason:String = resourceManager.getString("strings", "pixelAlignBlockedTip");
+                    Alert.show(reason, resourceManager.getString("strings", "pixelAlignTitle"));
+                    return;
+                }
+
+                var ids:Vector.<uint> = list.selectedIds;
+                if (!list.wholeCategory && (!ids || ids.length == 0))
+                {
+                    Alert.show(resourceManager.getString("strings", "pixelAlignNoSelection"),
+                            resourceManager.getString("strings", "pixelAlignTitle"));
+                    return;
+                }
+
+                if (thingTypeEditor && thingTypeEditor.changed && thingTypeEditor.thingData
+                        && thingTypeEditor.thingData.category == category)
+                {
+                    var openId:uint = thingTypeEditor.thingData.id;
+                    var touchesOpen:Boolean = list.wholeCategory || idListContains(ids, openId);
+                    if (touchesOpen)
+                    {
+                        Alert.show(resourceManager.getString("strings", "pixelAlignUnsaved"),
+                                resourceManager.getString("strings", "pixelAlignTitle"));
+                        return;
+                    }
+                }
+
+                _pixelAlignPendingMode = mode;
+                _pixelAlignPendingList = list;
+                _pixelAlignPendingCategory = category;
+                if (_pixelAlignBackupSkip)
+                {
+                    sendPixelAlignBatch();
+                    return;
+                }
+                openPixelAlignWindow(true);
+            }
+
+            private function idListContains(ids:Vector.<uint>, id:uint):Boolean
+            {
+                if (!ids)
+                    return false;
+                for (var i:uint = 0; i < ids.length; i++)
+                {
+                    if (ids[i] == id)
+                        return true;
+                }
+                return false;
+            }
+
+            private function openPixelAlignWindow(warning:Boolean):void
+            {
+                if (!_pixelAlignWindow)
+                {
+                    _pixelAlignWindow = new PixelAlignBatchWindow();
+                    _pixelAlignWindow.addEventListener("pixelAlignContinue", pixelAlignContinueHandler);
+                    _pixelAlignWindow.addEventListener("pixelAlignCancel", pixelAlignCancelHandler);
+                    _pixelAlignWindow.addEventListener(Event.CLOSE, pixelAlignWindowClosed);
+                    _pixelAlignWindow.open(this);
+                }
+                if (warning)
+                    _pixelAlignWindow.showWarning();
+                else
+                    _pixelAlignWindow.showProgress();
+            }
+
+            private function pixelAlignContinueHandler(event:Event):void
+            {
+                if (_pixelAlignWindow && _pixelAlignWindow.dontShowAgain)
+                    _pixelAlignBackupSkip = true;
+                sendPixelAlignBatch();
+            }
+
+            private function pixelAlignCancelHandler(event:Event):void
+            {
+                if (_pixelAlignWindow && _pixelAlignWindow.proceed)
+                    sendCommand(new CancelBatchPixelAlignCommand());
+                else if (_pixelAlignWindow)
+                    _pixelAlignWindow.close();
+            }
+
+            private function pixelAlignWindowClosed(event:Event):void
+            {
+                _pixelAlignWindow = null;
+                _pixelAlignPendingList = null;
+            }
+
+            private function sendPixelAlignBatch():void
+            {
+                var list:ThingList = _pixelAlignPendingList;
+                if (!list)
+                    return;
+                var category:String = _pixelAlignPendingCategory || resolveWorkingCategory();
+                var ids:Vector.<uint> = list.wholeCategory ? new Vector.<uint>() : list.selectedIds;
+                var focusId:uint = 0;
+                if (thingTypeEditor && thingTypeEditor.thingData
+                        && thingTypeEditor.thingData.category == category)
+                    focusId = thingTypeEditor.thingData.id;
+                if (focusId == 0 && list.selectedIds && list.selectedIds.length > 0)
+                    focusId = list.selectedIds[0];
+                openPixelAlignWindow(false);
+                sendCommand(new BatchPixelAlignCommand(category, ids, _pixelAlignPendingMode,
+                        list.wholeCategory, focusId));
+            }
+
+            private function batchPixelAlignResultCallback(report:PixelAlignReport):void
+            {
+                if (!_pixelAlignWindow)
+                    openPixelAlignWindow(false);
+                _pixelAlignWindow.showSummary(formatPixelAlignReport(report));
+            }
+
+            private function formatPixelAlignReport(report:PixelAlignReport):String
+            {
+                if (!report)
+                    return "";
+                var none:String = resourceManager.getString("strings", "pixelAlignNone") || "(none)";
+                var lines:Array = [];
+                if (report.error)
+                    lines.push(report.error);
+                if (report.cancelled)
+                    lines.push(resourceManager.getString("strings", "pixelAlignCancelled"));
+                lines.push(resourceManager.getString("strings", "pixelAlignChanged",
+                        [report.changedIds.length, formatIdList(report.changedIds, none)]));
+                lines.push(resourceManager.getString("strings", "pixelAlignUnchanged",
+                        [report.unchangedIds.length, formatIdList(report.unchangedIds, none)]));
+                lines.push(resourceManager.getString("strings", "pixelAlignSkipped",
+                        [report.skippedSets, report.skippedIds.length, formatIdList(report.skippedIds, none)]));
+                return lines.join("\n\n");
+            }
+
+            private function formatIdList(ids:Vector.<uint>, none:String):String
+            {
+                if (!ids || ids.length == 0)
+                    return none;
+                var parts:Array = [];
+                for (var i:uint = 0; i < ids.length; i++)
+                    parts.push(ids[i]);
+                return parts.join(", ");
+            }
+
+            protected function pixelAlignCenterHandler(event:Event):void
+            {
+                startPixelAlignBatch(resolveThingListSource(event), PixelAligner.CENTER);
+            }
+
+            protected function pixelAlignFloorHandler(event:Event):void
+            {
+                startPixelAlignBatch(resolveThingListSource(event), PixelAligner.FLOOR);
+            }
+
+            protected function pixelAlignBothHandler(event:Event):void
+            {
+                startPixelAlignBatch(resolveThingListSource(event), PixelAligner.CENTER_THEN_FLOOR);
+            }
+
             protected function bulkEditHandler(event:Event):void
             {
                 if (!clientLoaded)
@@ -6049,6 +6233,9 @@ THE SOFTWARE.
                                 export="exportThingHandler(event)"
                                 duplicate="duplicateThingHandler(event)"
                                 bulkEdit="bulkEditHandler(event)"
+                                pixelAlignCenter="pixelAlignCenterHandler(event)"
+                                pixelAlignFloor="pixelAlignFloorHandler(event)"
+                                pixelAlignBoth="pixelAlignBothHandler(event)"
                                 changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
@@ -6084,6 +6271,9 @@ THE SOFTWARE.
                                 export="exportThingHandler(event)"
                                 duplicate="duplicateThingHandler(event)"
                                 bulkEdit="bulkEditHandler(event)"
+                                pixelAlignCenter="pixelAlignCenterHandler(event)"
+                                pixelAlignFloor="pixelAlignFloorHandler(event)"
+                                pixelAlignBoth="pixelAlignBothHandler(event)"
                                 changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
@@ -6120,6 +6310,9 @@ THE SOFTWARE.
                                 export="exportThingHandler(event)"
                                 duplicate="duplicateThingHandler(event)"
                                 bulkEdit="bulkEditHandler(event)"
+                                pixelAlignCenter="pixelAlignCenterHandler(event)"
+                                pixelAlignFloor="pixelAlignFloorHandler(event)"
+                                pixelAlignBoth="pixelAlignBothHandler(event)"
                                 changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
@@ -6424,6 +6617,9 @@ THE SOFTWARE.
                         edit="editThingHandler(event)"
                         duplicate="duplicateThingHandler(event)"
                         bulkEdit="bulkEditHandler(event)"
+                        pixelAlignCenter="pixelAlignCenterHandler(event)"
+                        pixelAlignFloor="pixelAlignFloorHandler(event)"
+                        pixelAlignBoth="pixelAlignBothHandler(event)"
                         changeCategory="changeCategoryHandler(event)"
                         remove="removeThingHandler(event)"
                         copyObject="copyObjectHandler(event)"

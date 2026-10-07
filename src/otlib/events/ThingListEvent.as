@@ -81,5 +81,9 @@ package otlib.events
         public static const MOVE_TO_SUBCATEGORY:String = "moveToSubcategory";
         public static const SWAP_WITH_ID:String = "swapWithId";
         public static const UNDO_SWAP_WITH_ID:String = "undoSwapWithId";
+        public static const SELECT_WHOLE_CATEGORY:String = "selectWholeCategory";
+        public static const PIXEL_ALIGN_CENTER:String = "pixelAlignCenter";
+        public static const PIXEL_ALIGN_FLOOR:String = "pixelAlignFloor";
+        public static const PIXEL_ALIGN_BOTH:String = "pixelAlignBoth";
     }
 }

@@ -277,6 +277,14 @@ package otlib.things
             return category == MISSILE || category == MISSILE_MOVE || category == MISSILE_POKEBALL;
         }
 
+        /** Outfit, NPC, Pokémon 44–63, effects, and missiles. Item leaves are excluded. */
+        public static function supportsPixelAlign(category:String):Boolean
+        {
+            if (category == OUTFIT || category == NPC)
+                return true;
+            return isPokemonFamily(category) || isEffect(category) || isMissileFamily(category);
+        }
+
         public static function isValid(category:String):Boolean
         {
             return definitionForAny(category) != null

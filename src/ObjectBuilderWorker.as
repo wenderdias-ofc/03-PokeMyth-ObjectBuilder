@@ -106,6 +106,9 @@ package
     import ob.commands.things.SetThingDataCommand;
     import ob.commands.things.SetThingListCommand;
     import ob.commands.things.UpdateThingCommand;
+    import ob.commands.things.BatchPixelAlignCommand;
+    import ob.commands.things.BatchPixelAlignResultCommand;
+    import ob.commands.things.CancelBatchPixelAlignCommand;
     import ob.commands.things.BulkUpdateThingsCommand;
     import ob.commands.things.GetRefThingCommand;
     import ob.commands.things.GetRefThingListCommand;
@@ -146,6 +149,10 @@ package
     import otlib.items.TileStackOrder;
     import otlib.items.OtbSync;
     import otlib.events.ThingListEvent;
+    import otlib.things.PixelAlignReport;
+    import otlib.things.PixelAligner;
+    import otlib.things.PixelAlignResult;
+    import otlib.things.StoragePixelTiles;
     import otlib.utils.OtlibUtils;
 
     import otlib.animation.FrameDuration;
@@ -245,6 +252,19 @@ package
         private var _knownAttributeKeys:Array;
 
         private var _batchSize:uint = 50;
+        private var _pixelAlignCancel:Boolean;
+        private var _pixelAlignRunning:Boolean;
+        private var _pixelAlignIds:Vector.<uint>;
+        private var _pixelAlignCategory:String;
+        private var _pixelAlignMode:uint;
+        private var _pixelAlignFocusId:uint;
+        private var _pixelAlignIndex:uint;
+        private var _pixelAlignCounts:Dictionary;
+        private var _pixelAlignReport:PixelAlignReport;
+        private var _pixelAlignDicts:Array;
+        private var _pixelAlignDictPos:int;
+        private var _pixelAlignKeys:Array;
+        private var _pixelAlignKeyPos:int;
         private var _otbSwapUndo:Array;
 
         /** Safe page size for sprite list payloads (full pixels per ID over MessageChannel). */
@@ -385,6 +405,7 @@ package
             _communicator.registerClass(ServerItemListItem);
             _communicator.registerClass(ThingProperty);
             _communicator.registerClass(ThingType);
+            _communicator.registerClass(PixelAlignReport);
             _communicator.registerClass(Version);
             _communicator.registerClass(ClientFeatures);
 
@@ -405,6 +426,8 @@ package
             // Thing commands
             _communicator.registerCallback(NewThingCommand, newThingCallback);
             _communicator.registerCallback(UpdateThingCommand, updateThingCallback);
+            _communicator.registerCallback(BatchPixelAlignCommand, batchPixelAlignCallback);
+            _communicator.registerCallback(CancelBatchPixelAlignCommand, cancelBatchPixelAlignCallback);
             _communicator.registerCallback(ImportThingsFromFilesCommand, importThingsFromFilesCallback);
             _communicator.registerCallback(ExportThingCommand, exportThingCallback);
             _communicator.registerCallback(ReplaceThingsCommand, replaceThingsCallback);
@@ -5775,6 +5798,268 @@ package
                 bytes = encoder.encode(thingData);
             }
             helper.addFile(bytes, name, format, file);
+        }
+
+        private function batchPixelAlignCallback(category:String, ids:Vector.<uint>,
+                mode:uint, wholeCategory:Boolean, focusId:uint):void
+        {
+            if (_pixelAlignRunning)
+            {
+                var busy:PixelAlignReport = new PixelAlignReport();
+                busy.error = "Pixel align is already running.";
+                sendCommand(new BatchPixelAlignResultCommand(busy));
+                return;
+            }
+            if (!clientLoaded || !_things || !_sprites)
+            {
+                var missing:PixelAlignReport = new PixelAlignReport();
+                missing.error = "Load a DAT and SPR before aligning pixels.";
+                sendCommand(new BatchPixelAlignResultCommand(missing));
+                return;
+            }
+            if (!ThingCategory.supportsPixelAlign(category))
+            {
+                var blocked:PixelAlignReport = new PixelAlignReport();
+                blocked.error = Resources.getString("pixelAlignBlockedTip");
+                sendCommand(new BatchPixelAlignResultCommand(blocked));
+                return;
+            }
+
+            _pixelAlignCancel = false;
+            _pixelAlignRunning = true;
+            _pixelAlignCategory = category;
+            _pixelAlignMode = mode;
+            _pixelAlignFocusId = focusId;
+            _pixelAlignIndex = 0;
+            _pixelAlignCounts = new Dictionary();
+            _pixelAlignReport = new PixelAlignReport();
+            _pixelAlignIds = wholeCategory ? collectCategoryIds(category) : copyIds(ids);
+            _pixelAlignDicts = uniqueThingDictionaries();
+            _pixelAlignDictPos = 0;
+            _pixelAlignKeys = null;
+            _pixelAlignKeyPos = 0;
+            sendCommand(new ProgressCommand(ProgressBarID.PIXEL_ALIGN, 0,
+                    _pixelAlignIds.length, Resources.getString("pixelAlignPreparing")));
+            setTimeout(pixelAlignStep, 1);
+        }
+
+        private function cancelBatchPixelAlignCallback():void
+        {
+            _pixelAlignCancel = true;
+        }
+
+        private function pixelAlignStep():void
+        {
+            if (!_pixelAlignRunning)
+                return;
+            if (_pixelAlignCancel)
+            {
+                finishPixelAlign(true);
+                return;
+            }
+            if (_pixelAlignDictPos < _pixelAlignDicts.length)
+            {
+                countSpriteRefsSlice();
+                sendCommand(new ProgressCommand(ProgressBarID.PIXEL_ALIGN, 0,
+                        _pixelAlignIds.length, Resources.getString("pixelAlignPreparing")));
+                setTimeout(pixelAlignStep, 1);
+                return;
+            }
+            if (_pixelAlignIndex >= _pixelAlignIds.length)
+            {
+                finishPixelAlign(false);
+                return;
+            }
+
+            var id:uint = _pixelAlignIds[_pixelAlignIndex];
+            _pixelAlignIndex++;
+            alignOneThing(id);
+            if (_pixelAlignReport.error)
+            {
+                finishPixelAlign(false);
+                return;
+            }
+            var label:String = Resources.getString("pixelAlignProgress", _pixelAlignIndex, _pixelAlignIds.length);
+            sendCommand(new ProgressCommand(ProgressBarID.PIXEL_ALIGN, _pixelAlignIndex,
+                    _pixelAlignIds.length, label));
+            setTimeout(pixelAlignStep, 1);
+        }
+
+        private function alignOneThing(id:uint):void
+        {
+            var thing:ThingType = _things.getThingType(id, _pixelAlignCategory);
+            if (!thing)
+            {
+                _pixelAlignReport.unchangedIds.push(id);
+                return;
+            }
+            var tiles:StoragePixelTiles = new StoragePixelTiles(_sprites, _pixelAlignCounts);
+            var transparent:Boolean = _features && _features.transparency;
+            var result:PixelAlignResult = PixelAligner.alignMode(
+                    _pixelAlignMode,
+                    FrameGroupType.WALKING + 1,
+                    function(groupType:uint):FrameGroup
+                    {
+                        return thing.getFrameGroup(groupType);
+                    },
+                    transparent,
+                    tiles);
+            if (tiles.error)
+            {
+                _pixelAlignReport.error = tiles.error;
+                return;
+            }
+            if (result.skippedSets > 0)
+            {
+                _pixelAlignReport.skippedSets += result.skippedSets;
+                _pixelAlignReport.skippedIds.push(id);
+            }
+            if (!result.changed)
+            {
+                _pixelAlignReport.unchangedIds.push(id);
+                return;
+            }
+            var replaced:ChangeResult = _things.replaceThing(thing, _pixelAlignCategory, id);
+            if (!replaced.done)
+            {
+                _pixelAlignReport.error = replaced.message;
+                return;
+            }
+            _pixelAlignReport.changedIds.push(id);
+        }
+
+        private function finishPixelAlign(cancelled:Boolean):void
+        {
+            var report:PixelAlignReport = _pixelAlignReport;
+            var category:String = _pixelAlignCategory;
+            var focusId:uint = _pixelAlignFocusId;
+            var ids:Vector.<uint> = _pixelAlignIds;
+            var processed:uint = _pixelAlignIndex;
+            report.cancelled = cancelled;
+            _pixelAlignRunning = false;
+            _pixelAlignIds = null;
+            _pixelAlignCounts = null;
+            _pixelAlignDicts = null;
+            _pixelAlignKeys = null;
+            _pixelAlignReport = null;
+            sendClientInfo();
+            var navId:uint = focusId;
+            if (navId == 0 && ids && ids.length > 0)
+                navId = ids[0];
+            if (navId != 0)
+                sendThingList(Vector.<uint>([navId]), category, true);
+            if (focusId != 0 && ids)
+            {
+                var reached:uint = processed;
+                if (reached > ids.length)
+                    reached = ids.length;
+                for (var n:uint = 0; n < reached; n++)
+                {
+                    if (ids[n] == focusId)
+                    {
+                        getThingCallback(focusId, category);
+                        break;
+                    }
+                }
+            }
+            sendCommand(new BatchPixelAlignResultCommand(report));
+        }
+
+        private function countSpriteRefsSlice():void
+        {
+            var budget:int = 400;
+            while (budget > 0 && _pixelAlignDictPos < _pixelAlignDicts.length)
+            {
+                if (!_pixelAlignKeys)
+                {
+                    _pixelAlignKeys = [];
+                    var dict:Dictionary = _pixelAlignDicts[_pixelAlignDictPos];
+                    for (var key:* in dict)
+                        _pixelAlignKeys.push(key);
+                    _pixelAlignKeyPos = 0;
+                }
+                var list:Dictionary = _pixelAlignDicts[_pixelAlignDictPos];
+                while (budget > 0 && _pixelAlignKeyPos < _pixelAlignKeys.length)
+                {
+                    var thing:ThingType = list[_pixelAlignKeys[_pixelAlignKeyPos]] as ThingType;
+                    _pixelAlignKeyPos++;
+                    budget--;
+                    countThingSprites(thing);
+                }
+                if (_pixelAlignKeyPos >= _pixelAlignKeys.length)
+                {
+                    _pixelAlignKeys = null;
+                    _pixelAlignDictPos++;
+                }
+            }
+        }
+
+        private function countThingSprites(thing:ThingType):void
+        {
+            if (!thing || !thing.frameGroups)
+                return;
+            for (var g:uint = FrameGroupType.DEFAULT; g <= FrameGroupType.WALKING; g++)
+            {
+                var frameGroup:FrameGroup = thing.getFrameGroup(g);
+                if (!frameGroup || !frameGroup.spriteIndex)
+                    continue;
+                var length:uint = frameGroup.spriteIndex.length;
+                for (var i:uint = 0; i < length; i++)
+                {
+                    var spriteId:uint = frameGroup.spriteIndex[i];
+                    if (spriteId == 0)
+                        continue;
+                    _pixelAlignCounts[spriteId] = uint(_pixelAlignCounts[spriteId]) + 1;
+                }
+            }
+        }
+
+        private function uniqueThingDictionaries():Array
+        {
+            var unique:Array = [];
+            var seen:Dictionary = new Dictionary();
+            _things.forEachCategoryDictionary(function(category:String, dict:Dictionary):void
+            {
+                if (dict && !seen[dict])
+                {
+                    seen[dict] = true;
+                    unique.push(dict);
+                }
+            });
+            return unique;
+        }
+
+        private function collectCategoryIds(category:String):Vector.<uint>
+        {
+            var ids:Vector.<uint> = new Vector.<uint>();
+            var dict:Dictionary = _things.getCategoryDictionary(category);
+            if (!dict)
+                return ids;
+            for (var key:* in dict)
+            {
+                var thing:ThingType = dict[key] as ThingType;
+                if (thing)
+                    ids.push(thing.id);
+            }
+            ids.sort(Array.NUMERIC);
+            return ids;
+        }
+
+        private function copyIds(ids:Vector.<uint>):Vector.<uint>
+        {
+            var copy:Vector.<uint> = new Vector.<uint>();
+            if (!ids)
+                return copy;
+            var seen:Dictionary = new Dictionary();
+            for (var i:uint = 0; i < ids.length; i++)
+            {
+                var id:uint = ids[i];
+                if (seen[id])
+                    continue;
+                seen[id] = true;
+                copy.push(id);
+            }
+            return copy;
         }
     }
 }

@@ -955,6 +955,18 @@ THE SOFTWARE.
                     selectSprite();
             }
             
+            protected function pixelAlignFromFind(event:ThingListEvent):void
+            {
+                if (!m_application || !("startPixelAlignBatch" in m_application))
+                    return;
+                var mode:uint = otlib.things.PixelAligner.CENTER;
+                if (event.type == ThingListEvent.PIXEL_ALIGN_FLOOR)
+                    mode = otlib.things.PixelAligner.FLOOR;
+                else if (event.type == ThingListEvent.PIXEL_ALIGN_BOTH)
+                    mode = otlib.things.PixelAligner.CENTER_THEN_FLOOR;
+                m_application["startPixelAlignBatch"](thingsList, mode, getCurrentCategory());
+            }
+
             protected function bulkEditHandler(event:ThingListEvent):void
             {
                 var selectedIds:Vector.<uint> = thingsList.selectedIds;
@@ -1486,6 +1498,9 @@ THE SOFTWARE.
                     copyPatterns="copyPatternsHandler(event)"
                     pastePatterns="pastePatternsHandler(event)"
                     bulkEdit="bulkEditHandler(event)"
+                    pixelAlignCenter="pixelAlignFromFind(event)"
+                    pixelAlignFloor="pixelAlignFromFind(event)"
+                    pixelAlignBoth="pixelAlignFromFind(event)"
                     replace="replaceThingHandler(event)"/>
             </nail:GroupBox>
         </s:NavigatorContent>

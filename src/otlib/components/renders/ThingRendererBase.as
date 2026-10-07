@@ -67,6 +67,22 @@ package otlib.components.renders
             var bulkEditMenu:ContextMenuItem = new ContextMenuItem(resource.getString("strings", "bulkEdit"));
             bulkEditMenu.data = ThingListEvent.BULK_EDIT;
 
+            var selectCategoryMenu:ContextMenuItem = new ContextMenuItem(
+                    captionOr(resource, "selectWholeCategory", "Select whole category"), true);
+            selectCategoryMenu.data = ThingListEvent.SELECT_WHOLE_CATEGORY;
+
+            var centerBatchMenu:ContextMenuItem = new ContextMenuItem(
+                    captionOr(resource, "pixelAlignCenterBatch", "Center | (batch)"));
+            centerBatchMenu.data = ThingListEvent.PIXEL_ALIGN_CENTER;
+
+            var floorBatchMenu:ContextMenuItem = new ContextMenuItem(
+                    captionOr(resource, "pixelAlignFloorBatch", "Floor (batch)"));
+            floorBatchMenu.data = ThingListEvent.PIXEL_ALIGN_FLOOR;
+
+            var bothBatchMenu:ContextMenuItem = new ContextMenuItem(
+                    captionOr(resource, "pixelAlignBothBatch", "Center + Floor (batch)"));
+            bothBatchMenu.data = ThingListEvent.PIXEL_ALIGN_BOTH;
+
             var changeCategoryMenu:ContextMenuItem = new ContextMenuItem(resource.getString("strings", "changeCategory"));
             changeCategoryMenu.data = ThingListEvent.CHANGE_CATEGORY;
 
@@ -130,7 +146,9 @@ package otlib.components.renders
 
             var menu:ContextMenu = new ContextMenu();
             menu.customItems = [
-                    replaceMenu, exportMenu, editMenu, duplicateMenu, bulkEditMenu, changeCategoryMenu,
+                    replaceMenu, exportMenu, editMenu, duplicateMenu, bulkEditMenu,
+                    selectCategoryMenu, centerBatchMenu, floorBatchMenu, bothBatchMenu,
+                    changeCategoryMenu,
                     copyObjectMenu, pasteObjectMenu,
                     copyPatternsMenu, pastePatternsMenu,
                     copyPropertiesMenu, pastePropertiesMenu,
@@ -154,6 +172,19 @@ package otlib.components.renders
                     return menuItem;
             }
             return null;
+        }
+
+        public static function setMenuItemCaption(menu:ContextMenu, data:String, caption:String):void
+        {
+            var item:ContextMenuItem = findMenuItemByData(menu, data) as ContextMenuItem;
+            if (item && caption)
+                item.caption = caption;
+        }
+
+        private static function captionOr(resource:IResourceManager, key:String, fallback:String):String
+        {
+            var caption:String = resource.getString("strings", key);
+            return caption ? caption : fallback;
         }
 
         public static function setMenuItemEnabled(menu:ContextMenu, data:String, enabled:Boolean):void
