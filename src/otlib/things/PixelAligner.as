@@ -80,7 +80,7 @@ package otlib.things
                 transparent:Boolean, tiles:IPixelTileStore, shiftFor:Function):PixelAlignResult
         {
             var result:PixelAlignResult = new PixelAlignResult();
-            if (!frameGroupAt || !tiles || groupCount == 0)
+            if (frameGroupAt == null || tiles == null || groupCount == 0)
                 return result;
 
             var emptyColor:uint = transparent ? 0x00FF00FF : 0xFFFF00FF;
