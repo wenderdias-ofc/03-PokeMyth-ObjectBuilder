@@ -163,6 +163,8 @@ THE SOFTWARE.
             import ob.commands.things.BatchPixelAlignCommand;
             import ob.commands.things.BatchPixelAlignResultCommand;
             import ob.commands.things.CancelBatchPixelAlignCommand;
+            import ob.commands.things.CancelDetectMigratedCommand;
+            import ob.commands.things.DetectMigratedResultCommand;
             import ob.commands.things.BulkUpdateThingsCommand;
             import ob.commands.things.PasteThingDataCommand;
             import ob.commands.things.CreateServerItemCommand;
@@ -220,6 +222,7 @@ THE SOFTWARE.
             import ob.components.SwapWithIdWindow;
             import ob.components.BatchSwapWithIdWindow;
             import ob.components.PixelAlignBatchWindow;
+            import ob.components.DetectMigratedWindow;
             import otlib.components.QuantityPromptWindow;
             import otlib.core.IVersionStorage;
             import otlib.core.ClientVersion;
@@ -309,6 +312,7 @@ THE SOFTWARE.
             private var _showPanelChanged:Boolean;
             private var _progressWidget:ProgressWidget;
             private var _pixelAlignWindow:PixelAlignBatchWindow;
+            private var _detectMigratedWindow:DetectMigratedWindow;
             private var _pixelAlignBackupSkip:Boolean;
             private var _pixelAlignPendingMode:uint;
             private var _pixelAlignPendingList:ThingList;
@@ -1056,7 +1060,38 @@ THE SOFTWARE.
             {
                 if (!_dualMode || !dualModeView)
                     return;
-                sendCommand(new DetectMigratedCommand());
+                if (_detectMigratedWindow)
+                    return;
+
+                _detectMigratedWindow = new DetectMigratedWindow();
+                _detectMigratedWindow.addEventListener("detectMigratedStart", detectMigratedStartHandler);
+                _detectMigratedWindow.addEventListener("detectMigratedCancel", detectMigratedCancelHandler);
+                _detectMigratedWindow.addEventListener(Event.CLOSE, detectMigratedWindowClosed);
+                _detectMigratedWindow.open(this);
+            }
+
+            private function detectMigratedStartHandler(event:Event):void
+            {
+                sendCommand(new DetectMigratedCommand(_detectMigratedWindow.includeRealigned));
+            }
+
+            private function detectMigratedCancelHandler(event:Event):void
+            {
+                if (_detectMigratedWindow && _detectMigratedWindow.running)
+                    sendCommand(new CancelDetectMigratedCommand());
+            }
+
+            private function detectMigratedWindowClosed(event:Event):void
+            {
+                _detectMigratedWindow = null;
+            }
+
+            private function detectMigratedResultCallback(summary:String):void
+            {
+                if (_detectMigratedWindow)
+                    _detectMigratedWindow.showSummary(summary);
+                else
+                    appendLog(summary, Log.INFO);
             }
 
             private function dualUnmarkMigratedHandler(event:Event):void
@@ -1839,6 +1874,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
                 _communicator.registerCallback(BatchPixelAlignResultCommand, batchPixelAlignResultCallback);
+                _communicator.registerCallback(DetectMigratedResultCommand, detectMigratedResultCallback);
                 _communicator.registerCallback(SetSpriteListCommand, setSpriteListCallback);
                 _communicator.registerCallback(NeedToReloadCommand, needToReloadCallback);
                 _communicator.registerCallback(SetSpriteCandidatesCommand, setSpriteCandidatesCallback);
@@ -2737,6 +2773,13 @@ THE SOFTWARE.
                 {
                     if (_pixelAlignWindow)
                         _pixelAlignWindow.setProgress(loaded, total, label);
+                    return;
+                }
+
+                if (id == ProgressBarID.DETECT_MIGRATED)
+                {
+                    if (_detectMigratedWindow)
+                        _detectMigratedWindow.setProgress(loaded, total, label);
                     return;
                 }
             

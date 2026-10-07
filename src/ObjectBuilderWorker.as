@@ -52,6 +52,7 @@ package
     import nail.utils.VectorUtils;
     import nail.utils.isNullOrEmpty;
 
+    import flash.utils.getTimer;
     import flash.utils.setTimeout;
 
     import nail.utils.FileQueueHelper;
@@ -117,10 +118,12 @@ package
     import ob.commands.things.UnmarkMigratedCommand;
     import ob.commands.things.ClearMigratedCommand;
     import ob.commands.things.DetectMigratedCommand;
+    import ob.commands.things.CancelDetectMigratedCommand;
+    import ob.commands.things.DetectMigratedResultCommand;
     import ob.commands.things.SetRefShowMigratedCommand;
     import ob.utils.ClientSideFingerprint;
+    import ob.utils.MigratedDetector;
     import ob.utils.MigratedHideStore;
-    import ob.utils.ThingSpriteSignature;
     import ob.commands.things.SetRefThingDataCommand;
     import ob.commands.things.SetRefThingListCommand;
     import ob.commands.things.PasteThingDataCommand;
@@ -266,10 +269,12 @@ package
         private var _pixelAlignKeys:Array;
         private var _pixelAlignKeyPos:int;
         private var _otbSwapUndo:Array;
+        private var _detector:MigratedDetector;
 
         /** Safe page size for sprite list payloads (full pixels per ID over MessageChannel). */
         private static const MAX_SPRITE_LIST_AMOUNT:uint = 500;
         private static const DEFAULT_SPRITE_LIST_AMOUNT:uint = 100;
+        private static const DETECT_MIGRATED_STEP_MS:int = 100;
 
         // Reusable render buffer to avoid BitmapData allocation churn
         private static var _renderBuffer:BitmapData;
@@ -442,6 +447,7 @@ package
             _communicator.registerCallback(UnmarkMigratedCommand, unmarkMigratedCallback);
             _communicator.registerCallback(ClearMigratedCommand, clearMigratedCallback);
             _communicator.registerCallback(DetectMigratedCommand, detectMigratedCallback);
+            _communicator.registerCallback(CancelDetectMigratedCommand, cancelDetectMigratedCallback);
             _communicator.registerCallback(SetRefShowMigratedCommand, setRefShowMigratedCallback);
             _communicator.registerCallback(MigrateNewCommand, migrateNewCallback);
             _communicator.registerCallback(RemoveThingCommand, removeThingsCallback);
@@ -4998,11 +5004,17 @@ package
             refreshRefThingListAfterMigrate(category, ids.length > 0 ? uint(ids[0]) : 0);
         }
 
-        private function detectMigratedCallback():void
+        private function detectMigratedCallback(includeRealigned:Boolean):void
         {
+            if (_detector)
+            {
+                sendCommand(new DetectMigratedResultCommand(Resources.getString("detectMigratedBusy")));
+                return;
+            }
+
             if (!referenceLoaded || !clientLoaded)
             {
-                Log.error(Resources.getString("detectMigratedNeedDual"));
+                sendCommand(new DetectMigratedResultCommand(Resources.getString("detectMigratedNeedDual")));
                 return;
             }
 
@@ -5010,143 +5022,95 @@ package
             var store:MigratedHideStore = MigratedHideStore.getInstance();
             if (store.readOnly)
             {
-                Log.error(Resources.getString("migratedHideUnreadable", store.filePath, store.loadError));
+                sendCommand(new DetectMigratedResultCommand(
+                        Resources.getString("migratedHideUnreadable", store.filePath, store.loadError)));
                 return;
             }
             if (!store.isBound)
             {
-                Log.error(Resources.getString("detectMigratedNeedDual"));
+                sendCommand(new DetectMigratedResultCommand(Resources.getString("detectMigratedNeedDual")));
                 return;
             }
 
-            var categories:Vector.<String> = sharedDualCategories();
-            var total:uint = 0;
-            var c:uint;
-            for (c = 0; c < categories.length; c++)
-                total += _refThings.countThings(categories[c]) + _things.countThings(categories[c]);
-            if (total == 0)
-                total = 1;
+            _detector = new MigratedDetector(_refThings, _refSprites, _refVersion.value,
+                    _things, _sprites, _version.value, store, includeRealigned);
+            sendDetectMigratedProgress();
+            setTimeout(detectMigratedStep, 1);
+        }
 
-            var processed:uint = 0;
-            var markedTotal:uint = 0;
-            var details:Array = [];
-            sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, 0, total,
-                    Resources.getString("detectMigratedProgress")));
+        private function cancelDetectMigratedCallback():void
+        {
+            if (_detector)
+                _detector.cancelled = true;
+        }
+
+        private function detectMigratedStep():void
+        {
+            if (!_detector)
+                return;
+
+            if (_detector.cancelled)
+            {
+                finishDetectMigrated(null);
+                return;
+            }
 
             try
             {
-                for (c = 0; c < categories.length; c++)
-                {
-                    var category:String = categories[c];
-                    var index:Object = {};
-                    processed = indexThingSignatures(_things, _sprites, category, index, processed, total);
-                    var ids:Array = [];
-                    processed = collectMatchingRefIds(_refThings, _refSprites, category, index, ids, processed, total);
-                    var added:uint = store.markMany(category, ids);
-                    if (added > 0)
-                    {
-                        markedTotal += added;
-                        var label:String = Resources.getString(category);
-                        if (!label)
-                            label = category;
-                        details.push(label + ": " + added);
-                    }
-                }
+                _detector.step(getTimer() + DETECT_MIGRATED_STEP_MS);
             }
             catch (error:Error)
             {
-                Log.error("Detect migrated failed: " + error.message);
+                finishDetectMigrated("Detect migrated failed: " + error.message);
+                return;
             }
 
-            sendCommand(new HideProgressBarCommand(ProgressBarID.DEFAULT));
-
-            if (markedTotal > 0)
+            if (_detector.done || _detector.cancelled)
             {
-                Log.info(Resources.getString("detectMigratedDone", markedTotal, details.join(", ")));
-                var cat:String = _refThingListCategory;
-                if (!cat)
-                    cat = ThingCategory.ITEM;
-                refreshRefThingListAfterMigrate(cat, 0);
+                finishDetectMigrated(null);
+                return;
             }
-            else
+
+            sendDetectMigratedProgress();
+            setTimeout(detectMigratedStep, 1);
+        }
+
+        private function sendDetectMigratedProgress():void
+        {
+            sendCommand(new ProgressCommand(ProgressBarID.DETECT_MIGRATED,
+                    _detector.processed, _detector.total, _detector.progressLabel));
+        }
+
+        private function finishDetectMigrated(error:String):void
+        {
+            var detector:MigratedDetector = _detector;
+            _detector = null;
+
+            var store:MigratedHideStore = MigratedHideStore.getInstance();
+            var added:uint = 0;
+            if (detector.matchCount > 0)
             {
+                if (referenceLoaded && clientLoaded && store.isBound && detector.usesSources(_refThings, _things))
+                    added = detector.commit();
+                else if (!error)
+                    error = Resources.getString("detectMigratedSourcesChanged");
+            }
+
+            var summary:String = detector.summary(added, error);
+            if (added > 0)
+                Log.info(Resources.getString("detectMigratedDone", added, detector.categoryDetails()));
+            else if (!error && !detector.cancelled)
                 Log.info(Resources.getString("detectMigratedNone"));
-            }
-        }
+            detector.dispose();
 
-        private function sharedDualCategories():Vector.<String>
-        {
-            var result:Vector.<String> = new Vector.<String>();
-            if (!_refVersion || !_version)
-                return result;
-
-            var refCats:Vector.<String> = ThingCategory.getCategoriesForVersion(_refVersion.value);
-            var destCats:Vector.<String> = ThingCategory.getCategoriesForVersion(_version.value);
-            var destSet:Object = {};
-            var i:uint;
-            for (i = 0; i < destCats.length; i++)
-                destSet[destCats[i]] = true;
-            for (i = 0; i < refCats.length; i++)
+            if (added > 0)
             {
-                if (destSet[refCats[i]])
-                    result.push(refCats[i]);
+                var category:String = _refThingListCategory;
+                if (!category)
+                    category = ThingCategory.ITEM;
+                refreshRefThingListAfterMigrate(category, 0);
             }
-            return result;
-        }
-
-        private function indexThingSignatures(things:ThingTypeStorage,
-                sprites:SpriteStorage,
-                category:String,
-                index:Object,
-                processed:uint,
-                total:uint):uint
-        {
-            var first:uint = things.getMinId(category);
-            var last:uint = things.getMaxId(category);
-            for (var id:uint = first; id <= last; id++)
-            {
-                var thing:ThingType = things.getThingType(id, category);
-                if (!thing)
-                    continue;
-                processed++;
-                if ((processed % 25) == 0)
-                {
-                    sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, processed, total,
-                            Resources.getString("detectMigratedProgress")));
-                }
-                var key:String = ThingSpriteSignature.contentKey(thing, sprites);
-                if (key)
-                    index[key] = true;
-            }
-            return processed;
-        }
-
-        private function collectMatchingRefIds(things:ThingTypeStorage,
-                sprites:SpriteStorage,
-                category:String,
-                index:Object,
-                ids:Array,
-                processed:uint,
-                total:uint):uint
-        {
-            var first:uint = things.getMinId(category);
-            var last:uint = things.getMaxId(category);
-            for (var id:uint = first; id <= last; id++)
-            {
-                var thing:ThingType = things.getThingType(id, category);
-                if (!thing)
-                    continue;
-                processed++;
-                if ((processed % 25) == 0)
-                {
-                    sendCommand(new ProgressCommand(ProgressBarID.DEFAULT, processed, total,
-                            Resources.getString("detectMigratedProgress")));
-                }
-                var key:String = ThingSpriteSignature.contentKey(thing, sprites);
-                if (key && index[key] === true)
-                    ids.push(id);
-            }
-            return processed;
+            sendCommand(new DetectMigratedResultCommand(summary));
         }
 
         private function clearMigratedCallback():void
