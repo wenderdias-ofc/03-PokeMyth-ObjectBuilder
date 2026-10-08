@@ -170,7 +170,7 @@ package otlib.components.renders
             _imageBackground.top = 2;
             _imageBackground.width = _iconSize + IMAGE_BG_PADDING;
             _imageBackground.height = _iconSize + IMAGE_BG_PADDING;
-            _imageBackground.fill = new SolidColor(COLOR_IMAGE_BG);
+            _imageBackground.fill = new SolidColor(COLOR_IMAGE_BG, 0);
             _imageBackground.stroke = new SolidColorStroke(COLOR_BORDER);
             addElement(_imageBackground);
 
@@ -244,6 +244,7 @@ package otlib.components.renders
             if (_fill && _fill.fill is SolidColor)
             {
                 SolidColor(_fill.fill).color = color;
+                SolidColor(_fill.fill).alpha = color == COLOR_NORMAL ? 0 : 1;
             }
             if (_border && _border.stroke is SolidColorStroke)
             {

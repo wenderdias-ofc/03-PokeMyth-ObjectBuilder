@@ -37,6 +37,7 @@ public final class FAIcons
         _map["folder"] = 0xF07B;
         _map["folder-open"] = 0xF07C;
         _map["chevron-right"] = 0xF054;
+        _map["chevron-up"] = 0xF077;
         _map["chevron-down"] = 0xF078;
         _map["magnifying-glass"] = 0xF002;
         _map["filter"] = 0xF0B0;

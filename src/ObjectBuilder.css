@@ -95,7 +95,7 @@
     fontStyle: normal;
     embedAsCFF: true;
     advancedAntiAliasing: true;
-    unicodeRange: U+E196, U+F002, U+F00A, U+F00D, U+F013, U+F03A, U+F03E, U+F054, U+F058, U+F067, U+F068, U+F078, U+F07B, U+F07C, U+F0B0, U+F0C7, U+F1B2, U+F1DE, U+F1F8, U+F2D0, U+F2D2, U+F2EA;
+    unicodeRange: U+E196, U+F002, U+F00A, U+F00D, U+F013, U+F03A, U+F03E, U+F054, U+F058, U+F067, U+F068, U+F077, U+F078, U+F07B, U+F07C, U+F0B0, U+F0C7, U+F1B2, U+F1DE, U+F1F8, U+F2D0, U+F2D2, U+F2EA;
 }
 
 global {
@@ -109,7 +109,7 @@ global {
     symbolColor: #F5C518;
     focusColor: #F5C518;
     errorColor: #E5484D;
-    disabledColor: #5A5A62;
+    disabledColor: #8E8E96;
     fontFamily: Inter;
     fontSize: 12;
     modal-transparency-blur: 0;
@@ -336,7 +336,7 @@ mg|GroupCheckBox {
     borderColor: #2A2A2F;
     shadowColor: #141416;
     color: #E8E8EA;
-    skinClass: ClassReference("com.mignari.skins.GroupSwitchSkin");
+    skinClass: ClassReference("ob.skins.ObGroupCheckBoxSkin");
 }
 
 nail|TabNavigator {

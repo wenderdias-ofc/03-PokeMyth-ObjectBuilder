@@ -64,7 +64,7 @@ package otlib.components.renders
             _imageBackground.top = 4;
             _imageBackground.width = 32;
             _imageBackground.height = 32;
-            _imageBackground.fill = new SolidColor(COLOR_IMAGE_BG);
+            _imageBackground.fill = new SolidColor(COLOR_IMAGE_BG, 0);
             addElement(_imageBackground);
 
             _imageDisplay = new BitmapImage();
@@ -140,7 +140,10 @@ package otlib.components.renders
                 color = COLOR_HOVERED;
 
             if (_fill && _fill.fill is SolidColor)
+            {
                 SolidColor(_fill.fill).color = color;
+                SolidColor(_fill.fill).alpha = color == COLOR_NORMAL ? 0 : 1;
+            }
             if (_border && _border.stroke is SolidColorStroke)
             {
                 var stroke:SolidColorStroke = SolidColorStroke(_border.stroke);

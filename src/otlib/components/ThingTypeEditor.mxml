@@ -3054,42 +3054,34 @@ THE SOFTWARE.
                                 <otlib:DirectionButton id="topLeftButton"
                                     direction="{Direction.NORTHWEST}"
                                     toolTip="@Resource(key='northwest', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_top_left.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="topCenterButton"
                                     direction="{Direction.NORTH}"
                                     toolTip="@Resource(key='north', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_up.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="topRightButton"
                                     direction="{Direction.NORTHEAST}"
                                     toolTip="@Resource(key='northeast', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_top_right.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="middleRightButton"
                                     direction="{Direction.EAST}"
                                     toolTip="@Resource(key='east', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_right.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomRightButton"
                                     direction="{Direction.SOUTHEAST}"
                                     toolTip="@Resource(key='southeast', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_bottom_right.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomCenterButton"
                                     direction="{Direction.SOUTH}"
                                     toolTip="@Resource(key='south', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_down.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomLeftButton"
                                     direction="{Direction.SOUTHWEST}"
                                     toolTip="@Resource(key='southwest', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_bottom_left.png')"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="middleLeftButton"
                                     direction="{Direction.WEST}"
                                     toolTip="@Resource(key='west', bundle='strings')"
-                                    icon="@Embed('/../assets/icons/arrow_left.png')"
                                     click="directionButtonClickHandler(event)"/>
                             </s:HGroup>
 
@@ -3175,32 +3167,47 @@ THE SOFTWARE.
 
                             <!-- Pixel shift buttons — bound to spriteViewContainer position -->
                             <s:Button width="22" height="22"
-                                skinClass="otlib.components.skins.DirectionButtonSkin"
-                                icon="@Embed('/../assets/icons/arrow_up.png')"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF077;"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 toolTip="Shift pixels up"
                                 x="{spriteViewContainer.x + (spriteViewContainer.width * _zoom) / 2 - 11}"
                                 y="{spriteViewContainer.y - 24}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, -1)"/>
                             <s:Button width="22" height="22"
-                                skinClass="otlib.components.skins.DirectionButtonSkin"
-                                icon="@Embed('/../assets/icons/arrow_down.png')"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF077;"
+                                rotation="180"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 toolTip="Shift pixels down"
                                 x="{spriteViewContainer.x + (spriteViewContainer.width * _zoom) / 2 - 11}"
                                 y="{spriteViewContainer.y + spriteViewContainer.height * _zoom + 2}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, 1)"/>
                             <s:Button width="22" height="22"
-                                skinClass="otlib.components.skins.DirectionButtonSkin"
-                                icon="@Embed('/../assets/icons/arrow_left.png')"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF077;"
+                                rotation="270"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 toolTip="Shift pixels left"
                                 x="{spriteViewContainer.x - 24}"
                                 y="{spriteViewContainer.y + (spriteViewContainer.height * _zoom) / 2 - 11}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(-1, 0)"/>
                             <s:Button width="22" height="22"
-                                skinClass="otlib.components.skins.DirectionButtonSkin"
-                                icon="@Embed('/../assets/icons/arrow_right.png')"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF077;"
+                                rotation="90"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 toolTip="Shift pixels right"
                                 x="{spriteViewContainer.x + spriteViewContainer.width * _zoom + 2}"
                                 y="{spriteViewContainer.y + (spriteViewContainer.height * _zoom) / 2 - 11}"
@@ -3208,7 +3215,11 @@ THE SOFTWARE.
                                 click="shiftPixels(1, 0)"/>
                         </s:Group>
 
-                        <nail:ShadowLine width="100%"/>
+                        <s:Rect width="100%" height="1">
+                            <s:fill>
+                                <s:SolidColor color="0x2A2A2F" alpha="0.65"/>
+                            </s:fill>
+                        </s:Rect>
 
                         <s:Spacer height="5"/>
 
@@ -3238,9 +3249,13 @@ THE SOFTWARE.
 
                             <s:Button id="defaultDurations"
                                 toolTip="@Resource(key='defaultDurations', bundle='strings')"
-                                width="19"
-                                height="19"
-                                icon="{Assets.EDIT}"
+                                width="22"
+                                height="22"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF013;"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 click="setDefaultDurationsHandler(event)"/>
                         </s:HGroup>
 
@@ -3254,9 +3269,13 @@ THE SOFTWARE.
 
                             <s:Button id="forAllFrames"
                                 toolTip="@Resource(key='setForAllFrames', bundle='strings')"
-                                width="19"
-                                height="19"
-                                icon="{Assets.EDIT}"
+                                width="22"
+                                height="22"
+                                skinClass="ob.skins.ObIconButtonSkin"
+                                label="&#xF1DE;"
+                                fontFamily="FontAwesomePro"
+                                fontLookup="embeddedCFF"
+                                color="0x9A9AA2"
                                 click="setForAllFramesHandler(event)"/>
                         </s:HGroup>
 

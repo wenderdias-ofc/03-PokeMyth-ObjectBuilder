@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
              xmlns:s="library://ns.adobe.com/flex/spark"
-             minHeight="22" minWidth="40" alpha.disabled="0.5">
+             minHeight="22" minWidth="40" alpha.disabled="1">
 
     <fx:Metadata>
         [HostComponent("spark.components.NumericStepper")]

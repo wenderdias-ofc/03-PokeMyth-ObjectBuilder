@@ -1,84 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             xmlns:ob="ob.theme.*"
+             minWidth="22" minHeight="22"
+             alpha.disabled="0.72">
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
--->
-
-<s:SparkButtonSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
-    xmlns:s="library://ns.adobe.com/flex/spark"
-    xmlns:fb="http://ns.adobe.com/flashbuilder/2009"
-    minWidth="21"
-    minHeight="21"
-    alpha.disabledStates="0.5">
-
-    <!-- host component -->
     <fx:Metadata>
-        <![CDATA[
-            [HostComponent("spark.components.ToggleButton")]
-        ]]>
+        [HostComponent("spark.components.ToggleButton")]
     </fx:Metadata>
 
-    <!-- states -->
+    <fx:Script>
+        <![CDATA[
+            import otlib.components.DirectionButton;
+            import otlib.geom.Direction;
+
+            import ob.theme.Theme;
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+                if (!(hostComponent is DirectionButton) || !chevron)
+                    return;
+                var direction:Direction = DirectionButton(hostComponent).direction;
+                var rotation:Number = 0;
+                if (direction == Direction.EAST)
+                    rotation = 90;
+                else if (direction == Direction.SOUTH)
+                    rotation = 180;
+                else if (direction == Direction.WEST)
+                    rotation = 270;
+                else if (direction == Direction.NORTHEAST)
+                    rotation = 45;
+                else if (direction == Direction.SOUTHEAST)
+                    rotation = 135;
+                else if (direction == Direction.SOUTHWEST)
+                    rotation = 225;
+                else if (direction == Direction.NORTHWEST)
+                    rotation = 315;
+                chevron.rotation = rotation;
+            }
+
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
     <s:states>
         <s:State name="up"/>
-        <s:State name="over" stateGroups="overStates"/>
-        <s:State name="down" stateGroups="downStates"/>
-        <s:State name="disabled" stateGroups="disabledStates"/>
-        <s:State name="upAndSelected" stateGroups="selectedStates, selectedUpStates"/>
-        <s:State name="overAndSelected" stateGroups="overStates, selectedStates"/>
-        <s:State name="downAndSelected" stateGroups="downStates, selectedStates"/>
-        <s:State name="disabledAndSelected" stateGroups="selectedUpStates, disabledStates, selectedStates"/>
+        <s:State name="over"/>
+        <s:State name="down"/>
+        <s:State name="disabled"/>
+        <s:State name="upAndSelected" stateGroups="selectedStates"/>
+        <s:State name="overAndSelected" stateGroups="selectedStates"/>
+        <s:State name="downAndSelected" stateGroups="selectedStates"/>
+        <s:State name="disabledAndSelected" stateGroups="selectedStates"/>
     </s:states>
 
-    <!-- fill -->
-    <s:Rect left="1" right="1" top="1" bottom="1">
+    <s:Rect left="0" right="0" top="0" bottom="0" radiusX="4" radiusY="4">
         <s:fill>
-            <s:LinearGradient rotation="90">
-                <s:GradientEntry color="0x1E1E22"
-                    color.over="0x232328"
-                    color.down="0x101012"
-                    color.selectedStates="0x3A3214"
-                    alpha.up="0"/>
-                <s:GradientEntry color="0x1A1A1D"
-                    color.over="0x232328"
-                    color.down="0x101012"
-                    color.selectedStates="0x3A3214"
-                    alpha.up="0"/>
-            </s:LinearGradient>
+            <s:SolidColor color="{Theme.FIELD}"
+                          color.over="{Theme.HOVER}"
+                          color.down="{Theme.PRESSED}"
+                          color.upAndSelected="{Theme.ACCENT}"
+                          color.overAndSelected="{Theme.ACCENT_HOVER}"
+                          color.downAndSelected="{Theme.ACCENT_PRESSED}"
+                          color.disabledAndSelected="{Theme.FIELD}"/>
         </s:fill>
-    </s:Rect>
-
-    <!-- border -->
-    <s:Rect left="0" right="0" top="0" bottom="0" excludeFrom="up">
         <s:stroke>
-            <s:SolidColorStroke color="0x2A2A2F"/>
+            <s:SolidColorStroke color="{Theme.BORDER}" color.selectedStates="{Theme.ACCENT}" weight="1"/>
         </s:stroke>
     </s:Rect>
 
-    <!-- highlight -->
-    <s:Rect left="1" right="1" top="1" bottom="1" excludeFrom="up">
-        <s:stroke>
-            <s:LinearGradientStroke rotation="90" weight="1">
-                <s:GradientEntry color="0x2A2A2F" color.overAndSelected="0xF5C518" color.upAndSelected="0x3A3214" ratio="0"/>
-                <s:GradientEntry color="0x1E1E22" color.overAndSelected="0xC49B08" color.upAndSelected="0x3A3214" ratio="1"/>
-            </s:LinearGradientStroke>
-        </s:stroke>
-    </s:Rect>
-</s:SparkButtonSkin>
+    <ob:FAIcon id="chevron" icon="chevron-up" horizontalCenter="0" verticalCenter="0"
+               color="{Theme.TEXT_SECONDARY}" color.selectedStates="{Theme.ACCENT_TEXT}"/>
+
+    <s:Label id="labelDisplay" visible="false" includeInLayout="false"/>
+</s:SparkSkin>
