@@ -87,7 +87,7 @@ package otlib.components.renders
             bgGroupSpec.height = 36;
             bgGroupSpec.verticalCenter = 0;
             bgGroupSpec.left = 3;
-            bgGroupSpec.fill = new SolidColor(COLOR_IMAGE_BG);
+            bgGroupSpec.fill = new SolidColor(COLOR_IMAGE_BG, 0);
             bgGroupSpec.stroke = new SolidColorStroke(COLOR_BORDER);
             addElement(bgGroupSpec);
 
@@ -140,6 +140,7 @@ package otlib.components.renders
             if (_fill && _fill.fill is SolidColor)
             {
                 SolidColor(_fill.fill).color = color;
+                SolidColor(_fill.fill).alpha = color == COLOR_NORMAL ? 0 : 1;
             }
             if (_border && _border.stroke is SolidColorStroke)
             {

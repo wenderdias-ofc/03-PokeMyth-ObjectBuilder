@@ -98,7 +98,7 @@ package objectview.renders
             _bgRect = new Rect();
             _bgRect.left = 3;
             _bgRect.verticalCenter = 0;
-            _bgRect.fill = new SolidColor(COLOR_IMAGE_BG);
+            _bgRect.fill = new SolidColor(COLOR_IMAGE_BG, 0);
             addElement(_bgRect);
 
             this.addEventListener(MouseEvent.ROLL_OVER, rollOverHandler);
@@ -146,6 +146,7 @@ package objectview.renders
             if (_fill && _fill.fill is SolidColor)
             {
                 SolidColor(_fill.fill).color = color;
+                SolidColor(_fill.fill).alpha = color == COLOR_NORMAL ? 0 : 1;
             }
             if (_border && _border.stroke is SolidColorStroke)
             {

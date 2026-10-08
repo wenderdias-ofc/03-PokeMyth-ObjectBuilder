@@ -40,7 +40,7 @@ THE SOFTWARE.
 
     <s:Rect left="1" right="1" top="1" bottom="1">
         <s:fill>
-            <s:SolidColor color="0xDFDFDF"/>
+            <s:SolidColor color="0x1E1E22"/>
         </s:fill>
     </s:Rect>
 
@@ -52,7 +52,7 @@ THE SOFTWARE.
 
     <s:Rect left="0" right="0" top="0" bottom="0">
         <s:stroke>
-            <s:SolidColorStroke color="0x272727"/>
+            <s:SolidColorStroke color="0x2A2A2F"/>
         </s:stroke>
     </s:Rect>
 
