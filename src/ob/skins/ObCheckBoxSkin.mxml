@@ -27,12 +27,12 @@
 
     <s:states>
         <s:State name="up"/>
-        <s:State name="over" stateGroups="overStates"/>
-        <s:State name="down" stateGroups="downStates"/>
+        <s:State name="over"/>
+        <s:State name="down"/>
         <s:State name="disabled" stateGroups="disabledStates"/>
         <s:State name="upAndSelected" stateGroups="selectedStates"/>
-        <s:State name="overAndSelected" stateGroups="overStates, selectedStates"/>
-        <s:State name="downAndSelected" stateGroups="downStates, selectedStates"/>
+        <s:State name="overAndSelected" stateGroups="selectedStates"/>
+        <s:State name="downAndSelected" stateGroups="selectedStates"/>
         <s:State name="disabledAndSelected" stateGroups="disabledStates, selectedStates"/>
     </s:states>
 
@@ -40,9 +40,11 @@
         <s:Rect width="32" height="18" radiusX="9" radiusY="9">
             <s:fill>
                 <s:SolidColor color="{Theme.BORDER}"
-                              color.overStates="{Theme.HOVER}"
-                              color.selectedStates="{Theme.ACCENT}"
-                              color.downAndSelected="{Theme.ACCENT_PRESSED}"/>
+                              color.over="{Theme.HOVER}"
+                              color.upAndSelected="{Theme.ACCENT}"
+                              color.overAndSelected="{Theme.ACCENT}"
+                              color.downAndSelected="{Theme.ACCENT_PRESSED}"
+                              color.disabledAndSelected="{Theme.ACCENT}"/>
             </s:fill>
         </s:Rect>
         <s:Ellipse width="14" height="14" top="2" left="2" left.selectedStates="16">
