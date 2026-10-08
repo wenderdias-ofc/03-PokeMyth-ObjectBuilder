@@ -4,7 +4,7 @@
     xmlns:mx="library://ns.adobe.com/flex/mx">
 
     <s:Rect left="0" right="0" top="0" bottom="0">
-        <s:stroke><s:SolidColorStroke color="0x272727"/></s:stroke>
+        <s:stroke><s:SolidColorStroke color="0x2A2A2F"/></s:stroke>
         <s:fill><s:SolidColor color="0x333333" alpha="0.1"/></s:fill>
     </s:Rect>
 

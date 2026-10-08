@@ -553,14 +553,14 @@ THE SOFTWARE.
         <!-- highlight -->
         <s:Rect left="-1" right="-1" top="1" bottom="0">
             <s:stroke>
-                <s:SolidColorStroke color="0x636363"/>
+                <s:SolidColorStroke color="0x1E1E22"/>
             </s:stroke>
         </s:Rect>
 
         <!-- border -->
         <s:Rect left="-1" right="-1" top="0" bottom="0">
             <s:stroke>
-                <s:SolidColorStroke color="0x272727"/>
+                <s:SolidColorStroke color="0x2A2A2F"/>
             </s:stroke>
         </s:Rect>
 

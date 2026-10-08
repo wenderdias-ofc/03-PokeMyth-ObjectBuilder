@@ -692,7 +692,7 @@ THE SOFTWARE.
                     previewStroke.color = 0xFF4444;
                     setTimeout(function():void {
                         if (previewStroke)
-                            previewStroke.color = _editPixelsMode ? 0x6CACEC : 0x636363;
+                            previewStroke.color = _editPixelsMode ? 0xF5C518 : 0x1E1E22;
                     }, 200);
                 }
             }
@@ -1494,7 +1494,7 @@ THE SOFTWARE.
                     var bgRect:Rect = new Rect();
                     bgRect.width = frameW;
                     bgRect.height = frameH;
-                    bgRect.fill = new SolidColor(0x636363);
+                    bgRect.fill = new SolidColor(0x1E1E22);
                     frameGrp.addElement(bgRect);
 
                     // Compose frame bitmap
@@ -1566,7 +1566,7 @@ THE SOFTWARE.
                     {
                         var borderColor:uint;
                         if (isCurrent)
-                            borderColor = _editPixelsMode ? 0x6CACEC : 0x00FF00;
+                            borderColor = _editPixelsMode ? 0xF5C518 : 0x00FF00;
                         else
                             borderColor = 0xFFAA00;
                         var selRect:Rect = new Rect();
@@ -1702,7 +1702,7 @@ THE SOFTWARE.
                         var mdBgRect:Rect = new Rect();
                         mdBgRect.width = frameW;
                         mdBgRect.height = frameH;
-                        mdBgRect.fill = new SolidColor(0x636363);
+                        mdBgRect.fill = new SolidColor(0x1E1E22);
                         mdFrameGrp.addElement(mdBgRect);
 
                         var img:Image = new Image();
@@ -1740,7 +1740,7 @@ THE SOFTWARE.
                         {
                             var mdBorderColor:uint;
                             if (mdIsCurrent)
-                                mdBorderColor = _editPixelsMode ? 0x6CACEC : 0x00FF00;
+                                mdBorderColor = _editPixelsMode ? 0xF5C518 : 0x00FF00;
                             else
                                 mdBorderColor = 0xFFAA00;
                             var mdSelRect:Rect = new Rect();
@@ -1863,7 +1863,7 @@ THE SOFTWARE.
                             {
                                 var borderColor:uint;
                                 if (isSelected)
-                                    borderColor = _editPixelsMode ? 0x6CACEC : 0x00FF00;
+                                    borderColor = _editPixelsMode ? 0xF5C518 : 0x00FF00;
                                 else
                                     borderColor = 0xFFAA00; // Orange for multi-select
                                 var bgEl:Object = grp.numElements > 0 ? grp.getElementAt(0) : null;
@@ -3146,11 +3146,11 @@ THE SOFTWARE.
                                     height="{bitmapView.height}"
                                     visible="{bitmapView.visible}">
                                     <s:fill>
-                                        <s:SolidColor color="0x636363"/>
+                                        <s:SolidColor color="0x1E1E22"/>
                                     </s:fill>
                                     <s:stroke>
                                         <s:SolidColorStroke id="previewStroke"
-                                            color="{_editPixelsMode ? 0x6CACEC : 0x636363}"
+                                            color="{_editPixelsMode ? 0xF5C518 : 0x1E1E22}"
                                             weight="{_editPixelsMode ? 2 : 0}"/>
                                     </s:stroke>
                                 </s:Rect>

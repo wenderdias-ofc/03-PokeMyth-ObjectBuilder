@@ -34,7 +34,6 @@ THE SOFTWARE.
 
     <fx:Script>
         <![CDATA[
-            import com.mignari.skins.PixeledBorderContainerSkin;
             import com.mignari.utils.DialogDetail;
             
             import mx.events.FlexEvent;
@@ -601,7 +600,7 @@ THE SOFTWARE.
             </mg:layout>
 
             <s:Label text="@Resource(key='newVersion', bundle='strings')"/>
-            <s:Label text="3.33" color="0x9AC9F8" fontWeight="bold"/>
+            <s:Label text="3.33" color="0xE8E8EA" fontWeight="bold"/>
         </mg:GroupBox>
 
         <!-- settings grid -->
@@ -613,7 +612,7 @@ THE SOFTWARE.
 
             <s:VGroup id="attributeServerGroup" gap="2" width="100%" visible="false" includeInLayout="false">
                 <s:Label text="@Resource(key='attributeServer', bundle='strings')"/>
-                <s:Label text="pms 3.33" color="0x9AC9F8"/>
+                <s:Label text="pms 3.33" color="0xE8E8EA"/>
             </s:VGroup>
         </mg:GroupBox>
 
@@ -642,7 +641,7 @@ THE SOFTWARE.
         </mg:GroupBox>
     </s:VGroup>
 
-    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+    <s:BorderContainer width="100%">
         <s:layout>
             <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
         </s:layout>

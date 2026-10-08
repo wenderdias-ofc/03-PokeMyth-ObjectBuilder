@@ -915,7 +915,7 @@
             <s:HGroup gap="24" verticalAlign="top">
                 <s:VGroup gap="6" horizontalAlign="center">
                     <s:Label text="@Resource(key='serverItemCurrentSprite', bundle='strings')" fontWeight="bold"/>
-                    <s:BorderContainer width="112" height="112" backgroundColor="0x636363" borderColor="0x272727">
+                    <s:BorderContainer width="112" height="112" backgroundColor="0x1E1E22" borderColor="0x2A2A2F">
                         <s:BitmapImage id="currentSpriteImage" width="96" height="96"
                             horizontalCenter="0" verticalCenter="0" smooth="true"/>
                     </s:BorderContainer>

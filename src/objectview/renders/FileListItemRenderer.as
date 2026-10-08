@@ -56,11 +56,11 @@ package objectview.renders
 
         private var _hovered:Boolean = false;
 
-        private static const COLOR_NORMAL:uint = 0x535353;
-        private static const COLOR_HOVERED:uint = 0x3385B2;
-        private static const COLOR_SELECTED:uint = 0x156692;
+        private static const COLOR_NORMAL:uint = 0x1E1E22;
+        private static const COLOR_HOVERED:uint = 0x232328;
+        private static const COLOR_SELECTED:uint = 0x3A3214;
 
-        private static const COLOR_IMAGE_BG:uint = 0x535353; // Wait, old code had 0x535353 for image bg.
+        private static const COLOR_IMAGE_BG:uint = 0x1E1E22; // Wait, old code had 0x1E1E22 for image bg.
         // Let's rename _bgRect to _imageBgRect to avoid confusion.
 
         public function FileListItemRenderer()
@@ -84,7 +84,7 @@ package objectview.renders
             _fill.top = 0;
             _fill.bottom = 0;
             _fill.fill = new SolidColor(COLOR_NORMAL, 0); // Start transparent? Or Opaque?
-            // If I set 0x535353 it will be dark gray.
+            // If I set 0x1E1E22 it will be dark gray.
             // If List has alternating colors, this ruins it. But ThingListRenderer doesn't support alternating colors (it forces one color).
             // So we force one color.
             SolidColor(_fill.fill).color = COLOR_NORMAL;
@@ -145,6 +145,12 @@ package objectview.renders
             if (_fill && _fill.fill is SolidColor)
             {
                 SolidColor(_fill.fill).color = color;
+            }
+            if (_border && _border.stroke is SolidColorStroke)
+            {
+                var stroke:SolidColorStroke = SolidColorStroke(_border.stroke);
+                stroke.color = selected ? 0xF5C518 : COLOR_BORDER;
+                stroke.weight = 1;
             }
 
             // Layout

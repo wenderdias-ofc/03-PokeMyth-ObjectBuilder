@@ -87,10 +87,10 @@ THE SOFTWARE.
         height="100%"
         text="{message}"
         editable="false"
-        color="0x212121"
+        color="0xE8E8EA"
         fontSize="12"
-        focusedTextSelectionColor="0xFFFFFF"
-        contentBackgroundColor="0xCCCCCC"
+        focusedTextSelectionColor="0x3A3214"
+        contentBackgroundColor="0x1E1E22"
         lineBreak="explicit"/>
 
     <nail:ShadowLine width="100%"/>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             xmlns:mx="library://ns.adobe.com/flex/mx"
+             minWidth="0" minHeight="0"
+             alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("nail.components.navigation.TabNavigator")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="disabled"/>
+    </s:states>
+
+    <s:Rect left="0" right="0" top="0" bottom="0">
+        <s:fill>
+            <s:SolidColor color="{Theme.PANEL}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:Rect id="backgroundBar" left="0" right="0" top="0" height="26">
+        <s:fill>
+            <s:SolidColor color="{Theme.PANEL_HEADER}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:Rect id="hightlight" left="0" right="0" top="25" height="1">
+        <s:fill>
+            <s:SolidColor color="{Theme.BORDER}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:HGroup id="buttonsGroup" left="4" right="4" top="2" height="22" gap="4" verticalAlign="middle"/>
+
+    <mx:ViewStack id="viewStack" left="0" right="0" top="26" bottom="0" width="100%" height="100%"
+                  creationPolicy="auto"/>
+</s:SparkSkin>

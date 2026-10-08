@@ -1198,7 +1198,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                     </s:layout>
                     <s:Label id="client1Title" fontWeight="bold" color="0xDFDFDF"
                         text="{resourceManager.getString('strings', 'client1Folder')}"/>
-                    <s:Label id="client1SubtitleLabel" fontSize="10" color="0x9AC9F8"
+                    <s:Label id="client1SubtitleLabel" fontSize="10" color="0xE8E8EA"
                         text="@Resource(key='workingClient', bundle='strings')"/>
                     <s:HGroup width="100%">
                         <otlib:FileTextInput id="clientDirectoryTextInput" width="100%"
@@ -1248,7 +1248,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 </s:HGroup>
                 <s:Label id="serverItemsStatusLabel"
                     text="@Resource(key='noFolderSelected', bundle='strings')"
-                    fontSize="10" color="0x9AC9F8"/>
+                    fontSize="10" color="0xE8E8EA"/>
             </s:VGroup>
 
             <s:VGroup id="singlePreviewGroup" width="100%" gap="8">
@@ -1257,7 +1257,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                     <mg:layout>
                         <s:HorizontalLayout gap="5" verticalAlign="middle" padding="10"/>
                     </mg:layout>
-                    <s:Label id="clientVersionLabel" color="0x9AC9F8"/>
+                    <s:Label id="clientVersionLabel" color="0xE8E8EA"/>
                 </mg:GroupBox>
 
                 <mg:GroupBox width="100%" label="@Resource(key='settings', bundle='strings')">
@@ -1295,23 +1295,23 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                         <s:TileLayout requestedColumnCount="2" padding="10" horizontalGap="10"/>
                     </mg:layout>
                     <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                    <s:RichEditableText id="datSignatureLabel" height="12" editable="false" focusEnabled="false" color="0x9AC9F8"/>
+                    <s:RichEditableText id="datSignatureLabel" height="12" editable="false" focusEnabled="false" color="0xE8E8EA"/>
                     <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
-                    <s:Label id="itemsCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="itemsCountLabel" color="0xE8E8EA"/>
                     <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
-                    <s:Label id="outfitsCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="outfitsCountLabel" color="0xE8E8EA"/>
                     <s:Label id="npcsCountCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                    <s:Label id="npcsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="npcsCountLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                     <s:Label id="pokemonsCountCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                    <s:Label id="pokemonsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonsCountLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                     <s:Label id="pokemonAddonsCountCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                    <s:Label id="pokemonAddonsCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAddonsCountLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                     <s:Label id="pokemonAbilitiesCountCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                    <s:Label id="pokemonAbilitiesCountLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                    <s:Label id="pokemonAbilitiesCountLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                     <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
-                    <s:Label id="effectsCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="effectsCountLabel" color="0xE8E8EA"/>
                     <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
-                    <s:Label id="missilesCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="missilesCountLabel" color="0xE8E8EA"/>
                 </mg:GroupBox>
 
                 <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
@@ -1319,9 +1319,9 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                         <s:TileLayout requestedColumnCount="2" padding="10" horizontalGap="10"/>
                     </mg:layout>
                     <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                    <s:RichEditableText id="sprSignatureLabel" height="12" editable="false" focusEnabled="false" color="0x9AC9F8"/>
+                    <s:RichEditableText id="sprSignatureLabel" height="12" editable="false" focusEnabled="false" color="0xE8E8EA"/>
                     <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
-                    <s:Label id="spritesCountLabel" color="0x9AC9F8"/>
+                    <s:Label id="spritesCountLabel" color="0xE8E8EA"/>
                 </mg:GroupBox>
             </s:VGroup>
 
@@ -1329,7 +1329,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                 <s:VGroup width="50%" gap="6">
                     <mg:GroupBox id="refVersionGroupBox" width="100%" label="@Resource(key='version', bundle='strings')">
                         <mg:layout><s:HorizontalLayout padding="8"/></mg:layout>
-                        <s:Label id="refVersionLabel" color="0x9AC9F8"/>
+                        <s:Label id="refVersionLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                     <mg:GroupBox width="100%" label="@Resource(key='options', bundle='strings')">
                         <mg:layout><s:VerticalLayout gap="3" padding="8"/></mg:layout>
@@ -1341,37 +1341,37 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                     <mg:GroupBox width="100%" label="@Resource(key='dat', bundle='strings')">
                         <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
                         <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                        <s:Label id="refDatSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label id="refDatSignatureLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
-                        <s:Label id="refItemsLabel" color="0x9AC9F8"/>
+                        <s:Label id="refItemsLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
-                        <s:Label id="refOutfitsLabel" color="0x9AC9F8"/>
+                        <s:Label id="refOutfitsLabel" color="0xE8E8EA"/>
                         <s:Label id="refNpcsCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="refNpcsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refNpcsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="refPokemonsCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="refPokemonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refPokemonsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="refAddonsCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="refAddonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAddonsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="refAbilitiesCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="refAbilitiesLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="refAbilitiesLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
-                        <s:Label id="refEffectsLabel" color="0x9AC9F8"/>
+                        <s:Label id="refEffectsLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
-                        <s:Label id="refMissilesLabel" color="0x9AC9F8"/>
+                        <s:Label id="refMissilesLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                     <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
                         <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
                         <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                        <s:Label id="refSprSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label id="refSprSignatureLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
-                        <s:Label id="refSpritesLabel" color="0x9AC9F8"/>
+                        <s:Label id="refSpritesLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                 </s:VGroup>
 
                 <s:VGroup width="50%" gap="6">
                     <mg:GroupBox id="destVersionGroupBox" width="100%" label="@Resource(key='version', bundle='strings')">
                         <mg:layout><s:HorizontalLayout padding="8"/></mg:layout>
-                        <s:Label id="destVersionLabel" color="0x9AC9F8"/>
+                        <s:Label id="destVersionLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                     <mg:GroupBox width="100%" label="@Resource(key='settings', bundle='strings')">
                         <mg:layout><s:VerticalLayout gap="4" padding="8"/></mg:layout>
@@ -1389,37 +1389,37 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
                     <mg:GroupBox width="100%" label="@Resource(key='dat', bundle='strings')">
                         <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
                         <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                        <s:Label id="destDatSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label id="destDatSignatureLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'items') + ':'}" textAlign="right"/>
-                        <s:Label id="destItemsLabel" color="0x9AC9F8"/>
+                        <s:Label id="destItemsLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'outfits') + ':'}" textAlign="right"/>
-                        <s:Label id="destOutfitsLabel" color="0x9AC9F8"/>
+                        <s:Label id="destOutfitsLabel" color="0xE8E8EA"/>
                         <s:Label id="destNpcsCaption" text="{resourceManager.getString('strings', 'npcs') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="destNpcsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destNpcsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="destPokemonsCaption" text="{resourceManager.getString('strings', 'pokemons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="destPokemonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destPokemonsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="destAddonsCaption" text="{resourceManager.getString('strings', 'pokemonAddons') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="destAddonsLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAddonsLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label id="destAbilitiesCaption" text="{resourceManager.getString('strings', 'pokemonAbilities') + ':'}" textAlign="right" visible="false" includeInLayout="false"/>
-                        <s:Label id="destAbilitiesLabel" color="0x9AC9F8" visible="false" includeInLayout="false"/>
+                        <s:Label id="destAbilitiesLabel" color="0xE8E8EA" visible="false" includeInLayout="false"/>
                         <s:Label text="{resourceManager.getString('strings', 'effects') + ':'}" textAlign="right"/>
-                        <s:Label id="destEffectsLabel" color="0x9AC9F8"/>
+                        <s:Label id="destEffectsLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'missiles') + ':'}" textAlign="right"/>
-                        <s:Label id="destMissilesLabel" color="0x9AC9F8"/>
+                        <s:Label id="destMissilesLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                     <mg:GroupBox width="100%" label="@Resource(key='spr', bundle='strings')">
                         <mg:layout><s:TileLayout requestedColumnCount="2" padding="8" horizontalGap="8"/></mg:layout>
                         <s:Label text="{resourceManager.getString('strings', 'signature') + ':'}" textAlign="right"/>
-                        <s:Label id="destSprSignatureLabel" color="0x9AC9F8"/>
+                        <s:Label id="destSprSignatureLabel" color="0xE8E8EA"/>
                         <s:Label text="{resourceManager.getString('strings', 'sprites') + ':'}" textAlign="right"/>
-                        <s:Label id="destSpritesLabel" color="0x9AC9F8"/>
+                        <s:Label id="destSpritesLabel" color="0xE8E8EA"/>
                     </mg:GroupBox>
                 </s:VGroup>
             </s:HGroup>
         </s:VGroup>
     </s:Scroller>
 
-    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+    <s:BorderContainer width="100%">
         <s:layout>
             <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle"/>
         </s:layout>

@@ -7,7 +7,7 @@
     xmlns:ob="ob.components.*"
     width="100%" height="100%"
     fontSize="11"
-    skinClass="nail.components.skins.BorderContainerSkin"
+   
     creationComplete="creationCompleteHandler(event)">
 
     <fx:Metadata>
@@ -921,7 +921,7 @@
                     width="100%" height="100%"
                     fontSize="11"
                     borderAlpha="0"
-                    contentBackgroundColor="0x494949"
+                    contentBackgroundColor="0x1E1E22"
                     horizontalScrollPolicy="off"
                     allowMultipleSelection="true"
                     requireSelection="true"
@@ -960,7 +960,7 @@
                     width="100%" height="100%"
                     fontSize="11"
                     borderAlpha="0"
-                    contentBackgroundColor="0x494949"
+                    contentBackgroundColor="0x1E1E22"
                     horizontalScrollPolicy="off"
                     allowMultipleSelection="true"
                     requireSelection="true"
