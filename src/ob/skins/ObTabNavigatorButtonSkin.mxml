@@ -13,7 +13,7 @@
             override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
             {
                 super.updateDisplayList(unscaledWidth, unscaledHeight);
-                if (closeButton)
+                if (closeButton && hostComponent)
                 {
                     closeButton.visible = hostComponent.showCloseButton;
                     closeButton.includeInLayout = hostComponent.showCloseButton;

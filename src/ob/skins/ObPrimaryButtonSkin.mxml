@@ -15,7 +15,7 @@
             override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
             {
                 super.updateDisplayList(unscaledWidth, unscaledHeight);
-                if (iconDisplay)
+                if (iconDisplay && hostComponent)
                     iconDisplay.includeInLayout = hostComponent.getStyle("icon") != null;
             }
         
