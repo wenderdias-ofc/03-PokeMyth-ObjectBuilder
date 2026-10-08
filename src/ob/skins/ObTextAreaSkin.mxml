@@ -78,10 +78,8 @@
                 var showBorder:Boolean = getStyle("borderVisible") != false;
                 border.visible = showBorder;
                 background.left = background.right = background.top = background.bottom = showBorder ? 1 : 0;
-                if (showBorder)
-                    scroller.minViewportInset = 1;
-                else
-                    scroller.minViewportInset = 0;
+                if (scroller)
+                    scroller.minViewportInset = showBorder ? 1 : 0;
                 var borderColor:* = getStyle("borderColor");
                 borderStroke.color = focused ? Theme.ACCENT : (borderColor is uint ? uint(borderColor) : Theme.BORDER);
                 super.updateDisplayList(unscaledWidth, unscaledHeight);

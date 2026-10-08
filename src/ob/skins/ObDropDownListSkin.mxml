@@ -20,7 +20,8 @@
                     dropBackground.left = dropBackground.right = dropBackground.top = dropBackground.bottom = showBorder ? 1 : 0;
                 if (scroller)
                     scroller.minViewportInset = showBorder ? 1 : 0;
-                fieldStroke.color = currentState == "open" ? Theme.ACCENT : Theme.BORDER;
+                if (fieldStroke)
+                    fieldStroke.color = currentState == "open" ? Theme.ACCENT : Theme.BORDER;
                 super.updateDisplayList(unscaledWidth, unscaledHeight);
             }
         ]]>

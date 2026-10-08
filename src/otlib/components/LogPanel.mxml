@@ -23,7 +23,6 @@ THE SOFTWARE.
 
 <s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
     xmlns:s="library://ns.adobe.com/flex/spark"
-    xmlns:mx="library://ns.adobe.com/flex/mx"
     width="100%" height="100%"
     minHeight="24">
 
@@ -207,12 +206,27 @@ THE SOFTWARE.
             override public function set data(value:Object):void
             {
                 super.data = value;
-                if (logLabel && value)
-                    logLabel.htmlText = String(value);
+                if (!logLabel)
+                    return;
+                var raw:String = value ? String(value) : "";
+                var color:uint = 0xE8E8EA;
+                var match:Array = raw.match(/color\s*=\s*["']#([0-9A-Fa-f]{6})["']/);
+                if (match)
+                    color = uint("0x" + match[1]);
+                var plain:String = raw.replace(/<[^>]+>/g, "");
+                plain = plain.replace(/&amp;/g, "&");
+                plain = plain.replace(/&lt;/g, "<");
+                plain = plain.replace(/&gt;/g, ">");
+                plain = plain.replace(/&quot;/g, "\"");
+                plain = plain.replace(/&#39;/g, "'");
+                plain = plain.replace(/&nbsp;/g, " ");
+                logLabel.text = plain;
+                logLabel.setStyle("color", color);
             }
         ]]>
     </fx:Script>
-                    <mx:Text id="logLabel" width="100%" height="100%" paddingLeft="5" paddingRight="5" paddingTop="0" paddingBottom="0" selectable="false" leading="0"/>
+                    <s:Label id="logLabel" left="5" right="5" top="0" bottom="0" verticalAlign="middle"
+                             maxDisplayedLines="1" fontSize="11" color="0xE8E8EA"/>
                 </s:ItemRenderer>
             </fx:Component>
         </s:itemRenderer>

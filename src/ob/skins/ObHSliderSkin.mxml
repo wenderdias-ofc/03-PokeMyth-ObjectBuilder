@@ -11,6 +11,11 @@
         <![CDATA[
             override protected function measure():void
             {
+                if (!thumb)
+                {
+                    super.measure();
+                    return;
+                }
                 var thumbPos:Number = thumb.getLayoutBoundsX();
                 thumb.setLayoutBoundsPosition(0, thumb.getLayoutBoundsY());
                 super.measure();
