@@ -34,7 +34,7 @@ THE SOFTWARE.
           minimizable="false"
           maximizable="false"
           type="utility"
-          backgroundColor="0x494949"
+          backgroundColor="0x0B0B0C"
           fontSize="11"
           alwaysInFront="true"
           creationComplete="creationCompleteHandler(event)">

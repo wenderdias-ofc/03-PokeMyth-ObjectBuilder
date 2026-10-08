@@ -3,7 +3,7 @@
     xmlns:s="library://ns.adobe.com/flex/spark"
     width="420"
     height="480"
-    backgroundColor="0x494949"
+    backgroundColor="0x0B0B0C"
     showStatusBar="false"
     fontSize="11"
     title="@Resource(key='spriteCandidatesTitle', bundle='strings')">

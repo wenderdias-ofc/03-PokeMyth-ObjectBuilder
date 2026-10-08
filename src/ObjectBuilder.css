@@ -25,158 +25,325 @@
 @namespace mg "library://ns.mignari.com/mg";
 @namespace otlib "otlib.components.*";
 @namespace ob "ob.components.*";
-
-global {
-    chromeColor: #444444;
-    rollOverColor: #3385b2;
-    selectionColor: #156692;
-    color: #CBCBCB;
-    contentBackgroundColor: #444444;
-    focusedTextSelectionColor: #272727;
-    symbolColor: #DFDFDF;
-    fontFamily: verdana;
-    modal-transparency-blur: 0;
-    modal-transparency: 0.3;
-    modalTransparencyColor: #656565;
-}
+@namespace theme "ob.theme.*";
 
 /*
-//--------------------------------------
-// mx components
-//--------------------------------------
-*/
+ * Tokens match ob.theme.Theme.
+ * fontWeight "bold" is Inter SemiBold. InterBold is the Bold cut.
+ * Latin, Latin-1, and common punctuation (Portuguese accents included).
+ */
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-Regular.ttf");
+    fontFamily: Inter;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: true;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-Regular.ttf");
+    fontFamily: Inter;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: false;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-SemiBold.ttf");
+    fontFamily: Inter;
+    fontWeight: bold;
+    fontStyle: normal;
+    embedAsCFF: true;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-SemiBold.ttf");
+    fontFamily: Inter;
+    fontWeight: bold;
+    fontStyle: normal;
+    embedAsCFF: false;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-Bold.ttf");
+    fontFamily: InterBold;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: true;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-Bold.ttf");
+    fontFamily: InterBold;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: false;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2212;
+}
+
+/* Private-use codepoints for the Part 1-2 icon set. One codepoint per glyph. */
+@font-face {
+    src: url("../assets/fonts/FontAwesome/FontAwesomePro-Regular-400.ttf");
+    fontFamily: FontAwesomePro;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: true;
+    advancedAntiAliasing: true;
+    unicodeRange: U+E196, U+F002, U+F00A, U+F00D, U+F013, U+F03A, U+F03E, U+F054, U+F058, U+F067, U+F068, U+F078, U+F07B, U+F07C, U+F0B0, U+F0C7, U+F1B2, U+F1DE, U+F1F8, U+F2D0, U+F2D2, U+F2EA;
+}
+
+global {
+    chromeColor: #2A2A2F;
+    rollOverColor: #232328;
+    selectionColor: #3A3214;
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    focusedTextSelectionColor: #3A3214;
+    unfocusedTextSelectionColor: #2A2A2F;
+    symbolColor: #F5C518;
+    focusColor: #F5C518;
+    errorColor: #E5484D;
+    disabledColor: #5A5A62;
+    fontFamily: Inter;
+    fontSize: 12;
+    modal-transparency-blur: 0;
+    modal-transparency: 0.45;
+    modalTransparencyColor: #0B0B0C;
+}
 
 mx|HDividedBox {
-    dividerSkin: ClassReference("nail.assets.NailAssets_DIVIDER");
-    dividerColor: #272727;
+    dividerSkin: ClassReference("ob.skins.ObDividerSkin");
+    dividerColor: #2A2A2F;
     horizontalGap: 6;
+}
+
+mx|VDividedBox {
+    dividerSkin: ClassReference("ob.skins.ObDividerSkin");
+    dividerColor: #2A2A2F;
+    verticalGap: 6;
 }
 
 mx|ProgressBar {
     barSkin: ClassReference("com.mignari.skins.ProgressBarSkin");
-}
-
-mx|ScrollBar {
-    paddingBottom: 0;
-    paddingLeft: 0;
-    paddingRight: 0;
-    paddingTop: 0;
-    thumbOffset: 0;
-    thumbSkin: ClassReference("com.mignari.skins.ScrollBarThumbSkin");
-    trackSkin: ClassReference("com.mignari.skins.ScrollBarTrackSkin");
-    downArrowSkin: ClassReference(null);
-    upArrowSkin: ClassReference(null);
+    color: #E8E8EA;
 }
 
 mx|ToolTip {
     backgroundAlpha: 1.0;
-    backgroundColor: #212121;
-    borderColor: #69BEEF;
-    color: #69BEEF;
-    cornerRadius: 0;
-    fontSize: 11;
+    backgroundColor: #1A1A1D;
+    borderColor: #F5C518;
+    borderStyle: solid;
+    color: #E8E8EA;
+    cornerRadius: 4;
+    fontSize: 12;
+    shadowColor: #0B0B0C;
 }
 
-/*
-//--------------------------------------
-// spark components
-//--------------------------------------
-*/
+mx|Alert {
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    color: #E8E8EA;
+    cornerRadius: 8;
+    titleStyleName: "obAlertTitle";
+}
+
+.obAlertTitle {
+    color: #E8E8EA;
+    fontWeight: bold;
+}
+
+mx|Menu {
+    backgroundColor: #1A1A1D;
+    borderColor: #2A2A2F;
+    color: #E8E8EA;
+    rollOverColor: #232328;
+    selectionColor: #3A3214;
+    textRollOverColor: #E8E8EA;
+    textSelectedColor: #F5C518;
+}
+
+mx|MenuBar {
+    color: #E8E8EA;
+    rollOverColor: #232328;
+    selectionColor: #3A3214;
+    textRollOverColor: #E8E8EA;
+    textSelectedColor: #F5C518;
+}
 
 s|Application {
-    backgroundColor: #212F43;
+    backgroundColor: #0B0B0C;
     skinClass: ClassReference("spark.skins.spark.ApplicationSkin");
 }
 
+s|WindowedApplication {
+    backgroundColor: #0B0B0C;
+    fontFamily: Inter;
+    fontSize: 12;
+}
+
 s|BorderContainer {
-    backgroundColor: #212F43;
-    borderStyle: "solid";
-    cornerRadius: 0;
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    borderWeight: 1;
+    borderStyle: solid;
+    cornerRadius: 8;
     skinClass: ClassReference("spark.skins.spark.BorderContainerSkin");
 }
 
-s|Button {
-    skinClass: ClassReference("com.mignari.skins.ButtonSkin");
-}
-
-s|CheckBox {
-    skinClass: ClassReference("com.mignari.skins.SwitchSkin");
-}
-
-s|ComboBox {
-    paddingBottom: 3;
-    paddingLeft: 3;
-    paddingRight: 3;
-    paddingTop: 5;
-    skinClass: ClassReference("nail.components.skins.ComboBoxSkin");
-}
-
-s|DropDownList {
-    skinClass: ClassReference("com.mignari.skins.DropDownListSkin");
-}
-
-s|HScrollBar {
-    skinClass: ClassReference("com.mignari.skins.HScrollBarSkin");
-}
-
-s|HSlider {
-    skinClass: ClassReference("nail.components.skins.HSliderSkin");
-}
-
-s|NumericStepper {
-    skinClass: ClassReference("com.mignari.skins.NumericStepperSkin");
-}
-
-s|RadioButton {
-    skinClass: ClassReference("com.mignari.skins.RadioButtonSkin");
-}
-
 s|SkinnableComponent {
-    errorSkin: ClassReference("com.mignari.skins.ErrorSkin");
-    focusSkin: ClassReference("com.mignari.skins.FocusSkin");
+    errorSkin: ClassReference("spark.skins.spark.ErrorSkin");
+    focusSkin: ClassReference("spark.skins.spark.FocusSkin");
 }
 
-s|TextInput {
-    paddingBottom: 3;
-    paddingLeft: 3;
-    paddingRight: 3;
-    paddingTop: 5;
-    color: #272727;
-    borderColor: #272727;
-    contentBackgroundColor: #A2A2A2;
-    focusedTextSelectionColor: #CCCCCC;
-    skinClass: ClassReference("com.mignari.skins.TextInputSkin");
+s|Button {
+    skinClass: ClassReference("ob.skins.ObButtonSkin");
+    color: #E8E8EA;
+}
+
+s|Button.primary {
+    skinClass: ClassReference("ob.skins.ObPrimaryButtonSkin");
+    color: #111111;
+    fontWeight: bold;
+}
+
+s|Button.iconButton {
+    skinClass: ClassReference("ob.skins.ObIconButtonSkin");
+    color: #9A9AA2;
 }
 
 s|ToggleButton {
-    skinClass: ClassReference("nail.components.skins.ToggleButtonSkin");
+    skinClass: ClassReference("ob.skins.ObToggleButtonSkin");
+    color: #E8E8EA;
+}
+
+s|ButtonBar {
+    skinClass: ClassReference("ob.skins.ObButtonBarSkin");
+}
+
+s|CheckBox {
+    skinClass: ClassReference("ob.skins.ObCheckBoxSkin");
+    color: #E8E8EA;
+}
+
+s|RadioButton {
+    skinClass: ClassReference("ob.skins.ObRadioButtonSkin");
+    color: #E8E8EA;
+}
+
+s|TextInput {
+    skinClass: ClassReference("ob.skins.ObTextInputSkin");
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    borderColor: #2A2A2F;
+    borderVisible: true;
+    paddingLeft: 8;
+    paddingRight: 8;
+    paddingTop: 4;
+    paddingBottom: 4;
+}
+
+s|TextArea {
+    skinClass: ClassReference("ob.skins.ObTextAreaSkin");
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    borderColor: #2A2A2F;
+    borderVisible: true;
+    paddingLeft: 8;
+    paddingRight: 8;
+    paddingTop: 6;
+    paddingBottom: 6;
+}
+
+s|ComboBox {
+    skinClass: ClassReference("ob.skins.ObComboBoxSkin");
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    borderColor: #2A2A2F;
+    paddingLeft: 8;
+    paddingRight: 4;
+    paddingTop: 4;
+    paddingBottom: 4;
+}
+
+s|DropDownList {
+    skinClass: ClassReference("ob.skins.ObDropDownListSkin");
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    borderColor: #2A2A2F;
+}
+
+s|List {
+    skinClass: ClassReference("ob.skins.ObListSkin");
+    color: #E8E8EA;
+    contentBackgroundColor: #1E1E22;
+    borderColor: #2A2A2F;
+    rollOverColor: #232328;
+    selectionColor: #3A3214;
+    itemRenderer: ClassReference("ob.skins.ObListItemRenderer");
+}
+
+s|Scroller {
+    skinClass: ClassReference("ob.skins.ObScrollerSkin");
 }
 
 s|VScrollBar {
-    skinClass: ClassReference("com.mignari.skins.VScrollBarSkin");
+    skinClass: ClassReference("ob.skins.ObVScrollBarSkin");
 }
 
-s|VSlider {
-    skinClass: ClassReference("nail.components.skins.VSliderSkin");
+s|HScrollBar {
+    skinClass: ClassReference("ob.skins.ObHScrollBarSkin");
 }
 
-/*
-//--------------------------------------
-// mg components
-//--------------------------------------
-*/
+s|NumericStepper {
+    skinClass: ClassReference("ob.skins.ObNumericStepperSkin");
+    color: #E8E8EA;
+}
+
+s|HSlider {
+    skinClass: ClassReference("ob.skins.ObHSliderSkin");
+}
+
+s|Panel {
+    skinClass: ClassReference("ob.skins.ObPanelSkin");
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    cornerRadius: 8;
+    color: #E8E8EA;
+}
+
+s|TitleWindow {
+    skinClass: ClassReference("ob.skins.ObTitleWindowSkin");
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    cornerRadius: 8;
+    color: #E8E8EA;
+}
+
+mg|TitleWindow {
+    skinClass: ClassReference("ob.skins.ObTitleWindowSkin");
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    cornerRadius: 8;
+    color: #E8E8EA;
+}
 
 mg|GroupBox {
-    backgroundColor: #494949;
-    borderColor: #272727;
-    shadowColor: #535353;
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    shadowColor: #0B0B0C;
     skinClass: ClassReference("com.mignari.skins.GroupBoxSkin");
 }
 
 mg|GroupCheckBox {
-    backgroundColor: #494949;
-    borderColor: #272727;
-    shadowColor: #535353;
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    shadowColor: #0B0B0C;
     skinClass: ClassReference("com.mignari.skins.GroupSwitchSkin");
 }
 
@@ -187,12 +354,6 @@ mg|ProgressBar {
 mg|ProgressWidget {
     skinClass: ClassReference("com.mignari.skins.ProgressWidgetSkin");
 }
-
-/*
-//--------------------------------------
-// otlib components
-//--------------------------------------
-*/
 
 otlib|AmountNumericStepper {
     skinClass: ClassReference("otlib.components.skins.AmountNumericStepperSkin");
@@ -214,12 +375,13 @@ otlib|PatternSlider {
     skinClass: ClassReference("otlib.components.skins.PatternSliderSkin");
 }
 
-/*
-//--------------------------------------
-// ob components
-//--------------------------------------
-*/
-
 ob|Toolbar {
     skinClass: ClassReference("ob.components.skins.ToolbarSkin");
+}
+
+theme|FAIcon {
+    fontFamily: FontAwesomePro;
+    fontLookup: embeddedCFF;
+    color: #9A9AA2;
+    fontSize: 12;
 }

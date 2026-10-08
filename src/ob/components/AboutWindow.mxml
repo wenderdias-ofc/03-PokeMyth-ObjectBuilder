@@ -6,7 +6,7 @@
     xmlns:ns="library://ns.nail.com/naillib"
     width="400"
     height="410"
-    backgroundColor="0x494949"
+    backgroundColor="0x0B0B0C"
     showStatusBar="false"
     systemChrome="standard"
     resizable="false"

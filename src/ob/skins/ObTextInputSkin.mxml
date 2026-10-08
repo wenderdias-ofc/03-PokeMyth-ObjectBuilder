@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             alpha.disabledStates="0.5" blendMode="normal">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.TextInput")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.events.FocusEvent;
+
+            import mx.core.UIComponent;
+
+            import ob.theme.Theme;
+
+            private var paddingChanged:Boolean;
+            private var focused:Boolean;
+
+            private static const focusExclusions:Array = ["textDisplay"];
+
+            override public function get focusSkinExclusions():Array
+            {
+                return focusExclusions;
+            }
+
+            override protected function commitProperties():void
+            {
+                super.commitProperties();
+                if (paddingChanged)
+                {
+                    applyPadding();
+                    paddingChanged = false;
+                }
+            }
+
+            override public function styleChanged(styleProp:String):void
+            {
+                var allStyles:Boolean = !styleProp || styleProp == "styleName";
+                super.styleChanged(styleProp);
+                if (allStyles || styleProp.indexOf("padding") == 0)
+                {
+                    paddingChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            override protected function initializationComplete():void
+            {
+                super.initializationComplete();
+                hostComponent.addEventListener(FocusEvent.FOCUS_IN, focusHandler);
+                hostComponent.addEventListener(FocusEvent.FOCUS_OUT, focusHandler);
+            }
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                var showBorder:Boolean = getStyle("borderVisible") != false;
+                border.visible = showBorder;
+                background.left = background.right = background.top = background.bottom = showBorder ? 1 : 0;
+                var borderColor:* = getStyle("borderColor");
+                borderStroke.color = focused ? Theme.ACCENT : (borderColor is uint ? uint(borderColor) : Theme.BORDER);
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+            }
+
+            private function focusHandler(event:FocusEvent):void
+            {
+                focused = event.type == FocusEvent.FOCUS_IN;
+                invalidateDisplayList();
+            }
+
+            private function applyPadding():void
+            {
+                if (!textDisplay)
+                    return;
+                pushPadding(textDisplay);
+                if (promptDisplay)
+                    pushPadding(promptDisplay);
+            }
+
+            private function pushPadding(target:UIComponent):void
+            {
+                var names:Array = ["paddingLeft", "paddingTop", "paddingRight", "paddingBottom"];
+                var i:int;
+                for (i = 0; i < names.length; i++)
+                {
+                    var padding:Number = getStyle(names[i]);
+                    if (target.getStyle(names[i]) != padding)
+                        target.setStyle(names[i], padding);
+                }
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="disabled" stateGroups="disabledStates"/>
+        <s:State name="normalWithPrompt"/>
+        <s:State name="disabledWithPrompt" stateGroups="disabledStates"/>
+    </s:states>
+
+    <s:Rect id="border" left="0" right="0" top="0" bottom="0" radiusX="6" radiusY="6">
+        <s:stroke>
+            <s:SolidColorStroke id="borderStroke" weight="1" color="{Theme.BORDER}"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:Rect id="background" left="1" right="1" top="1" bottom="1" radiusX="5" radiusY="5">
+        <s:fill>
+            <s:SolidColor id="bgFill" color="{Theme.FIELD}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:RichEditableText id="textDisplay" verticalAlign="middle" widthInChars="10"
+                        left="1" right="1" top="1" bottom="1"/>
+
+    <s:Label id="promptDisplay" maxDisplayedLines="1" verticalAlign="middle"
+             mouseEnabled="false" mouseChildren="false"
+             includeIn="normalWithPrompt,disabledWithPrompt"
+             includeInLayout="false"
+             color="{Theme.TEXT_SECONDARY}"/>
+</s:SparkSkin>

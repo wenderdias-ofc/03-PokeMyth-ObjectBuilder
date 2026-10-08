@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             minWidth="21" minHeight="22"
+             alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.ButtonBarButton")]
+    </fx:Metadata>
+
+    <s:states>
+        <s:State name="up"/>
+        <s:State name="over"/>
+        <s:State name="down"/>
+        <s:State name="disabled"/>
+        <s:State name="upAndSelected" stateGroups="selectedStates"/>
+        <s:State name="overAndSelected" stateGroups="selectedStates"/>
+        <s:State name="downAndSelected" stateGroups="selectedStates"/>
+        <s:State name="disabledAndSelected" stateGroups="selectedStates"/>
+    </s:states>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+        
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:Rect left="0" right="0" top="0" bottom="0" radiusX="{Theme.RADIUS_CONTROL}" radiusY="{Theme.RADIUS_CONTROL}">
+        <s:fill>
+            <s:SolidColor color="{Theme.PANEL}"
+                          color.over="{Theme.HOVER}"
+                          color.down="{Theme.PRESSED}"
+                          color.upAndSelected="{Theme.ACCENT}"
+                          color.overAndSelected="{Theme.ACCENT_HOVER}"
+                          color.downAndSelected="{Theme.ACCENT_PRESSED}"
+                          color.disabledAndSelected="{Theme.ACCENT}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:Label id="labelDisplay" left="10" right="10" top="2" bottom="2"
+             maxDisplayedLines="1" textAlign="center" verticalAlign="middle"
+             color="{Theme.TEXT_SECONDARY}" color.selectedStates="{Theme.ACCENT_TEXT}"
+             fontWeight.selectedStates="bold"/>
+</s:SparkSkin>

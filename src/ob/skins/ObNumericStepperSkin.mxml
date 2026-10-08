@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             minHeight="22" minWidth="40" alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.NumericStepper")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+        
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="disabled"/>
+    </s:states>
+
+    <s:Rect left="0" right="0" top="0" bottom="0" radiusX="{Theme.RADIUS_CONTROL}" radiusY="{Theme.RADIUS_CONTROL}">
+        <s:fill>
+            <s:SolidColor color="{Theme.FIELD}"/>
+        </s:fill>
+        <s:stroke>
+            <s:SolidColorStroke color="{Theme.BORDER}" weight="1"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:TextInput id="textDisplay" left="1" top="1" right="18" bottom="1"
+                 skinClass="ob.skins.ObInsetTextInputSkin"/>
+
+    <s:Button id="incrementButton" right="1" top="1" height="50%" width="16" tabEnabled="false"
+              skinClass="ob.skins.ObStepperUpButtonSkin"/>
+
+    <s:Button id="decrementButton" right="1" bottom="1" height="50%" width="16" tabEnabled="false"
+              skinClass="ob.skins.ObStepperDownButtonSkin"/>
+</s:SparkSkin>

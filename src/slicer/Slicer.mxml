@@ -31,7 +31,7 @@ THE SOFTWARE.
     minWidth="600"
     minHeight="400"
     fontSize="11"
-    backgroundColor="0x494949"
+    backgroundColor="0x0B0B0C"
     showStatusBar="false"
     title="@Resource(key='slicer', bundle='strings')"
     creationComplete="creationCompleteHandler(event)"
