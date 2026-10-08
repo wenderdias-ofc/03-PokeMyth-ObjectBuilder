@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             alpha.disabledStates="0.5">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.CheckBox")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+
+            private static const focusExclusions:Array = ["labelDisplay"];
+
+            override public function get focusSkinExclusions():Array
+            {
+                return focusExclusions;
+            }
+        
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="up"/>
+        <s:State name="over" stateGroups="overStates"/>
+        <s:State name="down" stateGroups="downStates"/>
+        <s:State name="disabled" stateGroups="disabledStates"/>
+        <s:State name="upAndSelected" stateGroups="selectedStates"/>
+        <s:State name="overAndSelected" stateGroups="overStates, selectedStates"/>
+        <s:State name="downAndSelected" stateGroups="downStates, selectedStates"/>
+        <s:State name="disabledAndSelected" stateGroups="disabledStates, selectedStates"/>
+    </s:states>
+
+    <s:Group id="checkDisplay" verticalCenter="0" width="32" height="18">
+        <s:Rect width="32" height="18" radiusX="9" radiusY="9">
+            <s:fill>
+                <s:SolidColor color="{Theme.BORDER}"
+                              color.overStates="{Theme.HOVER}"
+                              color.selectedStates="{Theme.ACCENT}"
+                              color.downAndSelected="{Theme.ACCENT_PRESSED}"/>
+            </s:fill>
+        </s:Rect>
+        <s:Ellipse width="14" height="14" top="2" left="2" left.selectedStates="16">
+            <s:fill>
+                <s:SolidColor color="{Theme.TEXT_PRIMARY}" color.selectedStates="{Theme.ACCENT_TEXT}"/>
+            </s:fill>
+        </s:Ellipse>
+    </s:Group>
+
+    <s:Label id="labelDisplay"
+             textAlign="start"
+             verticalAlign="middle"
+             maxDisplayedLines="1"
+             left="40" right="0" top="2" bottom="2" verticalCenter="0"
+             color="{Theme.TEXT_PRIMARY}"/>
+</s:SparkSkin>

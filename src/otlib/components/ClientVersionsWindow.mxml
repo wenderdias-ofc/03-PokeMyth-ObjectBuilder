@@ -30,7 +30,7 @@ THE SOFTWARE.
     minHeight="400"
     type="utility"
     alwaysInFront="true"
-    backgroundColor="0x494949"
+    backgroundColor="0x0B0B0C"
     showStatusBar="false"
     fontSize="11"
     title="@Resource(key='versions', bundle='strings')"

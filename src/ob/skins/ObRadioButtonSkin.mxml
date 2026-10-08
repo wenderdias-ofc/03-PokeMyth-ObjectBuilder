@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             alpha.disabledStates="0.5">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.RadioButton")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+
+            private static const focusExclusions:Array = ["labelDisplay"];
+
+            override public function get focusSkinExclusions():Array
+            {
+                return focusExclusions;
+            }
+        
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="up"/>
+        <s:State name="over" stateGroups="overStates"/>
+        <s:State name="down" stateGroups="downStates"/>
+        <s:State name="disabled" stateGroups="disabledStates"/>
+        <s:State name="upAndSelected" stateGroups="selectedStates"/>
+        <s:State name="overAndSelected" stateGroups="overStates, selectedStates"/>
+        <s:State name="downAndSelected" stateGroups="downStates, selectedStates"/>
+        <s:State name="disabledAndSelected" stateGroups="disabledStates, selectedStates"/>
+    </s:states>
+
+    <s:Group verticalCenter="0" width="16" height="16">
+        <s:Ellipse width="16" height="16">
+            <s:fill>
+                <s:SolidColor color="{Theme.FIELD}" color.overStates="{Theme.HOVER}"/>
+            </s:fill>
+            <s:stroke>
+                <s:SolidColorStroke color="{Theme.BORDER}" color.selectedStates="{Theme.ACCENT}" weight="1"/>
+            </s:stroke>
+        </s:Ellipse>
+        <s:Ellipse width="8" height="8" horizontalCenter="0" verticalCenter="0" includeIn="selectedStates">
+            <s:fill>
+                <s:SolidColor color="{Theme.ACCENT}"/>
+            </s:fill>
+        </s:Ellipse>
+    </s:Group>
+
+    <s:Label id="labelDisplay"
+             textAlign="start"
+             verticalAlign="middle"
+             maxDisplayedLines="1"
+             left="22" right="0" top="2" bottom="2" verticalCenter="0"
+             color="{Theme.TEXT_PRIMARY}"/>
+</s:SparkSkin>

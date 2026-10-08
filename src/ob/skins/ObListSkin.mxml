@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             minWidth="112" alpha.disabled="0.5" blendMode="normal">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.List")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                var showBorder:Boolean = getStyle("borderVisible") != false;
+                border.visible = showBorder;
+                background.left = background.right = background.top = background.bottom = showBorder ? 1 : 0;
+                scroller.minViewportInset = showBorder ? 1 : 0;
+                var borderColor:* = getStyle("borderColor");
+                borderStroke.color = borderColor is uint ? uint(borderColor) : Theme.BORDER;
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="disabled"/>
+    </s:states>
+
+    <fx:Declarations>
+        <fx:Component id="dropIndicator">
+            <s:Group minWidth="3" minHeight="3" maxWidth="3" maxHeight="3">
+                <s:Rect left="0" right="0" top="0" bottom="0">
+                    <s:fill>
+                        <s:SolidColor color="0xF5C518"/>
+                    </s:fill>
+                </s:Rect>
+            </s:Group>
+        </fx:Component>
+    </fx:Declarations>
+
+    <s:Rect id="border" left="0" right="0" top="0" bottom="0" radiusX="6" radiusY="6">
+        <s:stroke>
+            <s:SolidColorStroke id="borderStroke" weight="1" color="{Theme.BORDER}"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:Rect id="background" left="1" right="1" top="1" bottom="1" radiusX="5" radiusY="5">
+        <s:fill>
+            <s:SolidColor color="{Theme.FIELD}"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:Scroller id="scroller" left="0" top="0" right="0" bottom="0" minViewportInset="1" hasFocusableChildren="false">
+        <s:DataGroup id="dataGroup" itemRenderer="ob.skins.ObListItemRenderer">
+            <s:layout>
+                <s:VerticalLayout gap="0" horizontalAlign="contentJustify" requestedMinRowCount="5"/>
+            </s:layout>
+        </s:DataGroup>
+    </s:Scroller>
+</s:SparkSkin>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("spark.components.DropDownList")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                var showBorder:Boolean = getStyle("borderVisible") != false;
+                if (dropBorder)
+                    dropBorder.visible = showBorder;
+                if (dropBackground)
+                    dropBackground.left = dropBackground.right = dropBackground.top = dropBackground.bottom = showBorder ? 1 : 0;
+                if (scroller)
+                    scroller.minViewportInset = showBorder ? 1 : 0;
+                fieldStroke.color = currentState == "open" ? Theme.ACCENT : Theme.BORDER;
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+            }
+        ]]>
+    </fx:Script>
+
+    <s:states>
+        <s:State name="normal"/>
+        <s:State name="open"/>
+        <s:State name="disabled"/>
+    </s:states>
+
+    <s:PopUpAnchor id="popUp" displayPopUp.normal="false" displayPopUp.open="true" includeIn="open"
+                   left="0" right="0" top="0" bottom="0" itemDestructionPolicy="auto"
+                   popUpPosition="below" popUpWidthMatchesAnchorWidth="true">
+        <s:Group id="dropDown">
+            <s:Rect id="dropBorder" left="0" right="0" top="0" bottom="0" radiusX="6" radiusY="6">
+                <s:stroke>
+                    <s:SolidColorStroke weight="1" color="{Theme.BORDER}"/>
+                </s:stroke>
+            </s:Rect>
+            <s:Rect id="dropBackground" left="1" right="1" top="1" bottom="1" radiusX="5" radiusY="5">
+                <s:fill>
+                    <s:SolidColor color="{Theme.PANEL}"/>
+                </s:fill>
+            </s:Rect>
+            <s:Scroller id="scroller" left="1" top="1" right="1" bottom="1" hasFocusableChildren="false" minViewportInset="1">
+                <s:DataGroup id="dataGroup" itemRenderer="ob.skins.ObListItemRenderer">
+                    <s:layout>
+                        <s:VerticalLayout gap="0" horizontalAlign="contentJustify" requestedMinRowCount="1" requestedMaxRowCount="6"/>
+                    </s:layout>
+                </s:DataGroup>
+            </s:Scroller>
+        </s:Group>
+    </s:PopUpAnchor>
+
+    <s:Rect left="0" right="0" top="0" bottom="0" radiusX="6" radiusY="6">
+        <s:fill>
+            <s:SolidColor color="{Theme.FIELD}"/>
+        </s:fill>
+        <s:stroke>
+            <s:SolidColorStroke id="fieldStroke" color="{Theme.BORDER}" weight="1"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:Button id="openButton" left="0" right="0" top="0" bottom="0" focusEnabled="false" tabEnabled="false"
+              skinClass="ob.skins.ObDropDownButtonSkin"/>
+
+    <s:Label id="labelDisplay" verticalAlign="middle" maxDisplayedLines="1"
+             mouseEnabled="false" mouseChildren="false"
+             left="8" right="24" top="2" bottom="2"
+             color="{Theme.TEXT_PRIMARY}"/>
+</s:SparkSkin>
