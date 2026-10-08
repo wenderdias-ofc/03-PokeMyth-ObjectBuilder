@@ -29,6 +29,7 @@ package objectview.renders
 
     import mx.core.FlexGlobals;
     import mx.graphics.SolidColor;
+    import mx.graphics.SolidColorStroke;
 
     import spark.components.Label;
     import spark.components.supportClasses.ItemRenderer;
@@ -39,6 +40,7 @@ package objectview.renders
 
     import ob.core.IObjectBuilder;
     import ob.settings.ObjectBuilderSettings;
+    import ob.theme.Theme;
 
     import otlib.animation.FrameGroup;
     import otlib.things.FrameGroupType;
@@ -51,17 +53,17 @@ package objectview.renders
 
         private var _imageDisplay:BitmapImage;
         private var _nameLabel:Label;
-        private var _bgRect:Rect; // For Image Background
-        private var _fill:Rect; // For Renderer Background
+        private var _bgRect:Rect;
+        private var _fill:Rect;
+        private var _border:Rect;
 
         private var _hovered:Boolean = false;
 
-        private static const COLOR_NORMAL:uint = 0x1E1E22;
-        private static const COLOR_HOVERED:uint = 0x232328;
-        private static const COLOR_SELECTED:uint = 0x3A3214;
-
-        private static const COLOR_IMAGE_BG:uint = 0x1E1E22; // Wait, old code had 0x1E1E22 for image bg.
-        // Let's rename _bgRect to _imageBgRect to avoid confusion.
+        private static const COLOR_NORMAL:uint = Theme.FIELD;
+        private static const COLOR_HOVERED:uint = Theme.HOVER;
+        private static const COLOR_SELECTED:uint = Theme.SELECTION;
+        private static const COLOR_IMAGE_BG:uint = Theme.FIELD;
+        private static const COLOR_BORDER:uint = Theme.BORDER;
 
         public function FileListItemRenderer()
         {
@@ -77,21 +79,22 @@ package objectview.renders
         {
             super.createChildren();
 
-            // 1. Renderer Background Fill
             _fill = new Rect();
-            _fill.left = 0;
-            _fill.right = 0;
-            _fill.top = 0;
-            _fill.bottom = 0;
-            _fill.fill = new SolidColor(COLOR_NORMAL, 0); // Start transparent? Or Opaque?
-            // If I set 0x1E1E22 it will be dark gray.
-            // If List has alternating colors, this ruins it. But ThingListRenderer doesn't support alternating colors (it forces one color).
-            // So we force one color.
-            SolidColor(_fill.fill).color = COLOR_NORMAL;
-            SolidColor(_fill.fill).alpha = 1; // Make it opaque
+            _fill.left = 1;
+            _fill.right = 1;
+            _fill.top = 1;
+            _fill.bottom = 1;
+            _fill.fill = new SolidColor(COLOR_NORMAL);
             addElement(_fill);
 
-            // 2. Image Background (existing _bgRect logic)
+            _border = new Rect();
+            _border.left = 0;
+            _border.right = 0;
+            _border.top = 0;
+            _border.bottom = 0;
+            _border.stroke = new SolidColorStroke(COLOR_BORDER, 1);
+            addElement(_border);
+
             _bgRect = new Rect();
             _bgRect.left = 3;
             _bgRect.verticalCenter = 0;
@@ -104,12 +107,10 @@ package objectview.renders
             _imageDisplay = new BitmapImage();
             _imageDisplay.left = 3;
             _imageDisplay.verticalCenter = 0;
-            // Min 32x32, Max 128x128 handled in set data or updateDisplayList?
-            // The Original MXML had minWidth/Height and maxWidth/Height on BitmapImage.
             addElement(_imageDisplay);
 
             _nameLabel = new Label();
-            _nameLabel.id = "nameLabel"; // Keep ID for consistency if referenced
+            _nameLabel.id = "nameLabel";
             addElement(_nameLabel);
         }
 
@@ -149,7 +150,7 @@ package objectview.renders
             if (_border && _border.stroke is SolidColorStroke)
             {
                 var stroke:SolidColorStroke = SolidColorStroke(_border.stroke);
-                stroke.color = selected ? 0xF5C518 : COLOR_BORDER;
+                stroke.color = selected ? Theme.ACCENT : COLOR_BORDER;
                 stroke.weight = 1;
             }
 
