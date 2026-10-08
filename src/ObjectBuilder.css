@@ -345,13 +345,6 @@ mg|GroupCheckBox {
     skinClass: ClassReference("com.mignari.skins.GroupSwitchSkin");
 }
 
-nail|GroupCheckBox {
-    backgroundColor: #141416;
-    borderColor: #2A2A2F;
-    shadowColor: #141416;
-    color: #E8E8EA;
-}
-
 nail|TabNavigator {
     backgroundColor: #141416;
     color: #E8E8EA;
