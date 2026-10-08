@@ -5,6 +5,7 @@ import spark.components.Label;
 
 /**
  * Single Font Awesome glyph. Does not replace PNG icons; later parts use this component.
+ * Defaults live on the instance so CSS does not need a type selector before this class is used.
  */
 public class FAIcon extends Label
 {
