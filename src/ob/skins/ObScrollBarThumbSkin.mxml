@@ -26,7 +26,7 @@
 
     <s:Rect left="1" right="1" top="1" bottom="1" radiusX="4" radiusY="4">
         <s:fill>
-            <s:SolidColor color="{Theme.BORDER}" color.over="{Theme.TEXT_DISABLED}" color.down="{Theme.TEXT_SECONDARY}"/>
+            <s:SolidColor color="0x3A3A42" color.over="0x4A4A55" color.down="{Theme.TEXT_SECONDARY}"/>
         </s:fill>
     </s:Rect>
 </s:SparkSkin>

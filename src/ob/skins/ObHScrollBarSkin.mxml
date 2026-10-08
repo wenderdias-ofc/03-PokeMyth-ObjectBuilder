@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
              xmlns:s="library://ns.adobe.com/flex/spark"
-             minHeight="8" minWidth="24"
-             alpha.disabled="0.5" alpha.inactive="0.55">
+             minHeight="10" minWidth="24"
+             alpha.disabled="0.5">
 
     <fx:Metadata>
         [HostComponent("spark.components.HScrollBar")]
@@ -18,6 +18,6 @@
               focusEnabled="false" tabEnabled="false"
               skinClass="ob.skins.ObScrollBarTrackSkin"/>
 
-    <s:Button id="thumb" focusEnabled="false" visible.inactive="false" tabEnabled="false"
+    <s:Button id="thumb" focusEnabled="false" tabEnabled="false" minHeight="8" minWidth="24"
               skinClass="ob.skins.ObScrollBarThumbSkin"/>
 </s:SparkSkin>

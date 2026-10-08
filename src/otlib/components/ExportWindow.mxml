@@ -44,7 +44,6 @@ THE SOFTWARE.
 
     <fx:Script>
         <![CDATA[
-            import com.mignari.skins.PixeledBorderContainerSkin;
             import com.mignari.utils.DialogDetail;
             
             import mx.collections.ArrayCollection;
@@ -635,7 +634,7 @@ THE SOFTWARE.
         </mg:GroupBox>
     </s:VGroup>
 
-    <s:BorderContainer width="100%" skinClass="com.mignari.skins.PixeledBorderContainerSkin">
+    <s:BorderContainer width="100%">
         <s:layout>
             <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
         </s:layout>

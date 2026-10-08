@@ -377,7 +377,7 @@ THE SOFTWARE.
                     <s:Label id="selectedCategoryValue"
                         width="54%"
                         maxDisplayedLines="3"
-                        color="0x9AC9F8"/>
+                        color="0xE8E8EA"/>
                 </s:HGroup>
                 <s:HGroup width="100%" gap="6" verticalAlign="middle">
                     <s:Label width="46%"
@@ -385,7 +385,7 @@ THE SOFTWARE.
                         text="{resourceManager.getString('strings', 'clientId') + ':'}"/>
                     <s:Label id="selectedIdValue"
                         width="54%"
-                        color="0x9AC9F8"/>
+                        color="0xE8E8EA"/>
                 </s:HGroup>
                 <s:HGroup id="selectedNameRow"
                     width="100%"
@@ -399,7 +399,7 @@ THE SOFTWARE.
                     <s:Label id="selectedNameValue"
                         width="54%"
                         maxDisplayedLines="3"
-                        color="0x9AC9F8"/>
+                        color="0xE8E8EA"/>
                 </s:HGroup>
                 <s:HGroup id="selectedServerIdRow"
                     width="100%"
@@ -412,7 +412,7 @@ THE SOFTWARE.
                         text="{resourceManager.getString('strings', 'serverItemId') + ':'}"/>
                     <s:Label id="selectedServerIdValue"
                         width="54%"
-                        color="0x9AC9F8"/>
+                        color="0xE8E8EA"/>
                 </s:HGroup>
                 <s:HGroup width="100%" gap="6" verticalAlign="top">
                     <s:Label width="46%"
@@ -421,7 +421,7 @@ THE SOFTWARE.
                     <s:Label id="selectedSizeValue"
                         width="54%"
                         maxDisplayedLines="3"
-                        color="0x9AC9F8"/>
+                        color="0xE8E8EA"/>
                 </s:HGroup>
             </s:VGroup>
 
@@ -433,7 +433,7 @@ THE SOFTWARE.
                 <s:Label id="filesVersionLabel"
                     width="54%"
                     maxDisplayedLines="2"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup id="otbVersionRow"
@@ -451,7 +451,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup id="attributeServerRow"
@@ -470,7 +470,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -479,7 +479,7 @@ THE SOFTWARE.
                     text="{resourceManager.getString('strings', 'spriteDimension') + ':'}"/>
                 <s:Label id="spriteDimensionLabel"
                     width="54%"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -491,7 +491,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:Label id="convertWarningLabel"
@@ -511,7 +511,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -523,7 +523,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -535,7 +535,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -547,7 +547,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -560,7 +560,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -573,7 +573,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -585,7 +585,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -597,7 +597,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -610,7 +610,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:Label id="itemFamilyLeavesLabel"
@@ -621,7 +621,7 @@ THE SOFTWARE.
             <s:Label id="itemFamilyLeavesValueLabel"
                 width="100%"
                 maxDisplayedLines="6"
-                color="0x9AC9F8"
+                color="0xE8E8EA"
                 visible="false"
                 includeInLayout="false"/>
 
@@ -634,7 +634,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -646,7 +646,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -658,7 +658,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -670,7 +670,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -682,7 +682,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="middle">
@@ -694,7 +694,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
 
             <s:HGroup width="100%" gap="6" verticalAlign="top">
@@ -707,7 +707,7 @@ THE SOFTWARE.
                     editable="false"
                     focusEnabled="false"
                     height="13"
-                    color="0x9AC9F8"/>
+                    color="0xE8E8EA"/>
             </s:HGroup>
         </s:VGroup>
     </s:Scroller>

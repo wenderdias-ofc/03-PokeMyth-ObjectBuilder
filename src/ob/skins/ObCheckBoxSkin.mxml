@@ -44,7 +44,7 @@
                               color.upAndSelected="{Theme.ACCENT}"
                               color.overAndSelected="{Theme.ACCENT}"
                               color.downAndSelected="{Theme.ACCENT_PRESSED}"
-                              color.disabledAndSelected="{Theme.ACCENT}"/>
+                              color.disabledAndSelected="{Theme.BORDER}"/>
             </s:fill>
         </s:Rect>
         <s:Ellipse width="14" height="14" top="2" left="2" left.selectedStates="16">

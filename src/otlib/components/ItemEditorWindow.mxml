@@ -529,7 +529,7 @@
 
     <s:Rect left="0" right="0" top="0" bottom="0">
         <s:fill>
-            <s:SolidColor color="0x494949"/>
+            <s:SolidColor color="0x1E1E22"/>
         </s:fill>
     </s:Rect>
 
@@ -557,7 +557,7 @@
                     height="100%"
                     fontSize="11"
                     borderAlpha="0"
-                    contentBackgroundColor="0x494949"
+                    contentBackgroundColor="0x1E1E22"
                     horizontalScrollPolicy="off"
                     allowMultipleSelection="true"
                     requireSelection="true"

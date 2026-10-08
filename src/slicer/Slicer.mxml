@@ -762,14 +762,14 @@ THE SOFTWARE.
         <!-- highlight -->
         <s:Rect left="-1" right="-1" top="1" bottom="0">
             <s:stroke>
-                <s:SolidColorStroke color="0x636363"/>
+                <s:SolidColorStroke color="0x1E1E22"/>
             </s:stroke>
         </s:Rect>
 
         <!-- border -->
         <s:Rect left="-1" right="-1" top="0" bottom="0">
             <s:stroke>
-                <s:SolidColorStroke color="0x272727"/>
+                <s:SolidColorStroke color="0x2A2A2F"/>
             </s:stroke>
         </s:Rect>
 
@@ -834,7 +834,7 @@ THE SOFTWARE.
         <!-- controls -->
         <s:BorderContainer width="150"
             height="100%"
-            skinClass="nail.components.skins.BorderContainerSkin">
+           >
             <s:layout>
                 <s:VerticalLayout paddingLeft="5"
                     paddingRight="5"
@@ -942,14 +942,14 @@ THE SOFTWARE.
         <!-- image container -->
         <s:BorderContainer width="100%"
             height="100%"
-            skinClass="nail.components.skins.BorderContainerSkin">
+           >
 
             <!-- background fill -->
             <otlib:CheckerBoard left="0"
                 right="0"
                 top="0"
                 bottom="0"
-                cellColors="{[0x636363, 0x535353]}"
+                cellColors="{[0x1E1E22, 0x1A1A1D]}"
                 mouseChildren="false"
                 mouseEnabled="false"/>
 
@@ -958,7 +958,7 @@ THE SOFTWARE.
                 height="100%"
                 mouseChildren="false"
                 mouseEnabled="false"
-                lineColor="0x636363"/>
+                lineColor="0x1E1E22"/>
 
             <s:Scroller left="15"
                 right="0"
@@ -989,7 +989,7 @@ THE SOFTWARE.
         <!-- sprite part list -->
         <s:BorderContainer width="150"
             height="100%"
-            skinClass="nail.components.skins.BorderContainerSkin">
+           >
             <s:layout>
                 <s:VerticalLayout paddingLeft="5"
                     paddingRight="5"
@@ -1004,7 +1004,7 @@ THE SOFTWARE.
                 <s:List id="spritePartList"
                     width="100%"
                     height="100%"
-                    contentBackgroundColor="0x494949"
+                    contentBackgroundColor="0x1E1E22"
                     borderVisible="false"
                     itemRenderer="otlib.components.renders.BitmapListRenderer"/>
             </nail:GroupBox>
