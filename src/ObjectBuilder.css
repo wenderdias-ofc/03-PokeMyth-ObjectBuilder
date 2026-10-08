@@ -25,7 +25,6 @@
 @namespace mg "library://ns.mignari.com/mg";
 @namespace otlib "otlib.components.*";
 @namespace ob "ob.components.*";
-@namespace theme "ob.theme.*";
 
 /*
  * Tokens match ob.theme.Theme.
@@ -156,24 +155,6 @@ mx|Alert {
 .obAlertTitle {
     color: #E8E8EA;
     fontWeight: bold;
-}
-
-mx|Menu {
-    backgroundColor: #1A1A1D;
-    borderColor: #2A2A2F;
-    color: #E8E8EA;
-    rollOverColor: #232328;
-    selectionColor: #3A3214;
-    textRollOverColor: #E8E8EA;
-    textSelectedColor: #F5C518;
-}
-
-mx|MenuBar {
-    color: #E8E8EA;
-    rollOverColor: #232328;
-    selectionColor: #3A3214;
-    textRollOverColor: #E8E8EA;
-    textSelectedColor: #F5C518;
 }
 
 s|Application {
@@ -377,11 +358,4 @@ otlib|PatternSlider {
 
 ob|Toolbar {
     skinClass: ClassReference("ob.components.skins.ToolbarSkin");
-}
-
-theme|FAIcon {
-    fontFamily: FontAwesomePro;
-    fontLookup: embeddedCFF;
-    color: #9A9AA2;
-    fontSize: 12;
 }
