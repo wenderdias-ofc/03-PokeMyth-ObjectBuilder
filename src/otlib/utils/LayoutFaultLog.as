@@ -15,7 +15,7 @@ package otlib.utils
             if (_seen[key])
                 return;
             _seen[key] = true;
-            Log.error(where + ": " + error.message, error.getStackTrace(), error.errorID);
+            Log.warn(where + ": " + error.errorID + " " + error.message + (error.getStackTrace() ? " | " + error.getStackTrace() : ""));
         }
     }
 }

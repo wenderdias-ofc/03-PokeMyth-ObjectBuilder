@@ -2024,6 +2024,8 @@ THE SOFTWARE.
             
                 function restoreSliderValue():void
                 {
+                    if (!thingTypeEditor || !thingTypeEditor.frameGroupSlider)
+                        return;
                     thingTypeEditor.frameGroupSlider.value = groupType;
                     thingTypeEditor.frameGroupSliderChange();
                 }
