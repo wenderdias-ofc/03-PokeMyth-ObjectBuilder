@@ -29,6 +29,7 @@ package otlib.components.renders
     import spark.components.supportClasses.ItemRenderer;
     import spark.primitives.BitmapImage;
     import spark.primitives.Rect;
+    import mx.graphics.BitmapFillMode;
     import mx.graphics.SolidColor;
     import mx.graphics.SolidColorStroke;
     import flash.events.MouseEvent;
@@ -95,6 +96,8 @@ package otlib.components.renders
             _imageDisplay = new BitmapImage();
             _imageDisplay.width = 32;
             _imageDisplay.height = 32;
+            _imageDisplay.smooth = false;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
             _imageDisplay.verticalCenter = 0;
             _imageDisplay.left = 5;
             addElement(_imageDisplay);

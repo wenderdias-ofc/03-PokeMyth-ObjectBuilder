@@ -31,8 +31,6 @@ package otlib.components.renders
 
     import mx.events.FlexEvent;
     import mx.graphics.BitmapFillMode;
-    import mx.graphics.BitmapScaleMode;
-    import mx.graphics.BitmapSmoothingQuality;
     import mx.resources.IResourceManager;
     import mx.resources.ResourceManager;
     import mx.graphics.SolidColor;
@@ -45,6 +43,7 @@ package otlib.components.renders
 
     import nail.logging.Log;
 
+    import otlib.utils.LayoutFaultLog;
     import otlib.components.ListBase;
     import otlib.components.SpriteList;
     import otlib.core.otlib_internal;
@@ -180,10 +179,12 @@ package otlib.components.renders
             _imageDisplay.top = 3;
             _imageDisplay.width = _iconSize;
             _imageDisplay.height = _iconSize;
-            _imageDisplay.fillMode = BitmapFillMode.SCALE;
-            _imageDisplay.scaleMode = BitmapScaleMode.LETTERBOX;
-            _imageDisplay.smooth = true;
-            _imageDisplay.smoothingQuality = BitmapSmoothingQuality.HIGH;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
+            _imageDisplay.smooth = false;
+            if (_imageDisplay.width < 2)
+                _imageDisplay.width = 2;
+            if (_imageDisplay.height < 2)
+                _imageDisplay.height = 2;
             addElement(_imageDisplay);
 
             // 5. ID Label
@@ -229,6 +230,18 @@ package otlib.components.renders
         {
             super.selected = value;
             invalidateDisplayList();
+        }
+
+        override public function validateDisplayList():void
+        {
+            try
+            {
+                super.validateDisplayList();
+            }
+            catch (error:Error)
+            {
+                LayoutFaultLog.once("SpriteGridRenderer", error);
+            }
         }
 
         override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void

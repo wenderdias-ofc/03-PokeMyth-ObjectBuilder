@@ -3127,7 +3127,7 @@ THE SOFTWARE.
                                     lineColor="0xFFFFFF"
                                     lineAlpha="0.3"/>
 
-                                <s:Image id="bitmapView"/>
+                                <s:Image id="bitmapView" minWidth="2" minHeight="2" smooth="false"/>
 
                                 <otlib:ThingDataView id="thingView"
                                     visible="false"

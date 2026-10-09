@@ -23,6 +23,7 @@
 package otlib.components.renders
 {
     import flash.display.BitmapData;
+    import flash.geom.Matrix;
     import flash.events.Event;
     import flash.ui.ContextMenu;
     import flash.events.MouseEvent;
@@ -30,7 +31,6 @@ package otlib.components.renders
     import mx.events.FlexEvent;
     import mx.graphics.BitmapFillMode;
     import mx.graphics.BitmapScaleMode;
-    import mx.graphics.BitmapSmoothingQuality;
     import mx.graphics.SolidColor;
     import mx.graphics.SolidColorStroke;
 
@@ -46,6 +46,7 @@ package otlib.components.renders
     import otlib.core.otlib_internal;
     import otlib.things.ThingType;
     import otlib.utils.BitmapUtils;
+    import otlib.utils.LayoutFaultLog;
     import otlib.utils.ThingListItem;
 
     use namespace otlib_internal;
@@ -58,6 +59,7 @@ package otlib.components.renders
         // --------------------------------------------------------------------------
 
         private var _imageDisplay:BitmapImage;
+        private var _scaledThumb:BitmapData;
         private var _idLabel:Label;
         private var _hovered:Boolean = false;
         private var _iconSize:uint = DEFAULT_ICON_SIZE;
@@ -179,7 +181,6 @@ package otlib.components.renders
                 var src:BitmapData = item.croppedBitmap;
                 if (!src)
                     src = item.getBitmap();
-                _imageDisplay.source = src;
                 fitThumbnail(src);
             }
             catch (error:Error)
@@ -188,23 +189,52 @@ package otlib.components.renders
             }
         }
 
-        /** Draw at 1:1 when the sprite fits. Scale down only when it is larger than the cell. */
+        /**
+         * 1:1 when the sprite fits. Never give BitmapImage a side below 2:
+         * smooth resample does new BitmapData(0, height) and Error #2015 kills LayoutManager.
+         */
         private function fitThumbnail(src:BitmapData):void
         {
             if (!_imageDisplay)
                 return;
-            var box:Number = _iconSize;
-            var bw:Number = src ? src.width : box;
-            var bh:Number = src ? src.height : box;
-            if (bw < 1)
-                bw = 1;
-            if (bh < 1)
-                bh = 1;
-            var scale:Number = 1;
-            if (bw > box || bh > box)
-                scale = Math.min(box / bw, box / bh);
-            _imageDisplay.width = Math.max(1, Math.round(bw * scale));
-            _imageDisplay.height = Math.max(1, Math.round(bh * scale));
+            _imageDisplay.smooth = false;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
+            if (!src || src.width < 1 || src.height < 1)
+            {
+                _imageDisplay.source = null;
+                _imageDisplay.width = 2;
+                _imageDisplay.height = 2;
+                return;
+            }
+            var box:int = _iconSize < 2 ? 2 : int(_iconSize);
+            var bw:int = src.width;
+            var bh:int = src.height;
+            var tw:int = Math.max(2, bw);
+            var th:int = Math.max(2, bh);
+            var display:BitmapData = src;
+            if (bw > box || bh > box || bw < 2 || bh < 2)
+            {
+                var scale:Number = 1;
+                if (bw > box || bh > box)
+                    scale = Math.min(box / bw, box / bh);
+                tw = Math.max(2, int(Math.round(bw * scale)));
+                th = Math.max(2, int(Math.round(bh * scale)));
+                if (_scaledThumb)
+                    _scaledThumb.dispose();
+                _scaledThumb = new BitmapData(tw, th, true, 0);
+                var matrix:Matrix = new Matrix();
+                matrix.scale(tw / bw, th / bh);
+                _scaledThumb.draw(src, matrix, null, null, null, false);
+                display = _scaledThumb;
+            }
+            else if (_scaledThumb)
+            {
+                _scaledThumb.dispose();
+                _scaledThumb = null;
+            }
+            _imageDisplay.source = display;
+            _imageDisplay.width = tw;
+            _imageDisplay.height = th;
         }
 
         override protected function measure():void
@@ -245,10 +275,11 @@ package otlib.components.renders
             _imageDisplay = new BitmapImage();
             _imageDisplay.horizontalCenter = 0;
             _imageDisplay.top = 4;
-            _imageDisplay.fillMode = BitmapFillMode.SCALE;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
             _imageDisplay.scaleMode = BitmapScaleMode.LETTERBOX;
-            _imageDisplay.smooth = true;
-            _imageDisplay.smoothingQuality = BitmapSmoothingQuality.HIGH;
+            _imageDisplay.smooth = false;
+            _imageDisplay.width = 2;
+            _imageDisplay.height = 2;
             addElement(_imageDisplay);
 
             applyIconLayout();
@@ -298,9 +329,29 @@ package otlib.components.renders
             invalidateDisplayList();
         }
 
+        override public function validateDisplayList():void
+        {
+            try
+            {
+                super.validateDisplayList();
+            }
+            catch (error:Error)
+            {
+                LayoutFaultLog.once("ThingGridRenderer", error);
+            }
+        }
+
         override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
         {
-            super.updateDisplayList(unscaledWidth, unscaledHeight);
+            try
+            {
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+            }
+            catch (error:Error)
+            {
+                LayoutFaultLog.once("ThingGridRenderer", error);
+                return;
+            }
 
             var color:uint = COLOR_NORMAL;
             if (selected)

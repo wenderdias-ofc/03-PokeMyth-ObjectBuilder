@@ -361,9 +361,15 @@ package otlib.components
             }
             else
             {
-                var indicesInView:Vector.<int> = dataGroup.getItemIndicesInView();
-                firstVisible = dataProvider.getItemAt(indicesInView[0]) as IListObject;
-                lastVisible = dataProvider.getItemAt(indicesInView[indicesInView.length - 1]) as IListObject;
+                var indicesInView:Vector.<int> = (dataGroup && dataProvider) ? dataGroup.getItemIndicesInView() : null;
+                if (!indicesInView || indicesInView.length == 0 || dataProvider.length == 0)
+                    return;
+                var firstIndex:int = indicesInView[0];
+                var lastIndex:int = indicesInView[indicesInView.length - 1];
+                if (firstIndex < 0 || lastIndex < 0 || firstIndex >= dataProvider.length || lastIndex >= dataProvider.length)
+                    return;
+                firstVisible = dataProvider.getItemAt(firstIndex) as IListObject;
+                lastVisible = dataProvider.getItemAt(lastIndex) as IListObject;
             }
             // If scrollSave is from a different list (e.g. filter toggled), force scroll
             var scrollSaveInvalid:Boolean = _scrollSave &&
