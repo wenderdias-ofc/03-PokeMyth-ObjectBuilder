@@ -85,20 +85,31 @@ package otlib.utils
         // Public
         // --------------------------------------
 
+        public function get hasThumbnail():Boolean
+        {
+            return _bitmap != null || (pixels != null && pixels.length > 0);
+        }
+
         public function getBitmap(backgroundColor:uint = 0x00000000):BitmapData
         {
             if (pixels && thing && frameGroup && !_bitmap)
             {
                 pixels.position = 0;
-                _bitmap = new BitmapData(Math.max(SpriteExtent.DEFAULT_SIZE, frameGroup.width * SpriteExtent.DEFAULT_SIZE), Math.max(SpriteExtent.DEFAULT_SIZE, frameGroup.height * SpriteExtent.DEFAULT_SIZE), true, backgroundColor);
-                if (frameGroup.width != 0 &&
-                        frameGroup.height != 0 &&
-                        pixels.length == (_bitmap.width * _bitmap.height * 4))
+                var bw:int = int(frameGroup.width) * SpriteExtent.DEFAULT_SIZE;
+                var bh:int = int(frameGroup.height) * SpriteExtent.DEFAULT_SIZE;
+                if (bw < 1)
+                    bw = SpriteExtent.DEFAULT_SIZE;
+                if (bh < 1)
+                    bh = SpriteExtent.DEFAULT_SIZE;
+                if (bw > 512)
+                    bw = 512;
+                if (bh > 512)
+                    bh = 512;
+                if (pixels.length == bw * bh * 4)
                 {
+                    _bitmap = new BitmapData(bw, bh, true, backgroundColor);
                     _bitmap.setPixels(_bitmap.rect, pixels);
                 }
-
-                // Clear raw pixels to save memory
                 pixels.clear();
                 pixels = null;
             }

@@ -296,12 +296,39 @@ package otlib.components
         }
 
         private var _gridLayoutDepth:int;
+        private var _gridLayoutPasses:int;
+        private var _gridLayoutWidth:Number = -1;
+        private var _thumbnailGeneration:uint;
+
+        /** Bumped on every page so in-flight cell updates from the previous page are dropped. */
+        public function get thumbnailGeneration():uint
+        {
+            return _thumbnailGeneration;
+        }
+
+        override public function setListObjects(list:*):void
+        {
+            _thumbnailGeneration++;
+            _gridLayoutPasses = 0;
+            super.setListObjects(list);
+        }
 
         override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
         {
             super.updateDisplayList(unscaledWidth, unscaledHeight);
             if (_viewMode != VIEW_MODE_GRID || _gridLayoutDepth > 0)
                 return;
+            if (Math.abs(unscaledWidth - _gridLayoutWidth) > 8)
+            {
+                _gridLayoutWidth = unscaledWidth;
+                _gridLayoutPasses = 0;
+            }
+            // A 2x2 effect page changes the scrollbar and measured height. Without a
+            // cap, updateDisplayList invalidates itself until the layout manager gives up
+            // and Flex stops dispatching clicks. Three passes is enough to settle.
+            if (_gridLayoutPasses >= 3)
+                return;
+            _gridLayoutPasses++;
             _gridLayoutDepth++;
             try
             {
@@ -441,9 +468,6 @@ package otlib.components
                         r.iconSize = size;
                 }
             }
-
-            this.dataGroup.invalidateSize();
-            this.dataGroup.invalidateDisplayList();
 
             if (pageChanged && !exact && !_suppressMetricsEvent)
                 dispatchEvent(new Event(EVENT_GRID_METRICS_CHANGED));
