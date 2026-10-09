@@ -28,6 +28,8 @@ THE SOFTWARE.
     xmlns:otlib="otlib.components.*"
     xmlns:ob="ob.components.*"
     xmlns:menu="ob.menu.*"
+    xmlns:shell="ob.shell.*"
+    xmlns:ui="ob.ui.*"
     xmlns:mg="library://ns.mignari.com/mg"
     implements="ob.core.IObjectBuilder"
     minWidth="1200"
@@ -319,6 +321,12 @@ THE SOFTWARE.
             private var _showPreviewPanel:Boolean = true;
             private var _showThingsPanel:Boolean = true;
             private var _showSpritesPanel:Boolean = true;
+            private var _showInfoPanel:Boolean = true;
+            private var _showEditorPanel:Boolean = true;
+            [Bindable]
+            private var _statusText:String = "Ready";
+            [Bindable]
+            private var _clientCounts:String = "";
             private var _showPanelChanged:Boolean;
             private var _progressWidget:ProgressWidget;
             private var _pixelAlignWindow:PixelAlignBatchWindow;
@@ -517,6 +525,44 @@ THE SOFTWARE.
                     _showPanelChanged = true;
                     invalidateProperties();
                 }
+            }
+
+            public function get showInfoPanel():Boolean
+            {
+                return _showInfoPanel;
+            }
+            public function set showInfoPanel(value:Boolean):void
+            {
+                if (_showInfoPanel != value)
+                {
+                    _showInfoPanel = value;
+                    _showPanelChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get showEditorPanel():Boolean
+            {
+                return _showEditorPanel;
+            }
+            public function set showEditorPanel(value:Boolean):void
+            {
+                if (_showEditorPanel != value)
+                {
+                    _showEditorPanel = value;
+                    _showPanelChanged = true;
+                    invalidateProperties();
+                }
+            }
+
+            public function get showLogPanel():Boolean
+            {
+                return logPanel ? logPanel.expanded : true;
+            }
+            public function set showLogPanel(value:Boolean):void
+            {
+                if (logPanel && logPanel.expanded != value)
+                    logPanel.expanded = value;
             }
 
             public function get dualMode():Boolean
@@ -1932,6 +1978,7 @@ THE SOFTWARE.
                 _thingData = null;
                 _thingDataChanged = false;
                 _clientInfo = null;
+                refreshClientCounts();
                 _nextThingData = null;
                 _selectThingIndex = -1;
             
@@ -2043,12 +2090,28 @@ THE SOFTWARE.
             
                 if (_showPanelChanged)
                 {
-                    previewPanel.visible = _showPreviewPanel;
-                    previewPanel.includeInLayout = _showPreviewPanel;
+                    var showColumn:Boolean = _showPreviewPanel || _showInfoPanel;
+                    previewPanel.visible = showColumn;
+                    previewPanel.includeInLayout = showColumn;
+                    if (infoBlock)
+                    {
+                        infoBlock.visible = _showInfoPanel;
+                        infoBlock.includeInLayout = _showInfoPanel;
+                    }
+                    if (previewBlock)
+                    {
+                        previewBlock.visible = _showPreviewPanel;
+                        previewBlock.includeInLayout = _showPreviewPanel;
+                    }
                     thingsPanel.visible = _showThingsPanel;
                     thingsPanel.includeInLayout = _showThingsPanel;
                     spritesPanel.visible = _showSpritesPanel;
                     spritesPanel.includeInLayout = _showSpritesPanel;
+                    if (editorPanel)
+                    {
+                        editorPanel.visible = _showEditorPanel;
+                        editorPanel.includeInLayout = _showEditorPanel;
+                    }
                     showThingsPanelButton.selected = _showThingsPanel;
                     _showPanelChanged = false;
                 }
@@ -2070,7 +2133,17 @@ THE SOFTWARE.
                 visible = true;
                 activate();
             
-                if (_settings.maximized)
+                if (!isNaN(_settings.windowX))
+                    nativeWindow.x = _settings.windowX;
+                if (!isNaN(_settings.windowY))
+                    nativeWindow.y = _settings.windowY;
+                if (!isNaN(_settings.windowWidth) && _settings.windowWidth > 0)
+                    nativeWindow.width = _settings.windowWidth;
+                if (!isNaN(_settings.windowHeight) && _settings.windowHeight > 0)
+                    nativeWindow.height = _settings.windowHeight;
+                if (_settings.maximized && windowChrome)
+                    windowChrome.toggleMaximize();
+                else if (_settings.maximized)
                     maximize();
 
                 previewPanel.width = Math.max(previewPanel.minWidth, _settings.previewContainerWidth);
@@ -2092,6 +2165,8 @@ THE SOFTWARE.
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
                 showSpritesPanel = _settings.showSpritesPanel;
+                showInfoPanel = _settings.showInfoPanel;
+                showEditorPanel = _settings.showEditorPanel;
                 thingStepper.amount = _settings.objectsListAmount;
                 spriteStepper.amount = _settings.spritesListAmount;
                 hideEmptyObjectsCheckbox.selected = _settings.hideEmptyObjects;
@@ -2200,7 +2275,14 @@ THE SOFTWARE.
             
             private function saveSettings():void
             {
-                _settings.maximized = (nativeWindow.displayState == NativeWindowDisplayState.MAXIMIZED);
+                _settings.maximized = windowChrome ? windowChrome.isFillingScreen : (nativeWindow.displayState == NativeWindowDisplayState.MAXIMIZED);
+                if (!windowChrome || !windowChrome.isFillingScreen)
+                {
+                    _settings.windowX = nativeWindow.x;
+                    _settings.windowY = nativeWindow.y;
+                    _settings.windowWidth = nativeWindow.width;
+                    _settings.windowHeight = nativeWindow.height;
+                }
                 _settings.showLogPanel = logPanel.expanded;
                 _settingsManager.saveSettings(_settings);
             }
@@ -2262,6 +2344,7 @@ THE SOFTWARE.
                     throw new NullArgumentError("info");
             
                 _clientInfo = info;
+                refreshClientCounts();
                 if (_dualLoadInProgress)
                     return;
 
@@ -2889,6 +2972,8 @@ THE SOFTWARE.
                 _settings.showPreviewPanel = showPreviewPanel;
                 _settings.showThingsPanel = showThingsPanel;
                 _settings.showSpritesPanel = showSpritesPanel;
+                _settings.showInfoPanel = showInfoPanel;
+                _settings.showEditorPanel = showEditorPanel;
                 _settings.previewZoom = _previewZoom;
                 if (spritesViewStack)
                     _settings.spritesActiveTab = spritesViewStack.selectedIndex;
@@ -2901,6 +2986,7 @@ THE SOFTWARE.
                     _progressWidget.progress(id, 100, 100, null);
                     _progressWidget.close();
                 }
+                _statusText = "Ready";
             }
             
             private function progressCallback(id:String, loaded:uint, total:uint, label:String):void
@@ -2942,6 +3028,21 @@ THE SOFTWARE.
                 }
             
                 _progressWidget.progress(id, loaded, total, label);
+                _statusText = label ? label : "Ready";
+            }
+
+            private function refreshClientCounts():void
+            {
+                if (!_clientInfo || !_clientInfo.loaded)
+                {
+                    _clientCounts = "";
+                    return;
+                }
+                _clientCounts = "Items " + _clientInfo.maxItemId +
+                    "   Outfits " + _clientInfo.maxOutfitId +
+                    "   Pokemon " + _clientInfo.maxPokemonId +
+                    "   Effects " + _clientInfo.maxEffectId +
+                    "   Missiles " + _clientInfo.maxMissileId;
             }
             
             private function logCallback(level:uint, message:String, stack:String, id:uint):void
@@ -3026,6 +3127,8 @@ THE SOFTWARE.
                     text += "*";
             
                 this.title = text;
+                if (windowChrome)
+                    windowChrome.contextTitle = text;
             }
             
             private function openErrorWindow(message:String):void
@@ -3132,8 +3235,20 @@ THE SOFTWARE.
                 }
             }
             
+            private function attachWindowChrome():void
+            {
+                if (!windowChrome)
+                    return;
+                windowChrome.attachMenu(nativeMenu);
+                windowChrome.installResize();
+            }
+
             protected function applicationCompleteHandler(event:FlexEvent):void
             {
+                if (windowChrome)
+                {
+                    callLater(attachWindowChrome);
+                }
                 systemManager.stage.nativeWindow.addEventListener(
                         NativeWindowDisplayStateEvent.DISPLAY_STATE_CHANGING,
                         displayStateChangingHandler);
@@ -5909,6 +6024,30 @@ THE SOFTWARE.
                     case Menu.WINDOW_LOG:
                         toggleLogPanel();
                         break;
+
+                    case Menu.WINDOW_SHOW_INFO:
+                        showInfoPanel = !showInfoPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_PREVIEW:
+                        showPreviewPanel = !showPreviewPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_OBJECTS:
+                        showThingsPanel = !showThingsPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_EDITOR:
+                        showEditorPanel = !showEditorPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_SPRITES:
+                        showSpritesPanel = !showSpritesPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_LOG:
+                        showLogPanel = !showLogPanel;
+                        break;
             
                     case Menu.WINDOW_VERSIONS:
                         openVersionsWindow();
@@ -6291,9 +6430,13 @@ THE SOFTWARE.
             selected="nativeMenuSelectedHandler(event)"/>
     </s:menu>
 
-    <ob:Toolbar id="toobar" width="100%" height="35"/>
+    <shell:WindowChrome id="windowChrome" left="0" right="0" top="0"
+        objectBuilderPage="toobar.requestObjectBuilderPage()"
+        itemEditorPage="toobar.requestItemEditorPage()"/>
 
-    <mx:VDividedBox width="100%" top="35" bottom="0">
+    <ob:Toolbar id="toobar" width="100%" height="32" top="64"/>
+
+    <mx:VDividedBox width="100%" top="96" bottom="28">
 
         <mx:ViewStack id="mainPageStack"
             width="100%"
@@ -6321,8 +6464,12 @@ THE SOFTWARE.
                     <s:VerticalLayout horizontalAlign="center" padding="5" gap="5"/>
                 </s:layout>
 
-                <otlib:FilesInfoPanel id="infoPanel" width="100%"/>
+                <s:VGroup id="infoBlock" width="100%" gap="4">
+                    <ui:PanelHeader iconName="circle-info" title="Info" close="showInfoPanel = false"/>
+                    <otlib:FilesInfoPanel id="infoPanel" width="100%"/>
+                </s:VGroup>
 
+                <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
                 <nail:ShadowLine width="100%"/>
 
                 <s:HGroup width="100%"
@@ -6339,16 +6486,19 @@ THE SOFTWARE.
                         toolTip="@Resource(key='showObjectList', bundle='strings')"
                         width="20" height="20"
                         selected="true"
-                        icon="{Assets.SHOW_LIST_ICON}"
+                        styleName="faIcon"
+                        label="&#xF03A;"
                         change="{showThingsPanel = showThingsPanelButton.selected;}"/>
                 </s:HGroup>
 
+                <ui:PanelHeader iconName="eye" title="Preview" close="showPreviewPanel = false"/>
                 <ob:ThingPreviewPanel id="thingPreview"
                     width="100%" height="100%"
                     showZoom="true"
                     showColorize="true"
                     minPreviewSize="160"
                     zoomChanged="thingPreviewZoomChangedHandler(event)"/>
+                </s:VGroup>
             </s:BorderContainer>
 
             <!-- thing list container -->
@@ -6360,6 +6510,7 @@ THE SOFTWARE.
                     <s:VerticalLayout horizontalAlign="center" padding="5" gap="5"/>
                 </s:layout>
 
+                <ui:PanelHeader iconName="cubes" title="Objects" close="showThingsPanel = false"/>
                 <nail:GroupBox id="objectListGroupBox"
                     label="@Resource(key='objects', bundle='strings')"
                     width="100%" height="100%">
@@ -6538,66 +6689,49 @@ THE SOFTWARE.
                     <s:HGroup horizontalCenter="0" verticalCenter="0" gap="3">
                         <s:Button id="replaceThingButton"
                             toolTip="@Resource(key='replace', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.REPLACE}"
+                            width="22" height="22" styleName="faIcon" label="&#xF362;"
                             click="replaceThingHandler(event)"/>
                         <s:Button id="importThingButton"
                             toolTip="@Resource(key='import', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.IMPORT}"
+                            width="22" height="22" styleName="faIcon" label="&#xF56F;"
                             click="importThingHandler(event)"/>
                         <s:Button id="exportThingButton"
                             toolTip="@Resource(key='export', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.EXPORT}"
+                            width="22" height="22" styleName="faIcon" label="&#xF56E;"
                             click="exportThingHandler(event)"/>
                         <s:Button id="exportAllThingButton"
                             toolTip="@Resource(key='exportAll', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.EXPORT_ALL}"
+                            width="22" height="22" styleName="faIcon" label="&#xF019;"
                             click="exportAllThingsHandler(event)"/>
                         <s:Button id="editThingButton"
                             toolTip="@Resource(key='edit', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.EDIT}"
+                            width="22" height="22" styleName="faIcon" label="&#xF044;"
                             click="editThingHandler(event)"/>
                         <s:Button id="duplicateThingButton"
                             toolTip="@Resource(key='duplicate', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.DUPLICATE}"
+                            width="22" height="22" styleName="faIcon" label="&#xF24D;"
                             click="duplicateThingHandler(event)"/>
                         <s:Button id="newThingButton"
                             toolTip="@Resource(key='new', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.NEW}"
+                            width="22" height="22" styleName="faIcon" label="&#xF067;"
                             click="newThingHandler(event)"/>
                         <s:Button id="removeThingButton"
                             toolTip="@Resource(key='remove', bundle='strings')"
-                            width="22"
-                            height="22"
-                            icon="{Assets.DELETE}"
+                            width="22" height="22" styleName="faIcon" label="&#xF1F8;"
                             click="removeThingHandler(event)"/>
                     </s:HGroup>
                     <s:Button id="findThingButton"
                         right="3"
                         verticalCenter="0"
                         toolTip="@Resource(key='find', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.BINOCULARS}"
+                        width="22" height="22" styleName="faIcon" label="&#xF002;"
                         click="openFindWindowHandler(event)"/>
                 </s:Group>
             </s:BorderContainer>
 
             <!-- ThingType editor -->
-            <s:Group minWidth="310" width="100%" height="100%">
+            <s:Group id="editorPanel" minWidth="310" width="100%" height="100%">
+                <ui:PanelHeader iconName="pen-to-square" title="Editor" close="showEditorPanel = false"/>
                 <s:layout>
                     <s:VerticalLayout gap="-1"/>
                 </s:layout>
@@ -6654,6 +6788,7 @@ THE SOFTWARE.
                     <s:VerticalLayout horizontalAlign="center" padding="5" gap="5"/>
                 </s:layout>
 
+                <ui:PanelHeader iconName="image" title="Sprites" close="showSpritesPanel = false"/>
                 <nail:GroupBox label="@Resource(key='sprites', bundle='strings')"
                     width="100%" height="100%">
                     <nail:layout>
@@ -6738,51 +6873,35 @@ THE SOFTWARE.
                 <s:HGroup width="100%" horizontalAlign="center" verticalAlign="middle" gap="3">
                     <s:Button id="replaceSpriteButton"
                         toolTip="@Resource(key='replace', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.REPLACE}"
+                        width="22" height="22" styleName="faIcon" label="&#xF362;"
                         click="replaceSpriteHandler(event)"/>
                     <s:Button id="importSpriteButton"
                         toolTip="@Resource(key='import', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.IMPORT}"
+                        width="22" height="22" styleName="faIcon" label="&#xF56F;"
                         click="importSpriteHandler(event)"/>
                     <s:Button id="exportSpriteButton"
                         toolTip="@Resource(key='export', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.EXPORT}"
+                        width="22" height="22" styleName="faIcon" label="&#xF56E;"
                         click="exportSpriteHandler(event)"/>
                     <s:Button id="exportAllSpriteButton"
                         toolTip="@Resource(key='exportAll', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.EXPORT_ALL}"
+                        width="22" height="22" styleName="faIcon" label="&#xF019;"
                         click="exportAllSpritesHandler(event)"/>
                     <s:Button id="copySpriteButton"
                         toolTip="@Resource(key='copy', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.MINI_COPY}"
+                        width="22" height="22" styleName="faIcon" label="&#xF0C5;"
                         click="onCopySprite()"/>
                     <s:Button id="pasteSpriteButton"
                         toolTip="@Resource(key='paste', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.MINI_PASTE}"
+                        width="22" height="22" styleName="faIcon" label="&#xF0EA;"
                         click="onPasteSprite()"/>
                     <s:Button id="newSpriteButton"
                         toolTip="@Resource(key='new', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.NEW}"
+                        width="22" height="22" styleName="faIcon" label="&#xF067;"
                         click="newSpriteButtonClickHandler(event)"/>
                     <s:Button id="removeSpriteButton"
                         toolTip="@Resource(key='remove', bundle='strings')"
-                        width="22"
-                        height="22"
-                        icon="{Assets.DELETE}"
+                        width="22" height="22" styleName="faIcon" label="&#xF1F8;"
                         click="removeSpriteHandler(event)"/>
                 </s:HGroup>
             </s:BorderContainer>
@@ -6850,4 +6969,18 @@ THE SOFTWARE.
             dataProvider="{_logs}"
             clear="logPanelClearHandler(event)"/>
     </mx:VDividedBox>
+
+    <s:Group left="0" right="0" bottom="0" height="28">
+        <s:Rect left="0" right="0" top="0" bottom="0">
+            <s:fill><s:SolidColor color="0x141416"/></s:fill>
+        </s:Rect>
+        <s:Label id="statusLabel" left="12" verticalCenter="0" text="{_statusText}" color="0x9A9AA2" fontSize="11"/>
+        <s:Label id="countsLabel" horizontalCenter="0" verticalCenter="0" text="{_clientCounts}" color="0x9A9AA2" fontSize="11"/>
+        <s:HGroup right="8" verticalCenter="0" gap="8" verticalAlign="middle">
+            <s:Label text="{Descriptor.getVersionNumber()}" color="0x9A9AA2" fontSize="11"/>
+            <s:ToggleButton id="logToggleButton" width="22" height="22" styleName="faIcon" label="&#xF022;"
+                toolTip="Log" selected="{logPanel.expanded}"
+                change="showLogPanel = logToggleButton.selected"/>
+        </s:HGroup>
+    </s:Group>
 </s:WindowedApplication>

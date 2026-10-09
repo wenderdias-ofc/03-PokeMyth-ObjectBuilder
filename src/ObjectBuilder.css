@@ -95,7 +95,7 @@
     fontStyle: normal;
     embedAsCFF: true;
     advancedAntiAliasing: true;
-    unicodeRange: U+E196, U+F002, U+F00A, U+F00D, U+F013, U+F03A, U+F03E, U+F054, U+F058, U+F067, U+F068, U+F077, U+F078, U+F07B, U+F07C, U+F0B0, U+F0C7, U+F1B2, U+F1DE, U+F1F8, U+F2D0, U+F2D2, U+F2EA;
+    unicodeRange: U+E196, U+F002, U+F00A, U+F00D, U+F00E, U+F010, U+F013, U+F019, U+F022, U+F03A, U+F03E, U+F044, U+F049, U+F04A, U+F04B, U+F04C, U+F04E, U+F050, U+F053, U+F054, U+F058, U+F05A, U+F067, U+F068, U+F06E, U+F074, U+F077, U+F078, U+F07B, U+F07C, U+F093, U+F0B0, U+F0C5, U+F0C7, U+F0EA, U+F1B2, U+F1B3, U+F1DE, U+F1F8, U+F24D, U+F2D0, U+F2D1, U+F2D2, U+F2EA, U+F362, U+F56E, U+F56F;
 }
 
 global {
@@ -237,6 +237,21 @@ s|Button.primary {
 s|Button.iconButton {
     skinClass: ClassReference("ob.skins.ObIconButtonSkin");
     color: #9A9AA2;
+}
+
+s|Button.faIcon {
+    skinClass: ClassReference("ob.skins.ObIconButtonSkin");
+    color: #9A9AA2;
+    fontFamily: FontAwesomePro;
+    fontLookup: embeddedCFF;
+    fontSize: 12;
+}
+
+s|ToggleButton.faIcon {
+    color: #9A9AA2;
+    fontFamily: FontAwesomePro;
+    fontLookup: embeddedCFF;
+    fontSize: 12;
 }
 
 s|ToggleButton {

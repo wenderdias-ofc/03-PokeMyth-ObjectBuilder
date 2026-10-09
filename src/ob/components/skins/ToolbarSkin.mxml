@@ -13,12 +13,6 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
         [ResourceBundle("strings")]
     </fx:Metadata>
 
-    <fx:Script>
-        <![CDATA[
-            import otlib.assets.Assets;
-        ]]>
-    </fx:Script>
-
     <s:states>
         <s:State name="normal"/>
         <s:State name="disabled"/>
@@ -49,31 +43,31 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.new')}"
-            icon="{Assets.NEW_FILE}"
-            skinClass="nail.components.skins.IconButtonSkin"/>
+            label="&#xF067;"
+            styleName="faIcon"/>
 
         <s:Button id="openButton"
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.open')}"
-            icon="{Assets.OPEN}"
-            skinClass="nail.components.skins.IconButtonSkin"/>
+            label="&#xF07C;"
+            styleName="faIcon"/>
 
         <s:Button id="compileButton"
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.compile')}"
-            icon="{Assets.SAVE}"
+            label="&#xF0C7;"
             enabled="false"
-            skinClass="nail.components.skins.IconButtonSkin"/>
+            styleName="faIcon"/>
 
         <s:Button id="compileAsButton"
             width="25"
             height="25"
             enabled="false"
             toolTip="{resourceManager.getString('strings', 'menu.compileAs')}"
-            icon="{Assets.SAVE_AS}"
-            skinClass="nail.components.skins.IconButtonSkin"/>
+            label="&#xF56E;"
+            styleName="faIcon"/>
 
         <nail:ShadowLine height="20"/>
 
@@ -81,12 +75,12 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.logWindow')}"
-            icon="{Assets.LOG}"
-            skinClass="nail.components.skins.IconButtonSkin"/>
+            label="&#xF022;"
+            styleName="faIcon"/>
     </s:Group>
 
     <!-- Center: page navigation tabs -->
-    <s:HGroup id="pageTabsGroup"
+    <s:HGroup id="pageTabsGroup" visible="false" includeInLayout="false"
         horizontalCenter="0" verticalCenter="0"
         gap="4" verticalAlign="middle">
 

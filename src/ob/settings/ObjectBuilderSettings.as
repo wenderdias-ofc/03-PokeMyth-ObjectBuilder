@@ -56,12 +56,18 @@ package ob.settings
         public var sprSignature:int;
         public var autosaveThingChanges:Boolean;
         public var maximized:Boolean = true;
+        public var windowX:Number = NaN;
+        public var windowY:Number = NaN;
+        public var windowWidth:Number = NaN;
+        public var windowHeight:Number = NaN;
         public var previewContainerWidth:Number = 0;
         public var thingListContainerWidth:Number = 0;
         public var spritesContainerWidth:Number = 0;
         public var showPreviewPanel:Boolean = true;
         public var showThingsPanel:Boolean = true;
         public var showSpritesPanel:Boolean = true;
+        public var showInfoPanel:Boolean = true;
+        public var showEditorPanel:Boolean = true;
         public var language:String = "en_US";
         public var extended:Boolean;
         public var transparency:Boolean;
