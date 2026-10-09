@@ -295,11 +295,22 @@ package otlib.components
                 ThingGridRenderer.sharedIconSize = _iconSize;
         }
 
+        private var _gridLayoutDepth:int;
+
         override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
         {
             super.updateDisplayList(unscaledWidth, unscaledHeight);
-            if (_viewMode == VIEW_MODE_GRID)
+            if (_viewMode != VIEW_MODE_GRID || _gridLayoutDepth > 0)
+                return;
+            _gridLayoutDepth++;
+            try
+            {
                 applyGridLayout(false, false);
+            }
+            finally
+            {
+                _gridLayoutDepth--;
+            }
         }
 
         /**

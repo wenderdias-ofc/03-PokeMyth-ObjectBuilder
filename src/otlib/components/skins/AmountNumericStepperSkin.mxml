@@ -50,18 +50,21 @@ THE SOFTWARE.
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="First"
         styleName="faIcon" label="&#xF049;"/>
 
     <s:Button id="previousAmountButton"
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="Previous page"
         styleName="faIcon" label="&#xF04A;"/>
 
     <s:Button id="decrementButton"
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="Previous"
         styleName="faIcon" label="&#xF053;"/>
 
     <s:TextInput id="textDisplay"
@@ -75,17 +78,20 @@ THE SOFTWARE.
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="Next"
         styleName="faIcon" label="&#xF054;"/>
 
     <s:Button id="nextAmountButton"
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="Next page"
         styleName="faIcon" label="&#xF04E;"/>
 
     <s:Button id="lastButton"
         width="19"
         height="19"
         tabEnabled="false"
+        toolTip="Last"
         styleName="faIcon" label="&#xF050;"/>
 </s:SparkSkin>

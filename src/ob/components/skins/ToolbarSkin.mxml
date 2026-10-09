@@ -42,21 +42,21 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
         <s:Button id="newButton"
             width="25"
             height="25"
-            toolTip="{resourceManager.getString('strings', 'menu.new')}"
+            toolTip="New (Ctrl+N)"
             label="&#xF067;"
             styleName="faIcon"/>
 
         <s:Button id="openButton"
             width="25"
             height="25"
-            toolTip="{resourceManager.getString('strings', 'menu.open')}"
+            toolTip="Open (Ctrl+O)"
             label="&#xF07C;"
             styleName="faIcon"/>
 
         <s:Button id="compileButton"
             width="25"
             height="25"
-            toolTip="{resourceManager.getString('strings', 'menu.compile')}"
+            toolTip="Compile (Ctrl+S)"
             label="&#xF0C7;"
             enabled="false"
             styleName="faIcon"/>
@@ -65,7 +65,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             width="25"
             height="25"
             enabled="false"
-            toolTip="{resourceManager.getString('strings', 'menu.compileAs')}"
+            toolTip="Compile As (Ctrl+Shift+S)"
             label="&#xF56E;"
             styleName="faIcon"/>
 
@@ -74,7 +74,7 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
         <s:Button id="openLogWindowButton"
             width="25"
             height="25"
-            toolTip="{resourceManager.getString('strings', 'menu.logWindow')}"
+            toolTip="Log (Ctrl+L)"
             label="&#xF022;"
             styleName="faIcon"/>
     </s:Group>

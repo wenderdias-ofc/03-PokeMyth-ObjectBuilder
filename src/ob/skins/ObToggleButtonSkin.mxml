@@ -55,7 +55,6 @@
     <s:HGroup left="8" right="8" top="1" bottom="1" verticalAlign="middle" horizontalAlign="center" gap="6">
         <s:BitmapImage id="iconDisplay"/>
         <s:Label id="labelDisplay" maxDisplayedLines="1" textAlign="center" verticalAlign="middle"
-                 color="{Theme.TEXT_PRIMARY}" color.selectedStates="{Theme.ACCENT_TEXT}"
-                 fontWeight.selectedStates="bold"/>
+                 color="{Theme.TEXT_PRIMARY}" color.selectedStates="{Theme.ACCENT_TEXT}"/>
     </s:HGroup>
 </s:SparkSkin>

@@ -19,9 +19,12 @@
             import flash.geom.Rectangle;
             import flash.utils.Dictionary;
 
+            import mx.core.FlexGlobals;
             import mx.graphics.SolidColor;
             import mx.graphics.SolidColorStroke;
             import mx.managers.PopUpManager;
+
+            import spark.components.WindowedApplication;
 
             import spark.components.Button;
             import spark.components.Group;
@@ -245,9 +248,21 @@
                 }
             }
 
+            private function isWindowButton(target:Object):Boolean
+            {
+                var current:Object = target;
+                while (current)
+                {
+                    if (current == minButton || current == maxButton || current == closeButton)
+                        return true;
+                    current = current.parent;
+                }
+                return false;
+            }
+
             private function titleDown(event:MouseEvent):void
             {
-                if (event.target == minButton || event.target == maxButton || event.target == closeButton)
+                if (isWindowButton(event.target))
                     return;
                 if (stage && stage.nativeWindow)
                     stage.nativeWindow.startMove();
@@ -270,7 +285,12 @@
 
             private function closeClick(event:MouseEvent):void
             {
-                stage.nativeWindow.close();
+                event.stopImmediatePropagation();
+                var app:WindowedApplication = FlexGlobals.topLevelApplication as WindowedApplication;
+                if (app)
+                    app.close();
+                else if (stage && stage.nativeWindow)
+                    stage.nativeWindow.close();
             }
 
             private function obPage(event:MouseEvent):void
@@ -336,12 +356,15 @@
         </s:HGroup>
         <s:HGroup right="4" verticalCenter="0" gap="2">
             <s:Button id="minButton" width="28" height="24" label="&#xF2D1;" click="minClick(event)"
+                      toolTip="Minimize"
                       fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObIconButtonSkin"/>
             <s:Button id="maxButton" width="28" height="24" label="&#xF2D0;" click="maxClick(event)"
+                      toolTip="Maximize"
                       fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObIconButtonSkin"/>
             <s:Button id="closeButton" width="28" height="24" label="&#xF00D;" click="closeClick(event)"
+                      toolTip="Close"
                       fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObCloseButtonSkin"/>
         </s:HGroup>
