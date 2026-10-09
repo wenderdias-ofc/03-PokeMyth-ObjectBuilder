@@ -157,12 +157,32 @@ mx|Alert {
     color: #E8E8EA;
     cornerRadius: 8;
     headerHeight: 32;
+    borderAlpha: 1;
+    backgroundAlpha: 1;
+    dropShadowEnabled: false;
+    headerColors: #1A1A1D, #1A1A1D;
+    footerColors: #141416, #141416;
+    highlightAlphas: 0, 0;
     borderSkin: ClassReference("ob.skins.ObAlertSkin");
+    titleBackgroundSkin: ClassReference("ob.skins.ObAlertTitleBackgroundSkin");
     buttonStyleName: "obAlertButton";
     titleStyleName: "obAlertTitle";
     fontFamily: Inter;
     embedFonts: true;
     fontSize: 12;
+}
+
+/*
+ * Compile/confirm popups are nail.components.controls.Alert, a Widget
+ * (spark TitleWindow). Nail defaults.css pins nail|Widget to WidgetSkin,
+ * which is closer in the style chain than s|TitleWindow, so the grey
+ * gradient and Halo close button stay until this selector replaces them.
+ */
+nail|Alert {
+    skinClass: ClassReference("ob.skins.ObAlertWindowSkin");
+    backgroundColor: #141416;
+    borderColor: #2A2A2F;
+    color: #E8E8EA;
 }
 
 .obAlertTitle {
