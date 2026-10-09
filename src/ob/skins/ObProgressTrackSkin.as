@@ -17,12 +17,14 @@ public class ObProgressTrackSkin extends ProgrammaticSkin
         super();
     }
 
-    override protected function measure():void
+    override public function get measuredWidth():Number
     {
-        measuredWidth = 100;
-        measuredHeight = 10;
-        measuredMinWidth = 10;
-        measuredMinHeight = 10;
+        return 100;
+    }
+
+    override public function get measuredHeight():Number
+    {
+        return 10;
     }
 
     override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
