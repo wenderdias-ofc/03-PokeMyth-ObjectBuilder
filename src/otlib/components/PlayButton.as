@@ -24,7 +24,7 @@ package otlib.components
 {
     import spark.components.ToggleButton;
 
-    import otlib.assets.Assets;
+    import ob.theme.FAIcons;
 
     public class PlayButton extends ToggleButton
     {
@@ -46,12 +46,12 @@ package otlib.components
 
             if (value)
             {
-                setStyle("icon", Assets.PAUSE);
+                label = FAIcons.glyph("pause");
                 toolTip = resourceManager.getString("strings", "pause");
             }
             else
             {
-                setStyle("icon", Assets.PLAY);
+                label = FAIcons.glyph("play");
                 toolTip = resourceManager.getString("strings", "play");
             }
         }
@@ -63,7 +63,8 @@ package otlib.components
         public function PlayButton()
         {
             super();
-            setStyle("icon", Assets.PLAY);
+            styleName = "faIcon";
+            label = FAIcons.glyph("play");
         }
     }
 }

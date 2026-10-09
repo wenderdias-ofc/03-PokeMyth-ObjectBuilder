@@ -28,8 +28,6 @@
 
             import mx.events.FlexEvent;
 
-            import otlib.assets.Assets;
-
             import otlib.components.ThingDataView;
             import otlib.things.FrameGroupType;
             import otlib.things.ThingCategory;
@@ -273,12 +271,12 @@
     <s:HGroup width="100%" horizontalAlign="center" verticalAlign="middle" gap="4"
         visible="{showZoom}" includeInLayout="{showZoom}">
         <s:Button toolTip="@Resource(key='zoomOut', bundle='strings')" width="24" height="24"
-            icon="{Assets.ZOOM_OUT}" click="zoomOutClick(event)"/>
+            styleName="faIcon" label="&#xF010;" click="zoomOutClick(event)"/>
         <s:Label id="zoomLabel" text="100%" textAlign="center" width="40"/>
         <s:Button toolTip="@Resource(key='zoomIn', bundle='strings')" width="24" height="24"
-            icon="{Assets.ZOOM_IN}" click="zoomInClick(event)"/>
+            styleName="faIcon" label="&#xF00E;" click="zoomInClick(event)"/>
         <s:Button toolTip="@Resource(key='resetZoom', bundle='strings')" width="24" height="24"
-            icon="{Assets.ZOOM_RESET}" click="zoomResetClick(event)"/>
+            styleName="faIcon" label="&#xF2EA;" click="zoomResetClick(event)"/>
     </s:HGroup>
 
     <s:Label id="groupLabel" width="100%" textAlign="center" color="0xCCCCCC"
@@ -336,11 +334,11 @@
                     <s:HGroup verticalAlign="middle" horizontalAlign="right" width="100%">
                         <s:Button toolTip="@Resource(key='randomizeColors', bundle='strings')"
                             width="22" height="22"
-                            icon="{Assets.EDIT}"
+                            styleName="faIcon" label="&#xF074;"
                             click="randomizeClick(event)"/>
                         <s:Button toolTip="@Resource(key='copyXmlLook', bundle='strings')"
                             width="22" height="22"
-                            icon="{Assets.MINI_COPY}"
+                            styleName="faIcon" label="&#xF0C5;"
                             click="copyXmlLookClick(event)"/>
                     </s:HGroup>
                 </s:VGroup>

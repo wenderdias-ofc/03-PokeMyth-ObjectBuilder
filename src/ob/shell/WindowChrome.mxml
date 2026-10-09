@@ -10,10 +10,7 @@
 
     <fx:Script>
         <![CDATA[
-            import flash.display.NativeMenu;
-            import flash.display.NativeMenuItem;
             import flash.display.NativeWindow;
-            import flash.display.NativeWindowDisplayState;
             import flash.display.NativeWindowResize;
             import flash.display.Screen;
             import flash.events.Event;
@@ -28,12 +25,16 @@
 
             import spark.components.Button;
             import spark.components.Group;
+            import spark.components.Label;
             import spark.components.HGroup;
             import spark.components.VGroup;
             import spark.primitives.Rect;
 
+            import nail.menu.MenuItem;
+
             import ob.menu.Menu;
             import ob.skins.ObButtonSkin;
+            import ob.theme.FAIcons;
             import ob.theme.Theme;
 
             [Bindable]
@@ -55,10 +56,9 @@
             public function rebuildMenu():void
             {
                 menuRow.removeAllElements();
-                if (!_menu || !_menu.rootMenu)
+                if (!_menu || !_menu.rootItem)
                     return;
-                var root:NativeMenu = _menu.rootMenu;
-                for each (var item:NativeMenuItem in root.items)
+                for each (var item:MenuItem in _menu.rootItem.items)
                 {
                     var button:Button = new Button();
                     button.label = item.label;
@@ -89,6 +89,7 @@
                     win.bounds = screen.visibleBounds;
                     _filling = true;
                 }
+                maxButton.label = _filling ? FAIcons.glyph("window-restore") : FAIcons.glyph("window-maximize");
             }
 
             public function get isFillingScreen():Boolean
@@ -105,26 +106,28 @@
             private function menuButtonClick(event:MouseEvent):void
             {
                 var button:Button = event.currentTarget as Button;
-                var item:NativeMenuItem = _itemByButton[button] as NativeMenuItem;
+                var item:MenuItem = _itemByButton[button] as MenuItem;
                 if (!item)
                     return;
-                if (!item.submenu)
+                if (!item.items || item.items.length == 0)
                 {
                     activate(item);
                     return;
                 }
-                openPopup(button, item.submenu);
+                openPopup(button, item);
             }
 
-            private function activate(item:NativeMenuItem):void
+            private function activate(item:MenuItem):void
             {
-                if (_menu && item.data)
-                    _menu.activateItem(String(item.data.@data));
+                if (_menu && item && item.enabled && item.data)
+                    _menu.activateItem(item.data);
             }
 
-            private function openPopup(anchor:Button, submenu:NativeMenu):void
+            private function openPopup(anchor:Button, parent:MenuItem):void
             {
                 closePopup();
+                if (_menu)
+                    _menu.refreshState();
                 _popup = new Group();
                 var bg:Rect = new Rect();
                 bg.percentWidth = 100;
@@ -141,22 +144,72 @@
                 box.paddingRight = 4;
                 box.gap = 2;
                 _popup.addElement(box);
-                for each (var child:NativeMenuItem in submenu.items)
+                for each (var child:MenuItem in parent.items)
                 {
                     if (child.isSeparator)
                     {
                         var line:Rect = new Rect();
                         line.height = 1;
-                        line.width = 200;
+                        line.width = 240;
                         line.fill = new SolidColor(Theme.BORDER);
                         box.addElement(line);
                         continue;
                     }
-                    var row:Button = new Button();
-                    row.label = child.label;
-                    row.width = 220;
-                    row.enabled = child.enabled;
-                    row.setStyle("skinClass", ObButtonSkin);
+                    var row:Group = new Group();
+                    row.width = 248;
+                    row.height = 24;
+                    row.alpha = child.enabled ? 1 : 0.4;
+                    row.mouseEnabled = child.enabled;
+                    row.mouseChildren = child.enabled;
+                    var rowBg:Rect = new Rect();
+                    rowBg.percentWidth = 100;
+                    rowBg.percentHeight = 100;
+                    rowBg.radiusX = 4;
+                    rowBg.radiusY = 4;
+                    rowBg.fill = new SolidColor(Theme.HOVER, 0);
+                    row.addElement(rowBg);
+                    if (child.toggled)
+                    {
+                        var mark:Label = new Label();
+                        mark.text = FAIcons.glyph("circle-check");
+                        mark.setStyle("fontFamily", Theme.FONT_AWESOME);
+                        mark.setStyle("fontLookup", "embeddedCFF");
+                        mark.setStyle("fontSize", 11);
+                        mark.setStyle("color", Theme.ACCENT);
+                        mark.left = 6;
+                        mark.verticalCenter = 0;
+                        row.addElement(mark);
+                    }
+                    var caption:Label = new Label();
+                    caption.text = child.label;
+                    caption.setStyle("color", child.enabled ? Theme.TEXT_PRIMARY : Theme.TEXT_DISABLED);
+                    caption.setStyle("fontSize", 12);
+                    caption.left = 22;
+                    caption.verticalCenter = 0;
+                    row.addElement(caption);
+                    var shortcut:String = Menu.shortcutText(child);
+                    if (shortcut)
+                    {
+                        var keys:Label = new Label();
+                        keys.text = shortcut;
+                        keys.setStyle("color", Theme.TEXT_SECONDARY);
+                        keys.setStyle("fontSize", 11);
+                        keys.right = 8;
+                        keys.verticalCenter = 0;
+                        row.addElement(keys);
+                    }
+                    row.addEventListener(MouseEvent.ROLL_OVER, function(event:MouseEvent):void
+                    {
+                        var fill:SolidColor = Rect(Group(event.currentTarget).getElementAt(0)).fill as SolidColor;
+                        if (fill)
+                            fill.alpha = 1;
+                    });
+                    row.addEventListener(MouseEvent.ROLL_OUT, function(event:MouseEvent):void
+                    {
+                        var fill:SolidColor = Rect(Group(event.currentTarget).getElementAt(0)).fill as SolidColor;
+                        if (fill)
+                            fill.alpha = 0;
+                    });
                     _itemByButton[row] = child;
                     row.addEventListener(MouseEvent.CLICK, popupClick);
                     box.addElement(row);
@@ -169,7 +222,7 @@
 
             private function popupClick(event:MouseEvent):void
             {
-                var child:NativeMenuItem = _itemByButton[event.currentTarget] as NativeMenuItem;
+                var child:MenuItem = _itemByButton[event.currentTarget] as MenuItem;
                 closePopup();
                 if (child)
                     activate(child);
@@ -282,11 +335,14 @@
                       skinClass="ob.skins.ObButtonSkin"/>
         </s:HGroup>
         <s:HGroup right="4" verticalCenter="0" gap="2">
-            <s:Button id="minButton" width="28" height="24" label="_" click="minClick(event)"
+            <s:Button id="minButton" width="28" height="24" label="&#xF2D1;" click="minClick(event)"
+                      fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObIconButtonSkin"/>
-            <s:Button id="maxButton" width="28" height="24" label="[]" click="maxClick(event)"
+            <s:Button id="maxButton" width="28" height="24" label="&#xF2D0;" click="maxClick(event)"
+                      fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObIconButtonSkin"/>
-            <s:Button id="closeButton" width="28" height="24" label="X" click="closeClick(event)"
+            <s:Button id="closeButton" width="28" height="24" label="&#xF00D;" click="closeClick(event)"
+                      fontFamily="FontAwesomePro" fontLookup="embeddedCFF" fontSize="11"
                       skinClass="ob.skins.ObCloseButtonSkin"/>
         </s:HGroup>
     </s:Group>

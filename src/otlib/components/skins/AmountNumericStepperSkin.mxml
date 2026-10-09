@@ -34,12 +34,6 @@ THE SOFTWARE.
     </fx:Metadata>
 
     <!-- script -->
-    <fx:Script>
-        <![CDATA[
-            import otlib.assets.Assets;
-        ]]>
-    </fx:Script>
-
     <!-- states -->
     <s:states>
         <s:State name="normal"/>
@@ -56,19 +50,19 @@ THE SOFTWARE.
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.FIRST}"/>
+        styleName="faIcon" label="&#xF049;"/>
 
     <s:Button id="previousAmountButton"
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.PREVIOUS}"/>
+        styleName="faIcon" label="&#xF04A;"/>
 
     <s:Button id="decrementButton"
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.BACK}"/>
+        styleName="faIcon" label="&#xF053;"/>
 
     <s:TextInput id="textDisplay"
         width="100%"
@@ -81,17 +75,17 @@ THE SOFTWARE.
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.PLAY}"/>
+        styleName="faIcon" label="&#xF054;"/>
 
     <s:Button id="nextAmountButton"
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.NEXT}"/>
+        styleName="faIcon" label="&#xF04E;"/>
 
     <s:Button id="lastButton"
         width="19"
         height="19"
         tabEnabled="false"
-        icon="{Assets.LAST}"/>
+        styleName="faIcon" label="&#xF050;"/>
 </s:SparkSkin>

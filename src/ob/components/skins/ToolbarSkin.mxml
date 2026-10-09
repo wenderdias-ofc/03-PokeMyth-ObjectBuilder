@@ -43,31 +43,31 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.new')}"
-            label="+"
-            skinClass="ob.skins.ObIconButtonSkin"/>
+            label="&#xF067;"
+            styleName="faIcon"/>
 
         <s:Button id="openButton"
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.open')}"
-            label="O"
-            skinClass="ob.skins.ObIconButtonSkin"/>
+            label="&#xF07C;"
+            styleName="faIcon"/>
 
         <s:Button id="compileButton"
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.compile')}"
-            label="S"
+            label="&#xF0C7;"
             enabled="false"
-            skinClass="ob.skins.ObIconButtonSkin"/>
+            styleName="faIcon"/>
 
         <s:Button id="compileAsButton"
             width="25"
             height="25"
             enabled="false"
             toolTip="{resourceManager.getString('strings', 'menu.compileAs')}"
-            label="A"
-            skinClass="ob.skins.ObIconButtonSkin"/>
+            label="&#xF56E;"
+            styleName="faIcon"/>
 
         <nail:ShadowLine height="20"/>
 
@@ -75,8 +75,8 @@ Copyright (c) 2014-2023 Object Builder <https://github.com/ottools/ObjectBuilder
             width="25"
             height="25"
             toolTip="{resourceManager.getString('strings', 'menu.logWindow')}"
-            label="L"
-            skinClass="ob.skins.ObIconButtonSkin"/>
+            label="&#xF022;"
+            styleName="faIcon"/>
     </s:Group>
 
     <!-- Center: page navigation tabs -->

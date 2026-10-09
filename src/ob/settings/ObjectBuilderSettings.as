@@ -66,6 +66,8 @@ package ob.settings
         public var showPreviewPanel:Boolean = true;
         public var showThingsPanel:Boolean = true;
         public var showSpritesPanel:Boolean = true;
+        public var showInfoPanel:Boolean = true;
+        public var showEditorPanel:Boolean = true;
         public var language:String = "en_US";
         public var extended:Boolean;
         public var transparency:Boolean;

@@ -40,6 +40,7 @@ package ob.menu
     import nail.events.MenuEvent;
     import nail.menu.MenuItem;
     import nail.utils.Descriptor;
+    import nail.utils.isNullOrEmpty;
 
     import ob.core.IObjectBuilder;
 
@@ -51,6 +52,15 @@ package ob.menu
     public class Menu extends FlexNativeMenu
     {
         private var m_application:IObjectBuilder;
+        private var m_root:MenuItem;
+
+        /**
+         * AIR NativeWindow.menu is only supported when NativeWindow.supportsMenu is true.
+         * With systemChrome "none" that is false on Windows, and assigning nativeWindow.menu
+         * throws IllegalOperationError or is ignored, so NativeMenu keyEquivalents never run.
+         * FlexNativeMenu still builds the item tree when dataProvider is set, but this class
+         * dispatches the same MenuEvent from a capture-phase KEY_DOWN handler.
+         */
 
         public function activateItem(data:String):void
         {
@@ -62,6 +72,32 @@ package ob.menu
         public function get rootMenu():NativeMenu
         {
             return nativeMenu;
+        }
+
+        public function get rootItem():MenuItem
+        {
+            return m_root;
+        }
+
+        public function refreshState():void
+        {
+            showMenuItem(null);
+        }
+
+        public static function shortcutText(item:MenuItem):String
+        {
+            if (!item || isNullOrEmpty(item.keyEquivalent))
+                return "";
+            var parts:Array = [];
+            if (item.controlKey)
+                parts.push("Ctrl");
+            if (item.altKey)
+                parts.push("Alt");
+            if (item.shiftKey)
+                parts.push("Shift");
+            var key:String = item.keyEquivalent;
+            parts.push(key.length == 1 ? key.toUpperCase() : key);
+            return parts.join("+");
         }
 
         public function Menu()
@@ -162,6 +198,7 @@ package ob.menu
             viewShowPreviewMenu.label = Resources.getString("menu.showPreviewPanel");
             viewShowPreviewMenu.data = VIEW_SHOW_PREVIEW;
             viewShowPreviewMenu.keyEquivalent = "F2";
+            viewShowPreviewMenu.isCheck = true;
             viewShowPreviewMenu.toggled = m_application.showPreviewPanel;
             viewMenu.addMenuItem(viewShowPreviewMenu);
 
@@ -169,6 +206,7 @@ package ob.menu
             viewShowObjectsMenu.label = Resources.getString("menu.showObjectsPanel");
             viewShowObjectsMenu.data = VIEW_SHOW_OBJECTS;
             viewShowObjectsMenu.keyEquivalent = "F3";
+            viewShowObjectsMenu.isCheck = true;
             viewShowObjectsMenu.toggled = m_application.showThingsPanel;
             viewMenu.addMenuItem(viewShowObjectsMenu);
 
@@ -176,6 +214,7 @@ package ob.menu
             viewShowSpritesMenu.label = Resources.getString("menu.showSpritesPanel");
             viewShowSpritesMenu.data = VIEW_SHOW_SPRITES;
             viewShowSpritesMenu.keyEquivalent = "F4";
+            viewShowSpritesMenu.isCheck = true;
             viewShowSpritesMenu.toggled = m_application.showSpritesPanel;
             viewMenu.addMenuItem(viewShowSpritesMenu);
 
@@ -183,6 +222,7 @@ package ob.menu
             viewShowObjectsGrid.label = Resources.getString("menu.showObjectsGrid");
             viewShowObjectsGrid.data = VIEW_SHOW_OBJECTS_GRID;
             viewShowObjectsGrid.keyEquivalent = "F5";
+            viewShowObjectsGrid.isCheck = true;
             viewShowObjectsGrid.toggled = m_application.showObjectsGrid;
             viewMenu.addMenuItem(viewShowObjectsGrid);
 
@@ -236,6 +276,13 @@ package ob.menu
             windowLogWindowMenu.controlKey = true;
             windowMenu.addMenuItem(windowLogWindowMenu);
 
+            addPanelItem(windowMenu, Resources.getString("info"), WINDOW_SHOW_INFO);
+            addPanelItem(windowMenu, Resources.getString("preview"), WINDOW_SHOW_PREVIEW);
+            addPanelItem(windowMenu, Resources.getString("objects"), WINDOW_SHOW_OBJECTS);
+            addPanelItem(windowMenu, "Editor", WINDOW_SHOW_EDITOR);
+            addPanelItem(windowMenu, Resources.getString("sprites"), WINDOW_SHOW_SPRITES);
+            addPanelItem(windowMenu, "Log", WINDOW_SHOW_LOG);
+
             var windowVersionsMenu:MenuItem = new MenuItem();
             windowVersionsMenu.label = Resources.getString("menu.versions");
             windowVersionsMenu.data = WINDOW_VERSIONS;
@@ -250,7 +297,25 @@ package ob.menu
             aboutMenu.data = HELP_ABOUT;
             helpMenu.addMenuItem(aboutMenu);
 
-            this.dataProvider = menu.serialize();
+            m_root = menu;
+            // NativeWindow.supportsMenu is false when systemChrome is none, so FlexNativeMenu
+            // does not assign nativeWindow.menu. Key equivalents are handled in keyDownHandler.
+            try
+            {
+                this.dataProvider = menu.serialize();
+            }
+            catch (error:Error)
+            {
+            }
+        }
+
+        private function addPanelItem(parent:MenuItem, label:String, data:String):void
+        {
+            var item:MenuItem = new MenuItem();
+            item.label = label;
+            item.data = data;
+            item.isCheck = true;
+            parent.addMenuItem(item);
         }
 
         private function findMenuItemByData(data:String):NativeMenuItem
@@ -280,22 +345,43 @@ package ob.menu
 
         private function setMenuEnabled(data:String, enabled:Boolean):void
         {
-            var item:NativeMenuItem = findMenuItemByData(data);
-            if (item)
-                item.enabled = enabled;
+            visitItems(m_root, function(item:MenuItem):void
+            {
+                if (item.data == data)
+                    item.enabled = enabled;
+            });
+            var nativeItem:NativeMenuItem = findMenuItemByData(data);
+            if (nativeItem)
+                nativeItem.enabled = enabled;
         }
 
         private function setMenuChecked(data:String, checked:Boolean):void
         {
-            var item:NativeMenuItem = findMenuItemByData(data);
-            if (item)
-                item.checked = checked;
+            visitItems(m_root, function(item:MenuItem):void
+            {
+                if (item.data == data)
+                    item.toggled = checked;
+            });
+            var nativeItem:NativeMenuItem = findMenuItemByData(data);
+            if (nativeItem)
+                nativeItem.checked = checked;
+        }
+
+        private function visitItems(item:MenuItem, visitor:Function):void
+        {
+            if (!item)
+                return;
+            visitor(item);
+            if (!item.items)
+                return;
+            for each (var child:MenuItem in item.items)
+                visitItems(child, visitor);
         }
 
         protected function applicationCompleteHandler(event:FlexEvent):void
         {
             m_application.removeEventListener(FlexEvent.APPLICATION_COMPLETE, applicationCompleteHandler);
-            m_application.systemManager.stage.addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler);
+            m_application.systemManager.stage.addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler, true, 0, true);
             create();
         }
 
@@ -327,55 +413,85 @@ package ob.menu
             setMenuChecked(VIEW_SHOW_OBJECTS, m_application.showThingsPanel);
             setMenuChecked(VIEW_SHOW_SPRITES, m_application.showSpritesPanel);
             setMenuChecked(VIEW_SHOW_OBJECTS_GRID, m_application.showObjectsGrid);
+            setMenuChecked(WINDOW_SHOW_INFO, m_application.showInfoPanel);
+            setMenuChecked(WINDOW_SHOW_PREVIEW, m_application.showPreviewPanel);
+            setMenuChecked(WINDOW_SHOW_OBJECTS, m_application.showThingsPanel);
+            setMenuChecked(WINDOW_SHOW_EDITOR, m_application.showEditorPanel);
+            setMenuChecked(WINDOW_SHOW_SPRITES, m_application.showSpritesPanel);
+            setMenuChecked(WINDOW_SHOW_LOG, m_application.showLogPanel);
         }
 
         protected function keyDownHandler(event:KeyboardEvent):void
         {
+            var textFocus:Boolean = isTextInputFocus();
+            refreshState();
+
+            var match:MenuItem = findShortcut(m_root, event);
+            if (match)
+            {
+                var equivalent:String = match.keyEquivalent ? match.keyEquivalent.toUpperCase() : "";
+                var functionKey:Boolean = equivalent.length > 1 && equivalent.charAt(0) == "F";
+                if (functionKey && textFocus)
+                    return;
+                if (!match.enabled)
+                    return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                dispatchEvent(new MenuEvent(MenuEvent.SELECTED, match.data));
+                return;
+            }
+
+            var command:Boolean = event.ctrlKey || event.commandKey;
+            if (!textFocus && command && !event.shiftKey && !event.altKey && event.keyCode == Keyboard.Z)
+            {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                dispatchEvent(new MenuEvent(MenuEvent.SELECTED, EDIT_UNDO_SWAP));
+            }
+        }
+
+        private function isTextInputFocus():Boolean
+        {
             var focus:InteractiveObject = m_application.systemManager.stage.focus;
             if (focus is TextField && TextField(focus).type == TextFieldType.INPUT)
-                return;
+                return true;
             if (focus is RichEditableText && RichEditableText(focus).editable)
-                return;
+                return true;
+            return false;
+        }
 
-            var ev:MenuEvent;
-            var code:uint = event.keyCode;
-
-            if (event.ctrlKey && !event.shiftKey)
+        private function findShortcut(item:MenuItem, event:KeyboardEvent):MenuItem
+        {
+            if (!item)
+                return null;
+            if (shortcutMatches(item, event))
+                return item;
+            if (!item.items)
+                return null;
+            for each (var child:MenuItem in item.items)
             {
-                switch (code)
-                {
-                    case Keyboard.F:
-                        ev = new MenuEvent(MenuEvent.SELECTED, TOOLS_FIND);
-                        break;
-                    case Keyboard.Z:
-                        ev = new MenuEvent(MenuEvent.SELECTED, EDIT_UNDO_SWAP);
-                        break;
-                }
+                var found:MenuItem = findShortcut(child, event);
+                if (found)
+                    return found;
             }
-            else if (!event.ctrlKey && !event.shiftKey)
-            {
-                switch (code)
-                {
-                    case Keyboard.F2:
-                        ev = new MenuEvent(MenuEvent.SELECTED, VIEW_SHOW_PREVIEW);
-                        break;
-                    case Keyboard.F3:
-                        ev = new MenuEvent(MenuEvent.SELECTED, VIEW_SHOW_OBJECTS);
-                        break;
-                    case Keyboard.F4:
-                        ev = new MenuEvent(MenuEvent.SELECTED, VIEW_SHOW_SPRITES);
-                        break;
-                    case Keyboard.F5:
-                        ev = new MenuEvent(MenuEvent.SELECTED, VIEW_SHOW_OBJECTS_GRID);
-                        break;
-                    case Keyboard.F6:
-                        ev = new MenuEvent(MenuEvent.SELECTED, TOOLS_QUICK_SAVE);
-                        break;
-                }
-            }
+            return null;
+        }
 
-            if (ev)
-                dispatchEvent(ev);
+        private function shortcutMatches(item:MenuItem, event:KeyboardEvent):Boolean
+        {
+            if (!item.keyEquivalent || item.isSeparator)
+                return false;
+            var command:Boolean = event.ctrlKey || event.commandKey;
+            if (item.controlKey != command)
+                return false;
+            if (item.shiftKey != event.shiftKey)
+                return false;
+            if (item.altKey != event.altKey)
+                return false;
+            var equivalent:String = item.keyEquivalent.toUpperCase();
+            if (equivalent.length > 1)
+                return event.keyCode == uint(Keyboard[equivalent]);
+            return event.keyCode == equivalent.charCodeAt(0);
         }
 
         public static const FILE_NEW:String = "fileNew";
@@ -399,6 +515,12 @@ package ob.menu
         public static const TOOLS_QUICK_SAVE:String = "toolsQuickSave";
         public static const EDIT_UNDO_SWAP:String = "editUndoSwap";
         public static const WINDOW_LOG:String = "windowLog";
+        public static const WINDOW_SHOW_INFO:String = "windowShowInfo";
+        public static const WINDOW_SHOW_PREVIEW:String = "windowShowPreview";
+        public static const WINDOW_SHOW_OBJECTS:String = "windowShowObjects";
+        public static const WINDOW_SHOW_EDITOR:String = "windowShowEditor";
+        public static const WINDOW_SHOW_SPRITES:String = "windowShowSprites";
+        public static const WINDOW_SHOW_LOG:String = "windowShowLog";
         public static const WINDOW_VERSIONS:String = "windowVersions";
         public static const HELP_ABOUT:String = "helpAbout";
     }
