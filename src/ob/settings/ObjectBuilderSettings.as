@@ -56,6 +56,10 @@ package ob.settings
         public var sprSignature:int;
         public var autosaveThingChanges:Boolean;
         public var maximized:Boolean = true;
+        public var windowX:Number = NaN;
+        public var windowY:Number = NaN;
+        public var windowWidth:Number = NaN;
+        public var windowHeight:Number = NaN;
         public var previewContainerWidth:Number = 0;
         public var thingListContainerWidth:Number = 0;
         public var spritesContainerWidth:Number = 0;

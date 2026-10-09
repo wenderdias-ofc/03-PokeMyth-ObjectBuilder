@@ -52,6 +52,18 @@ package ob.menu
     {
         private var m_application:IObjectBuilder;
 
+        public function activateItem(data:String):void
+        {
+            if (!data)
+                return;
+            dispatchEvent(new MenuEvent(MenuEvent.SELECTED, data));
+        }
+
+        public function get rootMenu():NativeMenu
+        {
+            return nativeMenu;
+        }
+
         public function Menu()
         {
             m_application = FlexGlobals.topLevelApplication as IObjectBuilder;

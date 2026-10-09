@@ -28,6 +28,7 @@ THE SOFTWARE.
     xmlns:otlib="otlib.components.*"
     xmlns:ob="ob.components.*"
     xmlns:menu="ob.menu.*"
+    xmlns:shell="ob.shell.*"
     xmlns:mg="library://ns.mignari.com/mg"
     implements="ob.core.IObjectBuilder"
     minWidth="1200"
@@ -2070,7 +2071,17 @@ THE SOFTWARE.
                 visible = true;
                 activate();
             
-                if (_settings.maximized)
+                if (!isNaN(_settings.windowX))
+                    nativeWindow.x = _settings.windowX;
+                if (!isNaN(_settings.windowY))
+                    nativeWindow.y = _settings.windowY;
+                if (!isNaN(_settings.windowWidth) && _settings.windowWidth > 0)
+                    nativeWindow.width = _settings.windowWidth;
+                if (!isNaN(_settings.windowHeight) && _settings.windowHeight > 0)
+                    nativeWindow.height = _settings.windowHeight;
+                if (_settings.maximized && windowChrome)
+                    windowChrome.toggleMaximize();
+                else if (_settings.maximized)
                     maximize();
 
                 previewPanel.width = Math.max(previewPanel.minWidth, _settings.previewContainerWidth);
@@ -2200,7 +2211,14 @@ THE SOFTWARE.
             
             private function saveSettings():void
             {
-                _settings.maximized = (nativeWindow.displayState == NativeWindowDisplayState.MAXIMIZED);
+                _settings.maximized = windowChrome ? windowChrome.isFillingScreen : (nativeWindow.displayState == NativeWindowDisplayState.MAXIMIZED);
+                if (!windowChrome || !windowChrome.isFillingScreen)
+                {
+                    _settings.windowX = nativeWindow.x;
+                    _settings.windowY = nativeWindow.y;
+                    _settings.windowWidth = nativeWindow.width;
+                    _settings.windowHeight = nativeWindow.height;
+                }
                 _settings.showLogPanel = logPanel.expanded;
                 _settingsManager.saveSettings(_settings);
             }
@@ -3026,6 +3044,8 @@ THE SOFTWARE.
                     text += "*";
             
                 this.title = text;
+                if (windowChrome)
+                    windowChrome.contextTitle = text;
             }
             
             private function openErrorWindow(message:String):void
@@ -3132,8 +3152,20 @@ THE SOFTWARE.
                 }
             }
             
+            private function attachWindowChrome():void
+            {
+                if (!windowChrome)
+                    return;
+                windowChrome.attachMenu(nativeMenu);
+                windowChrome.installResize();
+            }
+
             protected function applicationCompleteHandler(event:FlexEvent):void
             {
+                if (windowChrome)
+                {
+                    callLater(attachWindowChrome);
+                }
                 systemManager.stage.nativeWindow.addEventListener(
                         NativeWindowDisplayStateEvent.DISPLAY_STATE_CHANGING,
                         displayStateChangingHandler);
@@ -6291,9 +6323,13 @@ THE SOFTWARE.
             selected="nativeMenuSelectedHandler(event)"/>
     </s:menu>
 
-    <ob:Toolbar id="toobar" width="100%" height="35"/>
+    <shell:WindowChrome id="windowChrome" left="0" right="0" top="0"
+        objectBuilderPage="toobar.requestObjectBuilderPage()"
+        itemEditorPage="toobar.requestItemEditorPage()"/>
 
-    <mx:VDividedBox width="100%" top="35" bottom="0">
+    <ob:Toolbar id="toobar" width="100%" height="32" top="64"/>
+
+    <mx:VDividedBox width="100%" top="96" bottom="28">
 
         <mx:ViewStack id="mainPageStack"
             width="100%"
@@ -6850,4 +6886,12 @@ THE SOFTWARE.
             dataProvider="{_logs}"
             clear="logPanelClearHandler(event)"/>
     </mx:VDividedBox>
+
+    <s:Group left="0" right="0" bottom="0" height="28">
+        <s:Rect left="0" right="0" top="0" bottom="0">
+            <s:fill><s:SolidColor color="0x141416"/></s:fill>
+        </s:Rect>
+        <s:Label left="12" verticalCenter="0" text="Ready" color="0x9A9AA2" fontSize="11"/>
+        <s:Label right="12" verticalCenter="0" text="Object Builder" color="0x9A9AA2" fontSize="11"/>
+    </s:Group>
 </s:WindowedApplication>

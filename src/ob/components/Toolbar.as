@@ -90,6 +90,21 @@ package ob.components
         }
 
         /** Syncs page tab selection with the main ViewStack index (0 = OB, 1 = Item Editor). */
+        public function requestObjectBuilderPage():void
+        {
+            if (!m_application)
+                m_application = IObjectBuilder(FlexGlobals.topLevelApplication);
+            m_application.showObjectBuilderPage();
+            setActivePage(0);
+        }
+
+        public function requestItemEditorPage():void
+        {
+            if (!m_application)
+                m_application = IObjectBuilder(FlexGlobals.topLevelApplication);
+            m_application.showItemEditorPage();
+        }
+
         public function setActivePage(index:int):void
         {
             if (objectBuilderPageButton)

@@ -19,6 +19,8 @@
 		<autoOrients>false</autoOrients>
 		<fullScreen>false</fullScreen>
 		<visible>false</visible>
+		<systemChrome>none</systemChrome>
+		<transparent>false</transparent>
 		<requestedDisplayResolution>high</requestedDisplayResolution>
 	</initialWindow>
 

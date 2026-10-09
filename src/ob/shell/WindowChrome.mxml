@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
+         xmlns:s="library://ns.adobe.com/flex/spark"
+         height="64" width="100%">
+
+    <fx:Metadata>
+        [Event(name="objectBuilderPage", type="flash.events.Event")]
+        [Event(name="itemEditorPage", type="flash.events.Event")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import flash.display.NativeMenu;
+            import flash.display.NativeMenuItem;
+            import flash.display.NativeWindow;
+            import flash.display.NativeWindowDisplayState;
+            import flash.display.NativeWindowResize;
+            import flash.display.Screen;
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+            import flash.geom.Point;
+            import flash.geom.Rectangle;
+            import flash.utils.Dictionary;
+
+            import mx.graphics.SolidColor;
+            import mx.graphics.SolidColorStroke;
+            import mx.managers.PopUpManager;
+
+            import spark.components.Button;
+            import spark.components.Group;
+            import spark.components.HGroup;
+            import spark.components.VGroup;
+            import spark.primitives.Rect;
+
+            import ob.menu.Menu;
+            import ob.skins.ObButtonSkin;
+            import ob.theme.Theme;
+
+            [Bindable]
+            public var contextTitle:String = "Object Builder";
+
+            private var _menu:Menu;
+            private var _restore:Rectangle;
+            private var _filling:Boolean;
+            private var _popup:Group;
+            private var _itemByButton:Dictionary = new Dictionary();
+            private const GRIP:Number = 5;
+
+            public function attachMenu(menu:Menu):void
+            {
+                _menu = menu;
+                rebuildMenu();
+            }
+
+            public function rebuildMenu():void
+            {
+                menuRow.removeAllElements();
+                if (!_menu || !_menu.rootMenu)
+                    return;
+                var root:NativeMenu = _menu.rootMenu;
+                for each (var item:NativeMenuItem in root.items)
+                {
+                    var button:Button = new Button();
+                    button.label = item.label;
+                    button.height = 24;
+                    button.setStyle("skinClass", ObButtonSkin);
+                    _itemByButton[button] = item;
+                    button.addEventListener(MouseEvent.CLICK, menuButtonClick);
+                    menuRow.addElement(button);
+                }
+            }
+
+            public function toggleMaximize():void
+            {
+                var win:NativeWindow = stage.nativeWindow;
+                if (!win)
+                    return;
+                if (_filling)
+                {
+                    if (_restore)
+                        win.bounds = _restore;
+                    _filling = false;
+                }
+                else
+                {
+                    _restore = win.bounds.clone();
+                    var screens:Array = Screen.getScreensForRectangle(win.bounds);
+                    var screen:Screen = screens && screens.length ? screens[0] as Screen : Screen.mainScreen;
+                    win.bounds = screen.visibleBounds;
+                    _filling = true;
+                }
+            }
+
+            public function get isFillingScreen():Boolean
+            {
+                return _filling;
+            }
+
+            public function installResize():void
+            {
+                if (stage)
+                    stage.addEventListener(MouseEvent.MOUSE_DOWN, edgeDown);
+            }
+
+            private function menuButtonClick(event:MouseEvent):void
+            {
+                var button:Button = event.currentTarget as Button;
+                var item:NativeMenuItem = _itemByButton[button] as NativeMenuItem;
+                if (!item)
+                    return;
+                if (!item.submenu)
+                {
+                    activate(item);
+                    return;
+                }
+                openPopup(button, item.submenu);
+            }
+
+            private function activate(item:NativeMenuItem):void
+            {
+                if (_menu && item.data)
+                    _menu.activateItem(String(item.data.@data));
+            }
+
+            private function openPopup(anchor:Button, submenu:NativeMenu):void
+            {
+                closePopup();
+                _popup = new Group();
+                var bg:Rect = new Rect();
+                bg.percentWidth = 100;
+                bg.percentHeight = 100;
+                bg.radiusX = 6;
+                bg.radiusY = 6;
+                bg.fill = new SolidColor(Theme.PANEL_HEADER);
+                bg.stroke = new SolidColorStroke(Theme.BORDER, 1);
+                _popup.addElement(bg);
+                var box:VGroup = new VGroup();
+                box.paddingTop = 4;
+                box.paddingBottom = 4;
+                box.paddingLeft = 4;
+                box.paddingRight = 4;
+                box.gap = 2;
+                _popup.addElement(box);
+                for each (var child:NativeMenuItem in submenu.items)
+                {
+                    if (child.isSeparator)
+                    {
+                        var line:Rect = new Rect();
+                        line.height = 1;
+                        line.width = 200;
+                        line.fill = new SolidColor(Theme.BORDER);
+                        box.addElement(line);
+                        continue;
+                    }
+                    var row:Button = new Button();
+                    row.label = child.label;
+                    row.width = 220;
+                    row.enabled = child.enabled;
+                    row.setStyle("skinClass", ObButtonSkin);
+                    _itemByButton[row] = child;
+                    row.addEventListener(MouseEvent.CLICK, popupClick);
+                    box.addElement(row);
+                }
+                PopUpManager.addPopUp(_popup, this, false);
+                var pt:Point = anchor.localToGlobal(new Point(0, anchor.height));
+                _popup.move(pt.x, pt.y);
+                stage.addEventListener(MouseEvent.MOUSE_DOWN, stageClosePopup, true);
+            }
+
+            private function popupClick(event:MouseEvent):void
+            {
+                var child:NativeMenuItem = _itemByButton[event.currentTarget] as NativeMenuItem;
+                closePopup();
+                if (child)
+                    activate(child);
+            }
+
+            private function stageClosePopup(event:MouseEvent):void
+            {
+                if (_popup && !_popup.hitTestPoint(event.stageX, event.stageY))
+                    closePopup();
+            }
+
+            private function closePopup():void
+            {
+                if (stage)
+                    stage.removeEventListener(MouseEvent.MOUSE_DOWN, stageClosePopup, true);
+                if (_popup)
+                {
+                    PopUpManager.removePopUp(_popup);
+                    _popup = null;
+                }
+            }
+
+            private function titleDown(event:MouseEvent):void
+            {
+                if (event.target == minButton || event.target == maxButton || event.target == closeButton)
+                    return;
+                if (stage && stage.nativeWindow)
+                    stage.nativeWindow.startMove();
+            }
+
+            private function titleDouble(event:MouseEvent):void
+            {
+                toggleMaximize();
+            }
+
+            private function minClick(event:MouseEvent):void
+            {
+                stage.nativeWindow.minimize();
+            }
+
+            private function maxClick(event:MouseEvent):void
+            {
+                toggleMaximize();
+            }
+
+            private function closeClick(event:MouseEvent):void
+            {
+                stage.nativeWindow.close();
+            }
+
+            private function obPage(event:MouseEvent):void
+            {
+                dispatchEvent(new Event("objectBuilderPage"));
+            }
+
+            private function editorPage(event:MouseEvent):void
+            {
+                dispatchEvent(new Event("itemEditorPage"));
+            }
+
+            private function edgeDown(event:MouseEvent):void
+            {
+                var win:NativeWindow = stage.nativeWindow;
+                if (!win || _filling)
+                    return;
+                var localX:Number = event.stageX;
+                var localY:Number = event.stageY;
+                var w:Number = stage.stageWidth;
+                var h:Number = stage.stageHeight;
+                var edge:String = null;
+                var left:Boolean = localX <= GRIP;
+                var right:Boolean = localX >= w - GRIP;
+                var top:Boolean = localY <= GRIP;
+                var bottom:Boolean = localY >= h - GRIP;
+                if (top && left)
+                    edge = NativeWindowResize.TOP_LEFT;
+                else if (top && right)
+                    edge = NativeWindowResize.TOP_RIGHT;
+                else if (bottom && left)
+                    edge = NativeWindowResize.BOTTOM_LEFT;
+                else if (bottom && right)
+                    edge = NativeWindowResize.BOTTOM_RIGHT;
+                else if (left)
+                    edge = NativeWindowResize.LEFT;
+                else if (right)
+                    edge = NativeWindowResize.RIGHT;
+                else if (top)
+                    edge = NativeWindowResize.TOP;
+                else if (bottom)
+                    edge = NativeWindowResize.BOTTOM;
+                if (edge)
+                    win.startResize(edge);
+            }
+        ]]>
+    </fx:Script>
+
+    <s:Rect left="0" right="0" top="0" bottom="0">
+        <s:fill>
+            <s:SolidColor color="0x141416"/>
+        </s:fill>
+    </s:Rect>
+
+    <s:Group id="titleBar" left="0" right="0" top="0" height="32"
+             doubleClickEnabled="true" mouseDown="titleDown(event)" doubleClick="titleDouble(event)">
+        <s:Label left="12" verticalCenter="0" text="{contextTitle}" color="0xE8E8EA" fontWeight="bold"/>
+        <s:HGroup horizontalCenter="0" verticalCenter="0" gap="4">
+            <s:Button id="obButton" label="Object Builder" height="24" click="obPage(event)"
+                      skinClass="ob.skins.ObPrimaryButtonSkin"/>
+            <s:Button id="editorButton" label="Item Editor" height="24" click="editorPage(event)"
+                      skinClass="ob.skins.ObButtonSkin"/>
+        </s:HGroup>
+        <s:HGroup right="4" verticalCenter="0" gap="2">
+            <s:Button id="minButton" width="28" height="24" label="_" click="minClick(event)"
+                      skinClass="ob.skins.ObIconButtonSkin"/>
+            <s:Button id="maxButton" width="28" height="24" label="[]" click="maxClick(event)"
+                      skinClass="ob.skins.ObIconButtonSkin"/>
+            <s:Button id="closeButton" width="28" height="24" label="X" click="closeClick(event)"
+                      skinClass="ob.skins.ObCloseButtonSkin"/>
+        </s:HGroup>
+    </s:Group>
+
+    <s:HGroup id="menuRow" left="8" right="8" top="32" height="32" verticalAlign="middle" gap="2"/>
+</s:Group>
