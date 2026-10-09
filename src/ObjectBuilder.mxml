@@ -3005,10 +3005,21 @@ THE SOFTWARE.
             
             private function hideProgressBarCallback(id:String):void
             {
-                if (_progressWidget)
+                var widget:ProgressWidget = _progressWidget;
+                _progressWidget = null;
+                _locked = false;
+                if (widget)
                 {
-                    _progressWidget.progress(id, 100, 100, null);
-                    _progressWidget.close();
+                    try
+                    {
+                        widget.progress(id, 100, 100, null);
+                        widget.close();
+                    }
+                    catch (error:Error)
+                    {
+                        if (_logTarget)
+                            _logTarget.write("hideProgressBar failed: " + error.message);
+                    }
                 }
                 _statusText = "Ready";
             }
@@ -3051,7 +3062,18 @@ THE SOFTWARE.
                     _locked = true;
                 }
             
-                _progressWidget.progress(id, loaded, total, label);
+                try
+                {
+                    if (_progressWidget)
+                        _progressWidget.progress(id, loaded, total, label);
+                }
+                catch (error:Error)
+                {
+                    if (_logTarget)
+                        _logTarget.write("progress bar update failed: " + error.message);
+                    _progressWidget = null;
+                    _locked = false;
+                }
                 _statusText = label ? label : "Ready";
             }
 

@@ -32,6 +32,7 @@ package otlib.components.renders
     import mx.events.FlexEvent;
     import mx.resources.IResourceManager;
     import mx.resources.ResourceManager;
+    import mx.graphics.BitmapFillMode;
     import mx.graphics.SolidColor;
     import mx.graphics.SolidColorStroke;
 
@@ -113,6 +114,8 @@ package otlib.components.renders
             _imageDisplay.left = 6;
             _imageDisplay.width = 32;
             _imageDisplay.height = 32;
+            _imageDisplay.smooth = false;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
             _imageDisplay.verticalCenter = 0;
             addElement(_imageDisplay);
 

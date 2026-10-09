@@ -6,6 +6,7 @@ package otlib.components.renders
 {
     import flash.events.MouseEvent;
 
+    import mx.graphics.BitmapFillMode;
     import mx.graphics.SolidColor;
     import mx.graphics.SolidColorStroke;
 
@@ -72,7 +73,8 @@ package otlib.components.renders
             _imageDisplay.top = 4;
             _imageDisplay.width = 32;
             _imageDisplay.height = 32;
-            _imageDisplay.smooth = true;
+            _imageDisplay.smooth = false;
+            _imageDisplay.fillMode = BitmapFillMode.CLIP;
             addElement(_imageDisplay);
 
             _labelDisplay = new Label();

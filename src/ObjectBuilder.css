@@ -78,6 +78,24 @@
     unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2192, U+2212;
 }
 @font-face {
+    src: url("../assets/fonts/Inter/Inter-Regular.ttf");
+    fontFamily: InterMx;
+    fontWeight: normal;
+    fontStyle: normal;
+    embedAsCFF: false;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2192, U+2212;
+}
+@font-face {
+    src: url("../assets/fonts/Inter/Inter-SemiBold.ttf");
+    fontFamily: InterMx;
+    fontWeight: bold;
+    fontStyle: normal;
+    embedAsCFF: false;
+    advancedAntiAliasing: true;
+    unicodeRange: U+0000-U+00FF, U+0131, U+0152-U+0153, U+02C6, U+02DA, U+02DC, U+2000-U+206F, U+20AC, U+2122, U+2192, U+2212;
+}
+@font-face {
     src: url("../assets/fonts/Inter/Inter-Bold.ttf");
     fontFamily: InterBold;
     fontWeight: normal;
@@ -134,7 +152,7 @@ mx|ProgressBar {
     trackSkin: ClassReference("ob.skins.ObProgressTrackSkin");
     indeterminateSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
     color: #E8E8EA;
-    fontFamily: Inter;
+    fontFamily: InterMx;
     embedFonts: true;
     fontSize: 12;
     trackHeight: 10;
@@ -147,7 +165,7 @@ mx|ToolTip {
     borderStyle: solid;
     color: #E8E8EA;
     cornerRadius: 4;
-    fontFamily: Inter;
+    fontFamily: InterMx;
     fontWeight: normal;
     embedFonts: true;
     fontSize: 12;
@@ -166,7 +184,7 @@ mx|Alert {
     titleBackgroundSkin: ClassReference("ob.skins.ObAlertTitleBackgroundSkin");
     buttonStyleName: "obAlertButton";
     titleStyleName: "obAlertTitle";
-    fontFamily: Inter;
+    fontFamily: InterMx;
     embedFonts: true;
     fontSize: 12;
 }
@@ -414,7 +432,7 @@ mg|ProgressBar {
     trackSkin: ClassReference("ob.skins.ObProgressTrackSkin");
     indeterminateSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
     color: #E8E8EA;
-    fontFamily: Inter;
+    fontFamily: InterMx;
     embedFonts: true;
 }
 
