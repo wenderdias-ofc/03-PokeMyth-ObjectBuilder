@@ -3021,8 +3021,9 @@ THE SOFTWARE.
         <s:NavigatorContent label="@Resource(key='texture', bundle='strings')"
             width="100%" height="100%">
             <s:Scroller id="textureScroller" width="100%" height="100%"
+                horizontalScrollPolicy="off"
                 mouseWheel="onTextureMouseWheel(event)">
-                <s:Group>
+                <s:Group width="100%">
                     <s:layout>
                         <s:VerticalLayout padding="10" gap="10"/>
                     </s:layout>
@@ -3036,7 +3037,11 @@ THE SOFTWARE.
                             <s:VerticalLayout padding="10" gap="10"/>
                         </mg:layout>
 
-                        <s:HGroup width="100%" verticalAlign="middle" gap="5">
+                        <s:Group width="100%">
+                            <s:layout>
+                                <s:TileLayout orientation="rows" horizontalGap="8" verticalGap="6" requestedColumnCount="-1"/>
+                            </s:layout>
+                            <s:HGroup verticalAlign="middle" gap="5">
                             <s:Label text="{resourceManager.getString('strings', 'zoom') + ':'}"/>
                             <s:HSlider id="zoomSlider"
                                 width="100"
@@ -3047,47 +3052,7 @@ THE SOFTWARE.
                                 liveDragging="true"
                                 change="{_zoom = zoomSlider.value; spriteViewContainer.scaleX = _zoom; spriteViewContainer.scaleY = _zoom;}"/>
                             <s:Label text="{_zoom + 'x'}" minWidth="25"/>
-
-                            <s:Spacer width="100%"/>
-
-                            <s:HGroup id="directionGroup" verticalAlign="middle" horizontalAlign="center">
-                                <otlib:DirectionButton id="topLeftButton"
-                                    direction="{Direction.NORTHWEST}"
-                                    toolTip="@Resource(key='northwest', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="topCenterButton"
-                                    direction="{Direction.NORTH}"
-                                    toolTip="@Resource(key='north', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="topRightButton"
-                                    direction="{Direction.NORTHEAST}"
-                                    toolTip="@Resource(key='northeast', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="middleRightButton"
-                                    direction="{Direction.EAST}"
-                                    toolTip="@Resource(key='east', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="bottomRightButton"
-                                    direction="{Direction.SOUTHEAST}"
-                                    toolTip="@Resource(key='southeast', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="bottomCenterButton"
-                                    direction="{Direction.SOUTH}"
-                                    toolTip="@Resource(key='south', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="bottomLeftButton"
-                                    direction="{Direction.SOUTHWEST}"
-                                    toolTip="@Resource(key='southwest', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
-                                <otlib:DirectionButton id="middleLeftButton"
-                                    direction="{Direction.WEST}"
-                                    toolTip="@Resource(key='west', bundle='strings')"
-                                    click="directionButtonClickHandler(event)"/>
                             </s:HGroup>
-
-                            <s:Spacer width="100%"/>
-                            <s:Label text="{_currentDirectionLabel}" minWidth="35" fontSize="10" color="0xAAAAAA"/>
-                            <s:Spacer width="100%"/>
 
                             <s:CheckBox id="editPixelsCheckBox"
                                 label="@Resource(key='editPixels', bundle='strings')"
@@ -3130,10 +3095,15 @@ THE SOFTWARE.
                                 label="@Resource(key='filmRoll', bundle='strings')"
                                 selected="{_filmRollMode}"
                                 change="{_filmRollMode = filmRollCheckBox.selected; clearMultiSelection(); updatePreview();}"/>
-                        </s:HGroup>
+                        </s:Group>
 
-                        <s:Group width="100%" minHeight="200">
-                            <s:Group id="spriteViewContainer" horizontalCenter="0" verticalCenter="0">
+                        <s:Group id="previewStage" horizontalCenter="0"
+                            width="{Math.max(32, bitmapView.width * _zoom) + 112}"
+                            height="{Math.max(32, bitmapView.height * _zoom) + 128}">
+                            <s:Group id="scaledSlot" x="56" y="52"
+                                width="{Math.max(32, bitmapView.width * _zoom)}"
+                                height="{Math.max(32, bitmapView.height * _zoom)}">
+                            <s:Group id="spriteViewContainer">
                                 <s:Rect width="{bitmapView.width}"
                                     height="{bitmapView.height}"
                                     visible="{bitmapView.visible}">
@@ -3164,8 +3134,63 @@ THE SOFTWARE.
                                     updateComplete="drawCropSize()"/>
 
                             </s:Group>
+                            </s:Group>
 
-                            <!-- Pixel shift buttons — bound to spriteViewContainer position -->
+                            <s:Group id="directionGroup">
+                                <otlib:DirectionButton id="topCenterButton"
+                                    direction="{Direction.NORTH}"
+                                    toolTip="Direction: North"
+                                    x="{scaledSlot.x + scaledSlot.width / 2 - 12}"
+                                    y="{scaledSlot.y - 48}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="topRightButton"
+                                    direction="{Direction.NORTHEAST}"
+                                    toolTip="Direction: Northeast"
+                                    x="{scaledSlot.x + scaledSlot.width + 8}"
+                                    y="{scaledSlot.y - 28}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="middleRightButton"
+                                    direction="{Direction.EAST}"
+                                    toolTip="Direction: East"
+                                    x="{scaledSlot.x + scaledSlot.width + 28}"
+                                    y="{scaledSlot.y + scaledSlot.height / 2 - 12}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="bottomRightButton"
+                                    direction="{Direction.SOUTHEAST}"
+                                    toolTip="Direction: Southeast"
+                                    x="{scaledSlot.x + scaledSlot.width + 8}"
+                                    y="{scaledSlot.y + scaledSlot.height + 4}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="bottomCenterButton"
+                                    direction="{Direction.SOUTH}"
+                                    toolTip="Direction: South"
+                                    x="{scaledSlot.x + scaledSlot.width / 2 - 12}"
+                                    y="{scaledSlot.y + scaledSlot.height + 26}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="bottomLeftButton"
+                                    direction="{Direction.SOUTHWEST}"
+                                    toolTip="Direction: Southwest"
+                                    x="{scaledSlot.x - 32}"
+                                    y="{scaledSlot.y + scaledSlot.height + 4}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="middleLeftButton"
+                                    direction="{Direction.WEST}"
+                                    toolTip="Direction: West"
+                                    x="{scaledSlot.x - 52}"
+                                    y="{scaledSlot.y + scaledSlot.height / 2 - 12}"
+                                    click="directionButtonClickHandler(event)"/>
+                                <otlib:DirectionButton id="topLeftButton"
+                                    direction="{Direction.NORTHWEST}"
+                                    toolTip="Direction: Northwest"
+                                    x="{scaledSlot.x - 32}"
+                                    y="{scaledSlot.y - 28}"
+                                    click="directionButtonClickHandler(event)"/>
+                            </s:Group>
+
+                            <s:Label text="{_currentDirectionLabel}"
+                                horizontalCenter="0" bottom="0"
+                                fontSize="11" color="0x9A9AA2"/>
+
                             <s:Button width="22" height="22"
                                 skinClass="ob.skins.ObIconButtonSkin"
                                 label="&#xF077;"
@@ -3173,8 +3198,8 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels up"
-                                x="{spriteViewContainer.x + (spriteViewContainer.width * _zoom) / 2 - 11}"
-                                y="{spriteViewContainer.y - 24}"
+                                x="{scaledSlot.x + scaledSlot.width / 2 - 11}"
+                                y="{scaledSlot.y - 24}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, -1)"/>
                             <s:Button width="22" height="22"
@@ -3185,8 +3210,8 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels down"
-                                x="{spriteViewContainer.x + (spriteViewContainer.width * _zoom) / 2 - 11}"
-                                y="{spriteViewContainer.y + spriteViewContainer.height * _zoom + 2}"
+                                x="{scaledSlot.x + scaledSlot.width / 2 - 11}"
+                                y="{scaledSlot.y + scaledSlot.height + 2}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, 1)"/>
                             <s:Button width="22" height="22"
@@ -3197,8 +3222,8 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels left"
-                                x="{spriteViewContainer.x - 24}"
-                                y="{spriteViewContainer.y + (spriteViewContainer.height * _zoom) / 2 - 11}"
+                                x="{scaledSlot.x - 24}"
+                                y="{scaledSlot.y + scaledSlot.height / 2 - 11}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(-1, 0)"/>
                             <s:Button width="22" height="22"
@@ -3209,8 +3234,8 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels right"
-                                x="{spriteViewContainer.x + spriteViewContainer.width * _zoom + 2}"
-                                y="{spriteViewContainer.y + (spriteViewContainer.height * _zoom) / 2 - 11}"
+                                x="{scaledSlot.x + scaledSlot.width + 2}"
+                                y="{scaledSlot.y + scaledSlot.height / 2 - 11}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(1, 0)"/>
                         </s:Group>
@@ -3229,6 +3254,7 @@ THE SOFTWARE.
                             visible="{_frameGroup.frames > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'animations') + ':'}"/>
                             <otlib:PatternSlider id="animationSlider"
+                                width="100%" minWidth="48"
                                 maximum="{_frameGroup.frames - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="animationCountLabel"
@@ -3287,6 +3313,7 @@ THE SOFTWARE.
                             visible="false">
                             <s:Label text="{resourceManager.getString('strings', 'addons') + ':'}"/>
                             <otlib:PatternSlider id="addonsSlider"
+                                width="100%" minWidth="48"
                                 maximum="{_frameGroup.patternY - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="addonCountLabel"
@@ -3301,6 +3328,7 @@ THE SOFTWARE.
                             visible="{_frameGroup.patternZ > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'mount') + ':'}"/>
                             <otlib:PatternSlider id="mountSlider"
+                                width="100%" minWidth="48"
                                 maximum="{_frameGroup.patternZ - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="mountCountLabel"
@@ -3314,6 +3342,7 @@ THE SOFTWARE.
                             visible="{_thingBinding.groups > 1}">
                             <s:Label text="{'Group:'}"/>
                             <otlib:PatternSlider id="frameGroupSlider"
+                                width="100%" minWidth="48"
                                 minimum="0"
                                 maximum="{_thingBinding.groups - 1}"
                                 change="frameGroupSliderChange()"/>
@@ -3329,6 +3358,7 @@ THE SOFTWARE.
                             visible="{_frameGroup.layers > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'layer') + ':'}"/>
                             <otlib:PatternSlider id="layerSlider"
+                                width="100%" minWidth="48"
                                 maximum="{_frameGroup.layers - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="layerCountLabel"
@@ -3393,8 +3423,9 @@ THE SOFTWARE.
                         label="@Resource(key='patterns', bundle='strings')"
                         width="100%">
 
-                        <s:TileGroup id="patternsTileGroup" right="35"
-                            requestedColumnCount="2"
+                        <s:TileGroup id="patternsTileGroup" width="100%"
+                            requestedColumnCount="-1"
+                            columnWidth="120"
                             padding="10">
                             <s:Label id="frameGroupsLabel"
                                 text="{resourceManager.getString('strings', 'frameGroups') + ':'}"
@@ -3540,8 +3571,9 @@ THE SOFTWARE.
         <s:NavigatorContent label="@Resource(key='properties', bundle='strings')"
             width="100%" height="100%">
             <s:Scroller id="propertiesScroller" width="100%" height="100%"
+                horizontalScrollPolicy="off"
                 mouseWheel="onPropertiesMouseWheel(event)">
-                <s:Group>
+                <s:Group width="100%">
                     <s:layout>
                         <s:VerticalLayout padding="10" gap="10"/>
                     </s:layout>
@@ -3773,7 +3805,7 @@ THE SOFTWARE.
                                     minWidth="60"
                                     textAlign="right"/>
                                 <s:DropDownList id="marketCategoryDropDownList"
-                                    width="170"
+                                    width="100%" maxWidth="170"
                                     height="20"
                                     fontSize="11"
                                     selectedIndex="{_thingBinding.marketCategory == 0 ? 8 : _thingBinding.marketCategory - 1}"
@@ -3964,7 +3996,7 @@ THE SOFTWARE.
                                 minWidth="60"
                                 textAlign="right"/>
                             <s:DropDownList id="lensHelpDropDownList"
-                                width="170"
+                                width="100%" maxWidth="170"
                                 height="20"
                                 fontSize="11"
                                 selectedIndex="{Math.max(0, _thingBinding.lensHelp - 1100)}"

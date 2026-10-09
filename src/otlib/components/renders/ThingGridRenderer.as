@@ -134,11 +134,8 @@ package otlib.components.renders
                 _imageBackground.width = _iconSize + IMAGE_BG_PADDING;
                 _imageBackground.height = _iconSize + IMAGE_BG_PADDING;
             }
-            if (_imageDisplay)
-            {
-                _imageDisplay.width = _iconSize;
-                _imageDisplay.height = _iconSize;
-            }
+            if (_imageDisplay && _imageDisplay.source is BitmapData)
+                fitThumbnail(BitmapData(_imageDisplay.source));
             if (_idLabel)
                 _idLabel.maxWidth = _iconSize + OUTER_WIDTH_PADDING - 2;
         }
@@ -157,6 +154,8 @@ package otlib.components.renders
 
             if (_iconSize != size)
                 iconSize = size;
+            else
+                applyCellSize();
         }
 
         /**
@@ -183,11 +182,31 @@ package otlib.components.renders
                 if (!src)
                     src = item.getBitmap();
                 _imageDisplay.source = src;
+                fitThumbnail(src);
             }
             catch (error:Error)
             {
                 Log.error(error.message, error.getStackTrace(), error.errorID);
             }
+        }
+
+        /** Draw at 1:1 when the sprite fits. Scale down only when it is larger than the cell. */
+        private function fitThumbnail(src:BitmapData):void
+        {
+            if (!_imageDisplay)
+                return;
+            var box:Number = _iconSize;
+            var bw:Number = src ? src.width : box;
+            var bh:Number = src ? src.height : box;
+            if (bw < 1)
+                bw = 1;
+            if (bh < 1)
+                bh = 1;
+            var scale:Number = 1;
+            if (bw > box || bh > box)
+                scale = Math.min(box / bw, box / bh);
+            _imageDisplay.width = Math.max(1, Math.round(bw * scale));
+            _imageDisplay.height = Math.max(1, Math.round(bh * scale));
         }
 
         override protected function measure():void

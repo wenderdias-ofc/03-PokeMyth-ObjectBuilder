@@ -374,6 +374,9 @@ THE SOFTWARE.
             private var _navFirstThingId:int = -1;
             private var _navLastThingId:int = -1;
             private var _lastRequestedThingListId:uint = 0;
+            private var _lastThingListPageSize:uint;
+            private var _thingListBurstCategory:String = "";
+            private var _thingListBurst:int;
             private var _currentServerPrevPageId:int = -1;
             private var _currentServerNextPageId:int = -1;
             private var _selectedServerId:uint = 0;
@@ -2621,6 +2624,8 @@ THE SOFTWARE.
                 _navLastThingId = navLastId;
             
                 _thingPager.applyPage(selectedIds, things, forceUpdate);
+                if (_logTarget)
+                    _logTarget.write("Thing list applied category=" + currentCategory + " count=" + things.length + " pageSize=" + _lastThingListPageSize);
 
                 if (_dualMode && dualModeView)
                     dualModeView.destPane.setThingList(selectedIds, things, forceUpdate, prevPageId, nextPageId, navFirstId, navLastId);
@@ -4638,10 +4643,35 @@ THE SOFTWARE.
                 return 0;
             }
 
-            private function requestThingList(id:uint, category:String):void
+            private function requestThingList(id:uint, category:String, fromLayout:Boolean = false):void
             {
+                var pageSize:uint = currentDestThingPageSize();
+                if (_thingListBurstCategory != category || !fromLayout)
+                {
+                    _thingListBurstCategory = category;
+                    _thingListBurst = 0;
+                }
+                if (fromLayout && id == _lastRequestedThingListId && pageSize == _lastThingListPageSize)
+                {
+                    if (_logTarget)
+                        _logTarget.write("Thing list skipped duplicate category=" + category + " id=" + id + " pageSize=" + pageSize);
+                    return;
+                }
+                if (fromLayout)
+                {
+                    _thingListBurst++;
+                    if (_thingListBurst > 4)
+                    {
+                        if (_thingListBurst == 5 && _logTarget)
+                            _logTarget.write("Thing list stopped repeating category=" + category + " id=" + id + " pageSize=" + pageSize);
+                        return;
+                    }
+                }
                 _lastRequestedThingListId = id;
-                sendCommand(new GetThingListCommand(id, category, currentDestThingPageSize(), 0, null));
+                _lastThingListPageSize = pageSize;
+                if (_logTarget)
+                    _logTarget.write("Thing list request category=" + category + " id=" + id + " pageSize=" + pageSize);
+                sendCommand(new GetThingListCommand(id, category, pageSize, 0, null));
                 syncObjectsPageSizeDisplay();
             }
 
@@ -5168,7 +5198,7 @@ THE SOFTWARE.
                     id = active.selectedId;
                 else
                     id = uint(thingStepper.value);
-                requestThingList(id, currentCategory);
+                requestThingList(id, currentCategory, true);
             }
 
             private function scheduleSpritesViewportRefresh():void
@@ -5306,7 +5336,8 @@ THE SOFTWARE.
                 if (_gridMetricsApply || !thingGridList)
                     return;
                 syncObjectsPageSizeDisplay();
-                if (objectsViewStack && objectsViewStack.selectedIndex == 1)
+                if (objectsViewStack && objectsViewStack.selectedIndex == 1
+                        && thingGridList.viewportPageSize != _lastThingListPageSize)
                     scheduleObjectsViewportRefresh();
             }
 
@@ -6636,7 +6667,12 @@ THE SOFTWARE.
                     </s:HGroup>
 
                     <!-- Hide empty checkbox -->
-                    <s:HGroup width="100%" paddingLeft="5" verticalAlign="middle">
+                    <s:Group width="100%">
+                        <s:layout>
+                            <s:TileLayout orientation="rows" requestedColumnCount="-1"
+                                paddingLeft="5" paddingRight="5"
+                                horizontalGap="8" verticalGap="2"/>
+                        </s:layout>
                         <s:CheckBox id="hideEmptyObjectsCheckbox"
                             label="@Resource(key='hideEmptyObjects', bundle='strings')"
                             selected="false"
@@ -6644,7 +6680,7 @@ THE SOFTWARE.
                         <s:Label id="objectsPageSizeLabel"
                             fontSize="10" color="0xAAAAAA"
                             text="@Resource(key='pageSize', bundle='strings')"/>
-                    </s:HGroup>
+                    </s:Group>
 
                     <s:HGroup width="100%" paddingLeft="5" paddingRight="5" verticalAlign="middle">
                         <s:TextInput id="catalogSearchInput"
@@ -6786,8 +6822,11 @@ THE SOFTWARE.
                 <otlib:AmountNumericStepper id="thingStepper"
                     width="100%"
                     change="thingStepperChangeHandler(event)"/>
-                <s:Group width="100%" height="22">
-                    <s:HGroup horizontalCenter="0" verticalCenter="0" gap="3">
+                <s:Group width="100%">
+                    <s:layout>
+                        <s:TileLayout orientation="rows" requestedColumnCount="-1"
+                            horizontalAlign="center" horizontalGap="3" verticalGap="3"/>
+                    </s:layout>
                         <s:Button id="replaceThingButton"
                             toolTip="@Resource(key='replace', bundle='strings')"
                             width="22" height="22" styleName="faIcon" label="&#xF362;"
@@ -6820,10 +6859,7 @@ THE SOFTWARE.
                             toolTip="@Resource(key='remove', bundle='strings')"
                             width="22" height="22" styleName="faIcon" label="&#xF1F8;"
                             click="removeThingHandler(event)"/>
-                    </s:HGroup>
                     <s:Button id="findThingButton"
-                        right="3"
-                        verticalCenter="0"
                         toolTip="@Resource(key='find', bundle='strings')"
                         width="22" height="22" styleName="faIcon" label="&#xF002;"
                         click="openFindWindowHandler(event)"/>
@@ -6897,7 +6933,10 @@ THE SOFTWARE.
                     </nail:layout>
 
                     <!-- List/Grid toggle -->
-                    <s:HGroup width="100%" horizontalAlign="left" verticalAlign="middle" paddingLeft="5" paddingRight="5">
+                    <s:Group width="100%">
+                        <s:layout>
+                            <s:HorizontalLayout verticalAlign="middle" paddingLeft="5" paddingRight="5" gap="4"/>
+                        </s:layout>
                         <s:ToggleButton id="spriteListViewButton"
                             label="{resourceManager.getString('strings', 'list')}"
                             width="50%" height="22" selected="true"
@@ -6907,9 +6946,9 @@ THE SOFTWARE.
                             width="50%" height="22" selected="false"
                             click="setSpritesView(1)"/>
                         <s:Label id="spritesPageSizeLabel"
-                            fontSize="10" color="0xAAAAAA"
+                            fontSize="10" color="0xAAAAAA" maxDisplayedLines="2"
                             text="@Resource(key='pageSize', bundle='strings')"/>
-                    </s:HGroup>
+                    </s:Group>
 
                     <mx:ViewStack id="spritesViewStack" width="100%" height="100%" selectedIndex="0"
                         creationPolicy="all">
@@ -6971,7 +7010,11 @@ THE SOFTWARE.
                     value="{spritesList.selectedId}"
                     change="spriteStepperChangeHandler(event)"/>
 
-                <s:HGroup width="100%" horizontalAlign="center" verticalAlign="middle" gap="3">
+                <s:Group width="100%">
+                    <s:layout>
+                        <s:TileLayout orientation="rows" requestedColumnCount="-1"
+                            horizontalAlign="center" horizontalGap="3" verticalGap="3"/>
+                    </s:layout>
                     <s:Button id="replaceSpriteButton"
                         toolTip="@Resource(key='replace', bundle='strings')"
                         width="22" height="22" styleName="faIcon" label="&#xF362;"
@@ -7004,7 +7047,7 @@ THE SOFTWARE.
                         toolTip="@Resource(key='remove', bundle='strings')"
                         width="22" height="22" styleName="faIcon" label="&#xF1F8;"
                         click="removeSpriteHandler(event)"/>
-                </s:HGroup>
+                </s:Group>
             </s:BorderContainer>
                 </mx:HDividedBox>
                 </s:NavigatorContent>

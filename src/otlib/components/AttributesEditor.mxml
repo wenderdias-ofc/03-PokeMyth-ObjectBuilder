@@ -363,14 +363,14 @@
                         activeAttrsScroller.percentHeight = 100;
                         activeAttrsScroller.height = NaN;
                         activeAttrsScroller.setStyle("verticalScrollPolicy", "auto");
-                        activeAttrsScroller.setStyle("horizontalScrollPolicy", "auto");
+                        activeAttrsScroller.setStyle("horizontalScrollPolicy", "off");
                     }
                     if (templatesScroller)
                     {
                         templatesScroller.percentHeight = 100;
                         templatesScroller.height = NaN;
                         templatesScroller.setStyle("verticalScrollPolicy", "auto");
-                        templatesScroller.setStyle("horizontalScrollPolicy", "auto");
+                        templatesScroller.setStyle("horizontalScrollPolicy", "off");
                     }
                     if (activeAttrsInner)
                     {

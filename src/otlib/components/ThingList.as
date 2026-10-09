@@ -354,10 +354,6 @@ package otlib.components
                 return;
             }
 
-            var prevCols:uint = _gridColumns;
-            var prevRows:uint = _gridRows;
-            var prevSize:uint = _iconSize;
-
             var preferred:uint = ThingGridRenderer.DEFAULT_ICON_SIZE;
             var cols:uint = MIN_GRID_COLUMNS;
             var size:uint = preferred;
@@ -392,10 +388,9 @@ package otlib.components
             if (cols * rows > MAX_VIEWPORT_PAGE)
                 rows = uint(Math.max(1, int(MAX_VIEWPORT_PAGE / cols)));
 
-            var usedH:Number = rows * cellH + (rows > 0 ? (rows - 1) * GRID_GAP : 0);
+            // Keep every cell the same height. Stretching the row to fill leftover
+            // space toggles the scrollbar and retriggers this layout.
             var rowH:Number = cellH;
-            if (availableH > usedH && rows > 0)
-                rowH = cellH + (availableH - usedH) / rows;
 
             _gridColumns = cols;
             _gridRows = rows;
@@ -413,7 +408,7 @@ package otlib.components
                 return;
 
             var sizeChanged:Boolean = (size != _appliedIconSize);
-            var metricsChanged:Boolean = (cols != prevCols || rows != prevRows || size != prevSize);
+            var pageChanged:Boolean = (cols * rows) != (_appliedGridColumns * _appliedGridRows);
             _appliedGridColumns = cols;
             _appliedGridRows = rows;
             _appliedIconSize = size;
@@ -450,7 +445,7 @@ package otlib.components
             this.dataGroup.invalidateSize();
             this.dataGroup.invalidateDisplayList();
 
-            if (metricsChanged && !exact && !_suppressMetricsEvent)
+            if (pageChanged && !exact && !_suppressMetricsEvent)
                 dispatchEvent(new Event(EVENT_GRID_METRICS_CHANGED));
         }
 
