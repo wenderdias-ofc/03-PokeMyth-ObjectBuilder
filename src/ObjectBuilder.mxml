@@ -6731,10 +6731,10 @@ THE SOFTWARE.
 
             <!-- ThingType editor -->
             <s:Group id="editorPanel" minWidth="310" width="100%" height="100%">
-                <ui:PanelHeader iconName="pen-to-square" title="Editor" close="showEditorPanel = false"/>
                 <s:layout>
                     <s:VerticalLayout gap="-1"/>
                 </s:layout>
+                <ui:PanelHeader iconName="pen-to-square" title="Editor" close="showEditorPanel = false"/>
 
                 <s:BorderContainer width="100%"
                     height="100%"
