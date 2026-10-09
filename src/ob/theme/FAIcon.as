@@ -1,6 +1,8 @@
 package ob.theme
 {
 
+import flash.events.Event;
+
 import spark.components.Label;
 
 /**
@@ -20,8 +22,36 @@ public class FAIcon extends Label
         setStyle("fontLookup", "embeddedCFF");
         setStyle("color", Theme.TEXT_SECONDARY);
         setStyle("fontSize", Theme.FONT_SIZE);
+        setStyle("textAlign", "center");
+        setStyle("verticalAlign", "middle");
+        setStyle("paddingLeft", 0);
+        setStyle("paddingRight", 0);
+        setStyle("paddingTop", 0);
+        setStyle("paddingBottom", 0);
         mouseEnabled = false;
         mouseChildren = false;
+        addEventListener(Event.ADDED_TO_STAGE, addedToStageHandler);
+    }
+
+    /**
+     * Square measured box so constraints and rotation share a known center
+     * on the first validation pass, before a later state change remeasures.
+     */
+    override protected function measure():void
+    {
+        super.measure();
+        var box:Number = glyphBox();
+        measuredWidth = box;
+        measuredHeight = box;
+        measuredMinWidth = box;
+        measuredMinHeight = box;
+    }
+
+    override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+    {
+        super.updateDisplayList(unscaledWidth, unscaledHeight);
+        transformX = unscaledWidth / 2;
+        transformY = unscaledHeight / 2;
     }
 
     public function get icon():String
@@ -43,6 +73,8 @@ public class FAIcon extends Label
     public function set size(value:Number):void
     {
         setStyle("fontSize", value);
+        invalidateSize();
+        invalidateDisplayList();
     }
 
     public function get accent():Boolean
@@ -78,6 +110,22 @@ public class FAIcon extends Label
             setStyle("fontLookup", "embeddedCFF");
         if ((all || styleProp == "color") && !_colorSet && !_accent && uint(getStyle("color")) != Theme.TEXT_SECONDARY)
             setStyle("color", Theme.TEXT_SECONDARY);
+        if (all || styleProp == "fontSize")
+            invalidateSize();
+    }
+
+    private function addedToStageHandler(event:Event):void
+    {
+        invalidateSize();
+        invalidateDisplayList();
+    }
+
+    private function glyphBox():Number
+    {
+        var box:Number = Number(getStyle("fontSize"));
+        if (isNaN(box) || box <= 0)
+            box = Theme.FONT_SIZE;
+        return box;
     }
 }
 }

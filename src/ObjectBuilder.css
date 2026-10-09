@@ -130,8 +130,14 @@ mx|VDividedBox {
 }
 
 mx|ProgressBar {
-    barSkin: ClassReference("com.mignari.skins.ProgressBarSkin");
+    barSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
+    trackSkin: ClassReference("ob.skins.ObProgressTrackSkin");
+    indeterminateSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
     color: #E8E8EA;
+    fontFamily: Inter;
+    embedFonts: true;
+    fontSize: 12;
+    trackHeight: 10;
 }
 
 mx|ToolTip {
@@ -150,12 +156,30 @@ mx|Alert {
     borderColor: #2A2A2F;
     color: #E8E8EA;
     cornerRadius: 8;
+    headerHeight: 32;
+    borderSkin: ClassReference("ob.skins.ObAlertSkin");
+    buttonStyleName: "obAlertButton";
     titleStyleName: "obAlertTitle";
+    fontFamily: Inter;
+    embedFonts: true;
+    fontSize: 12;
 }
 
 .obAlertTitle {
     color: #E8E8EA;
+    fontFamily: Inter;
     fontWeight: bold;
+    embedFonts: true;
+    fontSize: 12;
+}
+
+.obAlertButton {
+    color: #E8E8EA;
+    fontFamily: Inter;
+    embedFonts: true;
+    fontSize: 12;
+    skin: ClassReference("ob.skins.ObAlertButtonSkin");
+    focusSkin: ClassReference("ob.skins.ObAlertFocusSkin");
 }
 
 s|Application {
@@ -351,11 +375,16 @@ nail|TabNavigatorButton {
 }
 
 mg|ProgressBar {
-    barSkin: ClassReference("com.mignari.skins.ProgressBarSkin");
+    barSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
+    trackSkin: ClassReference("ob.skins.ObProgressTrackSkin");
+    indeterminateSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
+    color: #E8E8EA;
+    fontFamily: Inter;
+    embedFonts: true;
 }
 
 mg|ProgressWidget {
-    skinClass: ClassReference("com.mignari.skins.ProgressWidgetSkin");
+    skinClass: ClassReference("ob.skins.ObProgressWidgetSkin");
 }
 
 otlib|AmountNumericStepper {

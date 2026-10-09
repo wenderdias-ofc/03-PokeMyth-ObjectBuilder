@@ -5872,12 +5872,13 @@ package
                     _renderBuffer.dispose();
                 }
                 _renderBufferSize = Math.max(requiredSize, 96); // Min 96 to cover most cases
-                _renderBuffer = new BitmapData(_renderBufferSize, _renderBufferSize, true, 0xFF636363);
+                // Transparent plate. List, grid, and find thumbnails composite on top of the cell.
+                _renderBuffer = new BitmapData(_renderBufferSize, _renderBufferSize, true, 0x00000000);
             }
 
             // Clear only the region we need
             var renderRect:Rectangle = new Rectangle(0, 0, bitmapWidth, bitmapHeight);
-            _renderBuffer.fillRect(renderRect, 0xFF636363);
+            _renderBuffer.fillRect(renderRect, 0x00000000);
 
             if (ThingCategory.hasDirectionalSprites(thing.category))
             {
