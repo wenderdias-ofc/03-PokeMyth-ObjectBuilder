@@ -69,7 +69,9 @@ THE SOFTWARE.
             import flash.desktop.ClipboardFormats;
             import flash.desktop.NativeDragActions;
             import flash.desktop.NativeDragManager;
+            import flash.display.Screen;
             import flash.events.Event;
+            import flash.geom.Rectangle;
             import flash.events.KeyboardEvent;
             import flash.events.NativeDragEvent;
             import flash.ui.Keyboard;
@@ -2130,17 +2132,10 @@ THE SOFTWARE.
             
             private function applicationLoadComplete():void
             {
-                visible = true;
-                activate();
-            
-                if (!isNaN(_settings.windowX))
-                    nativeWindow.x = _settings.windowX;
-                if (!isNaN(_settings.windowY))
-                    nativeWindow.y = _settings.windowY;
-                if (!isNaN(_settings.windowWidth) && _settings.windowWidth > 0)
-                    nativeWindow.width = _settings.windowWidth;
-                if (!isNaN(_settings.windowHeight) && _settings.windowHeight > 0)
-                    nativeWindow.height = _settings.windowHeight;
+                ensureWindowVisible();
+                try
+                {
+                restoreWindowBounds();
                 if (_settings.maximized && windowChrome)
                     windowChrome.toggleMaximize();
                 else if (_settings.maximized)
@@ -2187,6 +2182,15 @@ THE SOFTWARE.
                 }
             
                 _creationComplete = true;
+                }
+                catch (error:Error)
+                {
+                    logStartupError(error);
+                }
+                finally
+                {
+                    ensureWindowVisible();
+                }
             }
             
             private function setInvokeArgs(args:Array):void
@@ -3164,6 +3168,8 @@ THE SOFTWARE.
             
             protected function applicationPreinitializeHandler(event:FlexEvent):void
             {
+                try
+                {
                 Resources.manager = ResourceManager.getInstance();
             
                 _logger = mx.logging.Log.getLogger("ObjectBuilder");
@@ -3174,13 +3180,23 @@ THE SOFTWARE.
                 _category = ThingCategory.ITEM;
             
                 createLogging();
+                if (_logTarget)
+                    _logTarget.writeStart();
                 createWorker();
                 register();
                 createSplashScreen();
             }
+            catch (error:Error)
+            {
+                logStartupError(error);
+                ensureWindowVisible();
+            }
+            }
             
             protected function creationCompleteHandler(event:FlexEvent):void
             {
+                try
+                {
                 toobar.communicator = _communicator;
             
                 loadSettings();
@@ -3210,8 +3226,6 @@ THE SOFTWARE.
                 // Refresh attributes UI now that settings and registry are loaded
                 thingTypeEditor.refreshAttributeServer();
             
-                _logTarget.writeStart();
-            
                 // Restore log panel state from settings
                 logPanel.expanded = _settings.showLogPanel;
 
@@ -3233,6 +3247,71 @@ THE SOFTWARE.
                     loaderInfo.uncaughtErrorEvents.addEventListener(
                         UncaughtErrorEvent.UNCAUGHT_ERROR, uncaughtErrorHandler);
                 }
+                }
+                catch (error:Error)
+                {
+                    logStartupError(error);
+                }
+                finally
+                {
+                    ensureWindowVisible();
+                }
+            }
+
+            private function logStartupError(error:Error):void
+            {
+                var text:String = "Startup failed: " + error + "\n" + error.getStackTrace();
+                if (_logTarget)
+                    _logTarget.write(text);
+            }
+
+            private function ensureWindowVisible():void
+            {
+                try
+                {
+                    visible = true;
+                    if (nativeWindow)
+                    {
+                        nativeWindow.visible = true;
+                        nativeWindow.activate();
+                    }
+                    else
+                    {
+                        activate();
+                    }
+                }
+                catch (error:Error)
+                {
+                    logStartupError(error);
+                }
+            }
+
+            private function restoreWindowBounds():void
+            {
+                var screen:Screen = Screen.mainScreen;
+                var area:Rectangle = screen ? screen.visibleBounds : new Rectangle(0, 0, 1200, 768);
+                var width:Number = _settings.windowWidth;
+                var height:Number = _settings.windowHeight;
+                var x:Number = _settings.windowX;
+                var y:Number = _settings.windowY;
+                var sized:Boolean = !isNaN(width) && !isNaN(height) && width >= 400 && height >= 300;
+                if (!sized)
+                {
+                    width = Math.max(400, Math.min(1400, area.width));
+                    height = Math.max(300, Math.min(900, area.height));
+                }
+                var placed:Boolean = sized && !isNaN(x) && !isNaN(y)
+                    && x < area.right - 40 && y < area.bottom - 40
+                    && x + width > area.x + 40 && y + height > area.y + 40;
+                if (!placed)
+                {
+                    x = area.x + Math.round((area.width - width) / 2);
+                    y = area.y + Math.round((area.height - height) / 2);
+                }
+                nativeWindow.x = x;
+                nativeWindow.y = y;
+                nativeWindow.width = width;
+                nativeWindow.height = height;
             }
             
             private function attachWindowChrome():void
@@ -6425,10 +6504,10 @@ THE SOFTWARE.
         ]]>
     </fx:Script>
 
-    <s:menu>
+    <fx:Declarations>
         <menu:Menu id="nativeMenu"
             selected="nativeMenuSelectedHandler(event)"/>
-    </s:menu>
+    </fx:Declarations>
 
     <shell:WindowChrome id="windowChrome" left="0" right="0" top="0"
         objectBuilderPage="toobar.requestObjectBuilderPage()"

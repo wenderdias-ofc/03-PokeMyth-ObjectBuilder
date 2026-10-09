@@ -7,7 +7,6 @@
 
     <fx:Metadata>
         [Event(name="close", type="flash.events.Event")]
-        [DefaultProperty("extras")]
     </fx:Metadata>
 
     <fx:Script>
@@ -25,37 +24,31 @@
             [Bindable]
             public var title:String = "";
 
-            private var _extras:Array;
+            private var _actions:IVisualElement;
 
-            public function set extras(value:Array):void
+            public function set actions(value:IVisualElement):void
             {
-                _extras = value;
+                _actions = value;
                 if (actionRow)
-                    placeExtras();
+                    placeActions();
+            }
+
+            public function get actions():IVisualElement
+            {
+                return _actions;
             }
 
             private function headerReady():void
             {
-                placeExtras();
+                placeActions();
             }
 
-            private function placeExtras():void
+            private function placeActions():void
             {
-                if (!actionRow)
+                if (!actionRow || !_actions || _actions.parent == actionRow)
                     return;
                 actionRow.removeAllElements();
-                if (!_extras)
-                    return;
-                for each (var child:Object in _extras)
-                {
-                    if (child is IVisualElement)
-                        actionRow.addElement(child as IVisualElement);
-                }
-            }
-
-            public function get extras():Array
-            {
-                return _extras;
+                actionRow.addElement(_actions);
             }
 
             private function closeClick(event:MouseEvent):void

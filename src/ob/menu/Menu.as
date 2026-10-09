@@ -24,6 +24,7 @@ package ob.menu
 {
     import flash.display.InteractiveObject;
     import flash.display.NativeMenu;
+    import flash.display.Stage;
     import flash.display.NativeMenuItem;
     import flash.events.KeyboardEvent;
     import flash.text.TextField;
@@ -298,15 +299,10 @@ package ob.menu
             helpMenu.addMenuItem(aboutMenu);
 
             m_root = menu;
-            // NativeWindow.supportsMenu is false when systemChrome is none, so FlexNativeMenu
-            // does not assign nativeWindow.menu. Key equivalents are handled in keyDownHandler.
-            try
-            {
-                this.dataProvider = menu.serialize();
-            }
-            catch (error:Error)
-            {
-            }
+            // Do not assign dataProvider. FlexNativeMenu would set nativeWindow.menu, and
+            // NativeWindow.supportsMenu is only an OS-level flag. On Windows a window with
+            // systemChrome "none" still throws IllegalOperationError when menu is assigned.
+            // Shortcuts are dispatched from keyDownHandler.
         }
 
         private function addPanelItem(parent:MenuItem, label:String, data:String):void
@@ -381,7 +377,9 @@ package ob.menu
         protected function applicationCompleteHandler(event:FlexEvent):void
         {
             m_application.removeEventListener(FlexEvent.APPLICATION_COMPLETE, applicationCompleteHandler);
-            m_application.systemManager.stage.addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler, true, 0, true);
+            var stage:Stage = m_application.systemManager ? m_application.systemManager.stage : null;
+            if (stage)
+                stage.addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler, true, 0, true);
             create();
         }
 

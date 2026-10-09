@@ -239,7 +239,11 @@ THE SOFTWARE.
     </s:List>
 
     <ui:PanelHeader left="0" right="0" top="0" iconName="rectangle-list" title="Log" close="expanded = false">
-        <s:Button id="exportButton" label="@Resource(key='export', bundle='strings')" width="70" height="18" enabled="false" click="exportButtonClickHandler(event)"/>
-        <s:Button id="clearButton" label="@Resource(key='clear', bundle='strings')" width="70" height="18" click="{dispatchEvent(new Event(Event.CLEAR))}"/>
+        <ui:actions>
+            <s:HGroup gap="4" verticalAlign="middle">
+                <s:Button id="exportButton" label="@Resource(key='export', bundle='strings')" width="70" height="18" enabled="false" click="exportButtonClickHandler(event)"/>
+                <s:Button id="clearButton" label="@Resource(key='clear', bundle='strings')" width="70" height="18" click="{dispatchEvent(new Event(Event.CLEAR))}"/>
+            </s:HGroup>
+        </ui:actions>
     </ui:PanelHeader>
 </s:Group>
