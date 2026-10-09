@@ -159,10 +159,6 @@ mx|Alert {
     headerHeight: 32;
     borderAlpha: 1;
     backgroundAlpha: 1;
-    dropShadowEnabled: false;
-    headerColors: #1A1A1D, #1A1A1D;
-    footerColors: #141416, #141416;
-    highlightAlphas: 0, 0;
     borderSkin: ClassReference("ob.skins.ObAlertSkin");
     titleBackgroundSkin: ClassReference("ob.skins.ObAlertTitleBackgroundSkin");
     buttonStyleName: "obAlertButton";
