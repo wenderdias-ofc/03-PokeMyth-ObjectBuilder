@@ -159,8 +159,11 @@ package otlib.sprites
             var coloredPixels:uint;
             var read:uint = 0;
 
-            while (read < length)
+            var passes:uint = 0;
+            while (read < length && passes < 4096)
             {
+                passes++;
+                var readBefore:uint = read;
                 // Read chunks (2 bytes transparent count, 2 bytes colored count)
                 // Note: compressedPixels contains: [transparent_count (2)] [colored_count (2)] [colored_data...]
                 // We need to read carefully from _compressedPixels.
@@ -197,6 +200,8 @@ package otlib.sprites
                     rgb[write++] = g;
                     rgb[write++] = b;
                 }
+                if (read <= readBefore)
+                    break;
             }
 
             // Fill remaining pixels with transparent color

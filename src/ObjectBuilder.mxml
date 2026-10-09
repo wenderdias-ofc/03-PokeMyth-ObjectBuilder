@@ -270,6 +270,7 @@ THE SOFTWARE.
             import otlib.utils.ServerItemListItem;
             
             import flash.utils.Timer;
+            import flash.utils.getTimer;
             import flash.events.TimerEvent;
             
             import slicer.Slicer;
@@ -377,6 +378,9 @@ THE SOFTWARE.
             private var _lastThingListPageSize:uint;
             private var _thingListBurstCategory:String = "";
             private var _thingListBurst:int;
+            private var _uiHeartbeat:Timer;
+            private var _uiHeartbeatAt:int;
+            private var _lastUiOperation:String = "startup";
             private var _currentServerPrevPageId:int = -1;
             private var _currentServerNextPageId:int = -1;
             private var _selectedServerId:uint = 0;
@@ -2623,9 +2627,11 @@ THE SOFTWARE.
                 _navFirstThingId = navFirstId;
                 _navLastThingId = navLastId;
             
+                _lastUiOperation = "apply thing list " + currentCategory + " id=" + (selectedIds.length > 0 ? selectedIds[0] : 0);
                 _thingPager.applyPage(selectedIds, things, forceUpdate);
                 if (_logTarget)
                     _logTarget.write("Thing list applied category=" + currentCategory + " count=" + things.length + " pageSize=" + _lastThingListPageSize);
+                callLater(logGridThumbnails, [things]);
 
                 if (_dualMode && dualModeView)
                     dualModeView.destPane.setThingList(selectedIds, things, forceUpdate, prevPageId, nextPageId, navFirstId, navLastId);
@@ -3073,6 +3079,8 @@ THE SOFTWARE.
 
                 if (level == Log.INFO)
                 {
+                    if (_logTarget && message && message.indexOf("Worker thing list") == 0)
+                        _logTarget.write(message);
                     appendLog(message, Log.INFO);
                     return;
                 }
@@ -3355,6 +3363,44 @@ THE SOFTWARE.
             
                 _splashScreen.setProgress(2, 2);
                 _splashScreen = null;
+                startUiHeartbeat();
+            }
+
+            private function startUiHeartbeat():void
+            {
+                _uiHeartbeatAt = getTimer();
+                if (_uiHeartbeat)
+                    return;
+                _uiHeartbeat = new Timer(1000);
+                _uiHeartbeat.addEventListener(TimerEvent.TIMER, uiHeartbeatHandler);
+                _uiHeartbeat.start();
+            }
+
+            private function uiHeartbeatHandler(event:TimerEvent):void
+            {
+                var now:int = getTimer();
+                var gap:int = now - _uiHeartbeatAt;
+                _uiHeartbeatAt = now;
+                if (gap > 2000 && _logTarget)
+                    _logTarget.write("UI heartbeat stalled " + gap + "ms during " + _lastUiOperation);
+            }
+
+            private function logGridThumbnails(things:Vector.<ThingListItem>):void
+            {
+                if (!_logTarget || !things)
+                    return;
+                var filled:int = 0;
+                var waiting:int = 0;
+                for (var i:int = 0; i < things.length; i++)
+                {
+                    var item:ThingListItem = things[i];
+                    if (item && item.hasThumbnail)
+                        filled++;
+                    else
+                        waiting++;
+                }
+                _lastUiOperation = "grid thumbnails filled=" + filled + " waiting=" + waiting;
+                _logTarget.write("Thing grid thumbnails filled=" + filled + " waiting=" + waiting + " pageSize=" + _lastThingListPageSize);
             }
             
             protected function applicationClosingHandler(event:Event):void
@@ -4667,6 +4713,7 @@ THE SOFTWARE.
                         return;
                     }
                 }
+                _lastUiOperation = "request thing list " + category + " id=" + id + " pageSize=" + pageSize;
                 _lastRequestedThingListId = id;
                 _lastThingListPageSize = pageSize;
                 if (_logTarget)

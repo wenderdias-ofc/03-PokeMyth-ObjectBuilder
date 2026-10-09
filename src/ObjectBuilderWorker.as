@@ -4713,7 +4713,13 @@ package
                 hideEmpty:Boolean):Vector.<uint>
         {
             var ids:Vector.<uint> = new Vector.<uint>();
-            for (var j:uint = first; j <= last; j++)
+            if (last < first)
+                return ids;
+            var span:uint = last - first + 1;
+            if (span > 100000)
+                span = 100000;
+            var seen:uint = 0;
+            for (var j:uint = first; j <= last && seen < span; j++, seen++)
             {
                 var t:ThingType = storage.getThingType(j, category);
                 if (!t)
@@ -4826,18 +4832,48 @@ package
                 var thing:ThingType = storage.getThingType(ids[i], category);
                 if (!thing)
                     continue;
-                var listItem:ThingListItem = new ThingListItem();
-                listItem.thing = thing;
-                listItem.frameGroup = thing.getFrameGroup(FrameGroupType.DEFAULT);
-                listItem.pixels = getBitmapPixels(thing, sprites);
-                if (includeOtb && otbLoaded && ThingCategory.isItemFamily(category))
-                    populateThingListItemOtb(listItem, thing, category);
-                list.push(listItem);
+                try
+                {
+                    var listItem:ThingListItem = new ThingListItem();
+                    listItem.thing = thing;
+                    listItem.frameGroup = thing.getFrameGroup(FrameGroupType.DEFAULT);
+                    listItem.pixels = getBitmapPixels(thing, sprites);
+                    if (includeOtb && otbLoaded && ThingCategory.isItemFamily(category))
+                        populateThingListItemOtb(listItem, thing, category);
+                    list.push(listItem);
+                }
+                catch (itemError:Error)
+                {
+                    Log.error("Thing list item failed id=" + ids[i] + " category=" + category + " " + itemError.message);
+                }
             }
             return list;
         }
 
         private function sendThingList(selectedIds:Vector.<uint>, category:String, forceUpdate:Boolean = false):void
+        {
+            var started:int = getTimer();
+            var traceId:uint = (selectedIds && selectedIds.length > 0) ? selectedIds[0] : 0;
+            Log.info("Worker thing list start category=" + category + " id=" + traceId + " pageSize=" + resolveThingListPageSize());
+            try
+            {
+                sendThingListBody(selectedIds, category, forceUpdate);
+            }
+            catch (error:Error)
+            {
+                Log.error("Worker thing list failed category=" + category + " id=" + traceId + " " + error.message);
+                throw error;
+            }
+            finally
+            {
+                var elapsed:int = getTimer() - started;
+                Log.info("Worker thing list done category=" + category + " id=" + traceId + " pageSize=" + resolveThingListPageSize() + " elapsed=" + elapsed + "ms");
+                if (elapsed > 2000)
+                    Log.warn("Worker thing list slow category=" + category + " id=" + traceId + " elapsed=" + elapsed + "ms");
+            }
+        }
+
+        private function sendThingListBody(selectedIds:Vector.<uint>, category:String, forceUpdate:Boolean = false):void
         {
             if (!_things || !_things.loaded)
             {
@@ -5858,6 +5894,8 @@ package
 
             var width:uint = frameGroup.width;
             var height:uint = frameGroup.height;
+            if (frameGroup.frames < 1 || width < 1 || height < 1 || width > 8 || height > 8)
+                return null;
             var layers:uint = frameGroup.layers;
             var bitmapWidth:uint = width * size;
             var bitmapHeight:uint = height * size;

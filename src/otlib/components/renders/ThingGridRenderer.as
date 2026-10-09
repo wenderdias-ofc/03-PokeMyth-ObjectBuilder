@@ -154,8 +154,6 @@ package otlib.components.renders
 
             if (_iconSize != size)
                 iconSize = size;
-            else
-                applyCellSize();
         }
 
         /**
@@ -327,6 +325,8 @@ package otlib.components.renders
         {
             super.data = value;
 
+            var list:ThingList = owner as ThingList;
+            var generation:uint = list ? list.thumbnailGeneration : 0;
             syncIconSizeFromOwner();
 
             if (!_imageDisplay || !_idLabel)
@@ -355,6 +355,8 @@ package otlib.components.renders
 
                 try
                 {
+                    if (list && list.thumbnailGeneration != generation)
+                        return;
                     setImageSource(item);
                 }
                 catch (error:Error)

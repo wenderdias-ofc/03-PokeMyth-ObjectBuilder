@@ -27,6 +27,7 @@ THE SOFTWARE.
     xmlns:nail="library://ns.nail.com/naillib"
     xmlns:mg="library://ns.mignari.com/mg"
     xmlns:otlib="otlib.components.*"
+    xmlns:ui="ob.ui.*"
     minWidth="300"
     minHeight="0"
     fontSize="11"
@@ -3039,7 +3040,7 @@ THE SOFTWARE.
 
                         <s:Group width="100%">
                             <s:layout>
-                                <s:TileLayout orientation="rows" horizontalGap="8" verticalGap="6" requestedColumnCount="-1"/>
+                                <ui:FlowLayout horizontalGap="12" verticalGap="6"/>
                             </s:layout>
                             <s:HGroup verticalAlign="middle" gap="5">
                             <s:Label text="{resourceManager.getString('strings', 'zoom') + ':'}"/>
@@ -3097,13 +3098,16 @@ THE SOFTWARE.
                                 change="{_filmRollMode = filmRollCheckBox.selected; clearMultiSelection(); updatePreview();}"/>
                         </s:Group>
 
+                        <s:Group width="100%">
                         <s:Group id="previewStage" horizontalCenter="0"
-                            width="{Math.max(32, bitmapView.width * _zoom) + 112}"
-                            height="{Math.max(32, bitmapView.height * _zoom) + 128}">
-                            <s:Group id="scaledSlot" x="56" y="52"
+                            width="{Math.max(32, bitmapView.width * _zoom) + 160}"
+                            height="{Math.max(32, bitmapView.height * _zoom) + 160}">
+                            <s:Group id="scaledSlot" x="80" y="72"
                                 width="{Math.max(32, bitmapView.width * _zoom)}"
                                 height="{Math.max(32, bitmapView.height * _zoom)}">
-                            <s:Group id="spriteViewContainer">
+                            <s:Group id="spriteViewContainer" clipAndEnableScrolling="true"
+                                width="{Math.max(32, bitmapView.width)}"
+                                height="{Math.max(32, bitmapView.height)}">
                                 <s:Rect width="{bitmapView.width}"
                                     height="{bitmapView.height}"
                                     visible="{bitmapView.visible}">
@@ -3141,49 +3145,49 @@ THE SOFTWARE.
                                     direction="{Direction.NORTH}"
                                     toolTip="Direction: North"
                                     x="{scaledSlot.x + scaledSlot.width / 2 - 12}"
-                                    y="{scaledSlot.y - 48}"
+                                    y="{scaledSlot.y - 64}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="topRightButton"
                                     direction="{Direction.NORTHEAST}"
                                     toolTip="Direction: Northeast"
-                                    x="{scaledSlot.x + scaledSlot.width + 8}"
-                                    y="{scaledSlot.y - 28}"
+                                    x="{scaledSlot.x + scaledSlot.width + 28}"
+                                    y="{scaledSlot.y - 44}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="middleRightButton"
                                     direction="{Direction.EAST}"
                                     toolTip="Direction: East"
-                                    x="{scaledSlot.x + scaledSlot.width + 28}"
+                                    x="{scaledSlot.x + scaledSlot.width + 52}"
                                     y="{scaledSlot.y + scaledSlot.height / 2 - 12}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomRightButton"
                                     direction="{Direction.SOUTHEAST}"
                                     toolTip="Direction: Southeast"
-                                    x="{scaledSlot.x + scaledSlot.width + 8}"
-                                    y="{scaledSlot.y + scaledSlot.height + 4}"
+                                    x="{scaledSlot.x + scaledSlot.width + 28}"
+                                    y="{scaledSlot.y + scaledSlot.height + 22}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomCenterButton"
                                     direction="{Direction.SOUTH}"
                                     toolTip="Direction: South"
                                     x="{scaledSlot.x + scaledSlot.width / 2 - 12}"
-                                    y="{scaledSlot.y + scaledSlot.height + 26}"
+                                    y="{scaledSlot.y + scaledSlot.height + 42}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="bottomLeftButton"
                                     direction="{Direction.SOUTHWEST}"
                                     toolTip="Direction: Southwest"
-                                    x="{scaledSlot.x - 32}"
-                                    y="{scaledSlot.y + scaledSlot.height + 4}"
+                                    x="{scaledSlot.x - 52}"
+                                    y="{scaledSlot.y + scaledSlot.height + 22}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="middleLeftButton"
                                     direction="{Direction.WEST}"
                                     toolTip="Direction: West"
-                                    x="{scaledSlot.x - 52}"
+                                    x="{scaledSlot.x - 76}"
                                     y="{scaledSlot.y + scaledSlot.height / 2 - 12}"
                                     click="directionButtonClickHandler(event)"/>
                                 <otlib:DirectionButton id="topLeftButton"
                                     direction="{Direction.NORTHWEST}"
                                     toolTip="Direction: Northwest"
-                                    x="{scaledSlot.x - 32}"
-                                    y="{scaledSlot.y - 28}"
+                                    x="{scaledSlot.x - 52}"
+                                    y="{scaledSlot.y - 44}"
                                     click="directionButtonClickHandler(event)"/>
                             </s:Group>
 
@@ -3199,7 +3203,7 @@ THE SOFTWARE.
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels up"
                                 x="{scaledSlot.x + scaledSlot.width / 2 - 11}"
-                                y="{scaledSlot.y - 24}"
+                                y="{scaledSlot.y - 28}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, -1)"/>
                             <s:Button width="22" height="22"
@@ -3211,7 +3215,7 @@ THE SOFTWARE.
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels down"
                                 x="{scaledSlot.x + scaledSlot.width / 2 - 11}"
-                                y="{scaledSlot.y + scaledSlot.height + 2}"
+                                y="{scaledSlot.y + scaledSlot.height + 6}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(0, 1)"/>
                             <s:Button width="22" height="22"
@@ -3222,7 +3226,7 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels left"
-                                x="{scaledSlot.x - 24}"
+                                x="{scaledSlot.x - 28}"
                                 y="{scaledSlot.y + scaledSlot.height / 2 - 11}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(-1, 0)"/>
@@ -3234,10 +3238,11 @@ THE SOFTWARE.
                                 fontLookup="embeddedCFF"
                                 color="0x9A9AA2"
                                 toolTip="Shift pixels right"
-                                x="{scaledSlot.x + scaledSlot.width + 2}"
+                                x="{scaledSlot.x + scaledSlot.width + 6}"
                                 y="{scaledSlot.y + scaledSlot.height / 2 - 11}"
                                 visible="{_editPixelsMode &amp;&amp; !(_filmRollMode &amp;&amp; _frameGroup != null &amp;&amp; _frameGroup.frames > 1)}"
                                 click="shiftPixels(1, 0)"/>
+                        </s:Group>
                         </s:Group>
 
                         <s:Rect width="100%" height="1">
@@ -3248,13 +3253,13 @@ THE SOFTWARE.
 
                         <s:Spacer height="5"/>
 
-                        <s:HGroup id="animationGroup" width="100%"
+                        <s:HGroup id="animationGroup" width="100%" gap="12"
                             verticalAlign="middle"
-                            horizontalAlign="right"
+                            horizontalAlign="left"
                             visible="{_frameGroup.frames > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'animations') + ':'}"/>
                             <otlib:PatternSlider id="animationSlider"
-                                width="100%" minWidth="48"
+                                width="180"
                                 maximum="{_frameGroup.frames - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="animationCountLabel"
@@ -3265,7 +3270,7 @@ THE SOFTWARE.
                                 click="playAnimationButtonClickHandler(event)"/>
                         </s:HGroup>
 
-                        <s:HGroup id="minimumGroup" width="100%" horizontalAlign="right" visible="false">
+                        <s:HGroup id="minimumGroup" width="100%" gap="12" horizontalAlign="left" visible="false">
                             <s:Label id="minimumDurationLabel" text="{resourceManager.getString('strings', 'minimumDuration') + ':'}" paddingTop="5"/>
                             <s:NumericStepper id="minimumNumericStepper"
                                 width="100"
@@ -3285,7 +3290,7 @@ THE SOFTWARE.
                                 click="setDefaultDurationsHandler(event)"/>
                         </s:HGroup>
 
-                        <s:HGroup id="maximumGroup" width="100%" verticalAlign="middle" horizontalAlign="right" visible="false">
+                        <s:HGroup id="maximumGroup" width="100%" gap="12" verticalAlign="middle" horizontalAlign="left" visible="false">
                             <s:Label id="maximumDurationLabel" text="{resourceManager.getString('strings', 'maximumDuration') + ':'}" paddingTop="5"/>
                             <s:NumericStepper id="maximumNumericStepper"
                                 width="100"
@@ -3307,13 +3312,13 @@ THE SOFTWARE.
 
                         <s:HGroup id="addonGroup"
                             width="100%"
+                            gap="12"
                             verticalAlign="middle"
-                            horizontalAlign="right"
-                            paddingRight="27"
+                            horizontalAlign="left"
                             visible="false">
                             <s:Label text="{resourceManager.getString('strings', 'addons') + ':'}"/>
                             <otlib:PatternSlider id="addonsSlider"
-                                width="100%" minWidth="48"
+                                width="180"
                                 maximum="{_frameGroup.patternY - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="addonCountLabel"
@@ -3322,13 +3327,13 @@ THE SOFTWARE.
 
                         <s:HGroup id="mountGroup"
                             width="100%"
+                            gap="12"
                             verticalAlign="middle"
-                            horizontalAlign="right"
-                            paddingRight="27"
+                            horizontalAlign="left"
                             visible="{_frameGroup.patternZ > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'mount') + ':'}"/>
                             <otlib:PatternSlider id="mountSlider"
-                                width="100%" minWidth="48"
+                                width="180"
                                 maximum="{_frameGroup.patternZ - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="mountCountLabel"
@@ -3337,12 +3342,13 @@ THE SOFTWARE.
 
                         <s:HGroup id="frameGroup"
                             width="100%"
+                            gap="12"
                             verticalAlign="middle"
-                            horizontalAlign="right"
+                            horizontalAlign="left"
                             visible="{_thingBinding.groups > 1}">
                             <s:Label text="{'Group:'}"/>
                             <otlib:PatternSlider id="frameGroupSlider"
-                                width="100%" minWidth="48"
+                                width="180"
                                 minimum="0"
                                 maximum="{_thingBinding.groups - 1}"
                                 change="frameGroupSliderChange()"/>
@@ -3352,13 +3358,13 @@ THE SOFTWARE.
 
                         <s:HGroup id="layerGroup"
                             width="100%"
+                            gap="12"
                             verticalAlign="middle"
-                            horizontalAlign="right"
-                            paddingRight="27"
+                            horizontalAlign="left"
                             visible="{_frameGroup.layers > 1}">
                             <s:Label text="{resourceManager.getString('strings', 'layer') + ':'}"/>
                             <otlib:PatternSlider id="layerSlider"
-                                width="100%" minWidth="48"
+                                width="180"
                                 maximum="{_frameGroup.layers - 1}"
                                 change="updatePreview()"/>
                             <s:Label id="layerCountLabel"
@@ -3423,10 +3429,10 @@ THE SOFTWARE.
                         label="@Resource(key='patterns', bundle='strings')"
                         width="100%">
 
-                        <s:TileGroup id="patternsTileGroup" width="100%"
-                            requestedColumnCount="-1"
-                            columnWidth="120"
-                            padding="10">
+                        <s:Group id="patternsTileGroup" width="100%">
+                            <s:layout>
+                                <ui:FlowLayout horizontalGap="12" verticalGap="8" paddingLeft="10" paddingRight="10" paddingTop="10" paddingBottom="10"/>
+                            </s:layout>
                             <s:Label id="frameGroupsLabel"
                                 text="{resourceManager.getString('strings', 'frameGroups') + ':'}"
                                 verticalAlign="middle"
@@ -3503,7 +3509,7 @@ THE SOFTWARE.
                                 maximum="1000"
                                 value="{_frameGroup.frames}"
                                 change="{framesNumericStepperChangeHandler(event); textureUpdate(event); updateAnimationControls();}"/>
-                        </s:TileGroup>
+                        </s:Group>
                     </mg:GroupBox>
 
                     <!-- animation -->
