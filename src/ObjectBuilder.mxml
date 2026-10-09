@@ -330,6 +330,9 @@ THE SOFTWARE.
             [Bindable]
             private var _clientCounts:String = "";
             private var _showPanelChanged:Boolean;
+            private var _deferMainWindow:Boolean;
+            private var _allowClose:Boolean;
+            private var _syncingStepper:Boolean;
             private var _progressWidget:ProgressWidget;
             private var _pixelAlignWindow:PixelAlignBatchWindow;
             private var _detectMigratedWindow:DetectMigratedWindow;
@@ -2132,6 +2135,7 @@ THE SOFTWARE.
             
             private function applicationLoadComplete():void
             {
+                _deferMainWindow = false;
                 ensureWindowVisible();
                 try
                 {
@@ -2231,6 +2235,7 @@ THE SOFTWARE.
             
             private function createSplashScreen():void
             {
+                _deferMainWindow = true;
                 _splashScreen = new SplashScreen();
                 _splashScreen.addEventListener(Event.CLOSE, splashScreenCloseHandler);
                 _splashScreen.open();
@@ -2636,7 +2641,11 @@ THE SOFTWARE.
                     activeList.setFocus();
 
                 if (selectedIds.length > 0 && thingStepper.value != selectedIds[0])
+                {
+                    _syncingStepper = true;
                     thingStepper.value = selectedIds[0];
+                    _syncingStepper = false;
+                }
 
                 if (selectedIds.length > 0)
                 {
@@ -3251,10 +3260,17 @@ THE SOFTWARE.
                 catch (error:Error)
                 {
                     logStartupError(error);
+                    _deferMainWindow = false;
+                    if (_splashScreen)
+                    {
+                        _splashScreen.close();
+                        _splashScreen = null;
+                    }
                 }
                 finally
                 {
-                    ensureWindowVisible();
+                    if (!_deferMainWindow)
+                        ensureWindowVisible();
                 }
             }
 
@@ -3338,6 +3354,18 @@ THE SOFTWARE.
             
             protected function applicationClosingHandler(event:Event):void
             {
+                if (!_allowClose && clientLoaded && clientChanged)
+                {
+                    event.preventDefault();
+                    Alert.show(
+                            resourceManager.getString("strings", "wantToCompile"),
+                            "",
+                            Alert.YES | Alert.NO | Alert.CANCEL,
+                            this,
+                            alertCloseHandler);
+                    return;
+                }
+
                 closeFinder();
                 closeObjectViewer();
                 closeSlicer();
@@ -3353,24 +3381,17 @@ THE SOFTWARE.
                 saveVersions();
             
                 _logTarget.writeEnd();
-            
-                if (clientLoaded && clientChanged)
-                {
-                    event.preventDefault();
-                    Alert.show(
-                            resourceManager.getString("strings", "wantToCompile"),
-                            "",
-                            Alert.YES | Alert.NO | Alert.CANCEL,
-                            this,
-                            alertCloseHandler);
-                }
-            
+
                 function alertCloseHandler(event:CloseEvent):void
                 {
                     if (event.detail == Alert.YES)
                         compileProject();
                     else if (event.detail == Alert.NO)
-                        exit();
+                    {
+                        _allowClose = true;
+                        if (nativeWindow && !nativeWindow.closed)
+                            nativeWindow.close();
+                    }
                 }
             }
             
@@ -3854,7 +3875,7 @@ THE SOFTWARE.
             
             protected function thingStepperChangeHandler(event:Event):void
             {
-                if (!clientLoaded)
+                if (!clientLoaded || _syncingStepper)
                     return;
                 var id:uint = uint(thingStepper.value);
                 if (objectsViewStack && objectsViewStack.selectedIndex == 2)
@@ -6562,10 +6583,11 @@ THE SOFTWARE.
                         </s:dataProvider>
                     </s:DropDownList>
                     <s:ToggleButton id="showThingsPanelButton"
-                        toolTip="@Resource(key='showObjectList', bundle='strings')"
+                        toolTip="Show or hide the objects list (F3)"
                         width="20" height="20"
                         selected="true"
                         styleName="faIcon"
+                        fontWeight="normal"
                         label="&#xF03A;"
                         change="{showThingsPanel = showThingsPanelButton.selected;}"/>
                 </s:HGroup>
@@ -7058,7 +7080,8 @@ THE SOFTWARE.
         <s:HGroup right="8" verticalCenter="0" gap="8" verticalAlign="middle">
             <s:Label text="{Descriptor.getVersionNumber()}" color="0x9A9AA2" fontSize="11"/>
             <s:ToggleButton id="logToggleButton" width="22" height="22" styleName="faIcon" label="&#xF022;"
-                toolTip="Log" selected="{logPanel.expanded}"
+                fontWeight="normal"
+                toolTip="Show or hide the log (Ctrl+L)" selected="{logPanel.expanded}"
                 change="showLogPanel = logToggleButton.selected"/>
         </s:HGroup>
     </s:Group>

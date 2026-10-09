@@ -157,11 +157,6 @@ package otlib.components.renders
 
             if (_iconSize != size)
                 iconSize = size;
-            else
-            {
-                applyCellSize();
-                applyIconLayout();
-            }
         }
 
         /**

@@ -147,6 +147,9 @@ mx|ToolTip {
     borderStyle: solid;
     color: #E8E8EA;
     cornerRadius: 4;
+    fontFamily: Inter;
+    fontWeight: normal;
+    embedFonts: true;
     fontSize: 12;
     shadowColor: #0B0B0C;
 }
@@ -251,6 +254,7 @@ s|ToggleButton.faIcon {
     color: #9A9AA2;
     fontFamily: FontAwesomePro;
     fontLookup: embeddedCFF;
+    fontWeight: normal;
     fontSize: 12;
 }
 
