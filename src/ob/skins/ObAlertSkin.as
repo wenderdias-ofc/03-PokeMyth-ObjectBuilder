@@ -4,14 +4,15 @@ package ob.skins
 import flash.display.Graphics;
 
 import mx.core.EdgeMetrics;
-import mx.skins.ProgrammaticSkin;
+import mx.skins.Border;
 
 import ob.theme.Theme;
 
 /**
  * Dark chrome for mx.controls.Alert. Title text and buttons stay on the Alert itself.
+ * Extends Border so borderMetrics is a real override (ProgrammaticSkin does not declare it).
  */
-public class ObAlertSkin extends ProgrammaticSkin
+public class ObAlertSkin extends Border
 {
     private static const HEADER:Number = 32;
     private static var _metrics:EdgeMetrics = new EdgeMetrics(8, HEADER, 8, 10);
