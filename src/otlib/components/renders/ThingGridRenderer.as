@@ -22,21 +22,20 @@
 
 package otlib.components.renders
 {
+    import flash.display.Bitmap;
     import flash.display.BitmapData;
+    import flash.display.PixelSnapping;
     import flash.geom.Matrix;
     import flash.events.Event;
     import flash.ui.ContextMenu;
     import flash.events.MouseEvent;
 
     import mx.events.FlexEvent;
-    import mx.graphics.BitmapFillMode;
-    import mx.graphics.BitmapScaleMode;
     import mx.graphics.SolidColor;
     import mx.graphics.SolidColorStroke;
 
     import spark.components.Label;
     import spark.components.supportClasses.ItemRenderer;
-    import spark.primitives.BitmapImage;
     import spark.primitives.Rect;
 
     import nail.logging.Log;
@@ -45,7 +44,6 @@ package otlib.components.renders
     import otlib.components.ThingList;
     import otlib.core.otlib_internal;
     import otlib.things.ThingType;
-    import otlib.utils.BitmapUtils;
     import otlib.utils.LayoutFaultLog;
     import otlib.utils.ThingListItem;
 
@@ -58,8 +56,9 @@ package otlib.components.renders
         // PROPERTIES
         // --------------------------------------------------------------------------
 
-        private var _imageDisplay:BitmapImage;
-        private var _scaledThumb:BitmapData;
+        private var _thumb:Bitmap;
+        private var _ownedThumb:BitmapData;
+        private var _sourceThumb:BitmapData;
         private var _idLabel:Label;
         private var _hovered:Boolean = false;
         private var _iconSize:uint = DEFAULT_ICON_SIZE;
@@ -112,7 +111,7 @@ package otlib.components.renders
             _iconSize = value;
             // Geometry only — never re-scale BitmapData here (was freezing UI on Size thrash).
             applyCellSize();
-            applyIconLayout();
+            paintThumb(_sourceThumb);
             invalidateSize();
             invalidateDisplayList();
         }
@@ -136,8 +135,7 @@ package otlib.components.renders
                 _imageBackground.width = _iconSize + IMAGE_BG_PADDING;
                 _imageBackground.height = _iconSize + IMAGE_BG_PADDING;
             }
-            if (_imageDisplay && _imageDisplay.source is BitmapData)
-                fitThumbnail(BitmapData(_imageDisplay.source));
+            paintThumb(_sourceThumb);
             if (_idLabel)
                 _idLabel.maxWidth = _iconSize + OUTER_WIDTH_PADDING - 2;
         }
@@ -158,83 +156,85 @@ package otlib.components.renders
                 iconSize = size;
         }
 
-        /**
-         * Grid cell image: use cropped full sprite, size via BitmapImage LETTERBOX.
-         * Avoid getGridThumbnail (BitmapData.draw) so Size/Columns changes stay cheap.
-         */
         private function setImageSource(item:ThingListItem):void
         {
-            if (!_imageDisplay || !item)
+            if (!_thumb || !item)
                 return;
+            var src:BitmapData = item.getBitmap();
+            _sourceThumb = usableBitmap(src) ? src : null;
+            paintThumb(_sourceThumb);
+        }
+
+        /** True when the bitmap can be read. Disposed BitmapData throws #2015 on width. */
+        private function usableBitmap(bmp:BitmapData):Boolean
+        {
+            if (!bmp)
+                return false;
             try
             {
-                if (!item.croppedBitmap)
-                {
-                    var full:BitmapData = item.getBitmap();
-                    if (full)
-                    {
-                        var cropped:BitmapData = BitmapUtils.cropToTransparency(full);
-                        if (cropped && cropped != full)
-                            item.croppedBitmap = cropped;
-                    }
-                }
-                var src:BitmapData = item.croppedBitmap;
-                if (!src)
-                    src = item.getBitmap();
-                fitThumbnail(src);
+                return bmp.width >= 1 && bmp.height >= 1;
             }
             catch (error:Error)
             {
-                Log.error(error.message, error.getStackTrace(), error.errorID);
+                return false;
             }
         }
 
         /**
-         * 1:1 when the sprite fits. Never give BitmapImage a side below 2:
-         * smooth resample does new BitmapData(0, height) and Error #2015 kills LayoutManager.
+         * Plain Bitmap, 1:1 when the sprite fits, scaled down only when larger.
+         * The owned scale buffer is detached from the Bitmap before it is disposed.
          */
-        private function fitThumbnail(src:BitmapData):void
+        private function paintThumb(src:BitmapData):void
         {
-            if (!_imageDisplay)
+            if (!_thumb)
                 return;
-            _imageDisplay.smooth = false;
-            _imageDisplay.fillMode = BitmapFillMode.CLIP;
-            if (!src || src.width < 1 || src.height < 1)
+            if (!usableBitmap(src))
             {
-                _imageDisplay.source = null;
-                _imageDisplay.width = 2;
-                _imageDisplay.height = 2;
+                detachOwned();
+                _thumb.bitmapData = null;
                 return;
             }
             var box:int = _iconSize < 2 ? 2 : int(_iconSize);
             var bw:int = src.width;
             var bh:int = src.height;
-            var tw:int = Math.max(2, bw);
-            var th:int = Math.max(2, bh);
-            var display:BitmapData = src;
+            var next:BitmapData = src;
+            var owned:BitmapData = null;
             if (bw > box || bh > box || bw < 2 || bh < 2)
             {
                 var scale:Number = 1;
                 if (bw > box || bh > box)
                     scale = Math.min(box / bw, box / bh);
-                tw = Math.max(2, int(Math.round(bw * scale)));
-                th = Math.max(2, int(Math.round(bh * scale)));
-                if (_scaledThumb)
-                    _scaledThumb.dispose();
-                _scaledThumb = new BitmapData(tw, th, true, 0);
+                var tw:int = Math.max(2, int(Math.round(bw * scale)));
+                var th:int = Math.max(2, int(Math.round(bh * scale)));
+                owned = new BitmapData(tw, th, true, 0);
                 var matrix:Matrix = new Matrix();
-                matrix.scale(tw / bw, th / bh);
-                _scaledThumb.draw(src, matrix, null, null, null, false);
-                display = _scaledThumb;
+                matrix.scale(tw / Math.max(1, bw), th / Math.max(1, bh));
+                owned.draw(src, matrix, null, null, null, false);
+                next = owned;
             }
-            else if (_scaledThumb)
+            var previous:BitmapData = _thumb.bitmapData;
+            _thumb.bitmapData = next;
+            _thumb.smoothing = false;
+            if (previous && previous != next && previous == _ownedThumb)
             {
-                _scaledThumb.dispose();
-                _scaledThumb = null;
+                _ownedThumb = null;
+                previous.dispose();
             }
-            _imageDisplay.source = display;
-            _imageDisplay.width = tw;
-            _imageDisplay.height = th;
+            _ownedThumb = owned;
+            var cellW:Number = _iconSize + OUTER_WIDTH_PADDING;
+            _thumb.x = Math.round((cellW - next.width) / 2);
+            _thumb.y = 4;
+        }
+
+        private function detachOwned():void
+        {
+            if (_thumb && _thumb.bitmapData == _ownedThumb)
+                _thumb.bitmapData = null;
+            if (_ownedThumb)
+            {
+                _ownedThumb.dispose();
+                _ownedThumb = null;
+            }
         }
 
         override protected function measure():void
@@ -272,15 +272,9 @@ package otlib.components.renders
             _imageBackground.stroke = new SolidColorStroke(COLOR_BORDER);
             addElement(_imageBackground);
 
-            _imageDisplay = new BitmapImage();
-            _imageDisplay.horizontalCenter = 0;
-            _imageDisplay.top = 4;
-            _imageDisplay.fillMode = BitmapFillMode.CLIP;
-            _imageDisplay.scaleMode = BitmapScaleMode.LETTERBOX;
-            _imageDisplay.smooth = false;
-            _imageDisplay.width = 2;
-            _imageDisplay.height = 2;
-            addElement(_imageDisplay);
+            _thumb = new Bitmap(null, PixelSnapping.NEVER, false);
+            _thumb.smoothing = false;
+            addChild(_thumb);
 
             applyIconLayout();
 
@@ -380,7 +374,7 @@ package otlib.components.renders
             var generation:uint = list ? list.thumbnailGeneration : 0;
             syncIconSizeFromOwner();
 
-            if (!_imageDisplay || !_idLabel)
+            if (!_thumb || !_idLabel)
                 return;
 
             var item:ThingListItem = value as ThingListItem;
@@ -418,7 +412,8 @@ package otlib.components.renders
             else
             {
                 _idLabel.text = "";
-                _imageDisplay.source = null;
+                _sourceThumb = null;
+                paintThumb(null);
             }
         }
 

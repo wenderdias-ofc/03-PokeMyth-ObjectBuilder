@@ -45,6 +45,7 @@ package otlib.components
     import otlib.components.renders.ThingRendererBase;
     import otlib.core.otlib_internal;
     import otlib.events.ThingListEvent;
+    import otlib.utils.LayoutFaultLog;
     import otlib.things.ThingCategory;
     import otlib.things.ThingType;
     import otlib.utils.ThingListItem;
@@ -333,6 +334,10 @@ package otlib.components
             try
             {
                 applyGridLayout(false, false);
+            }
+            catch (error:Error)
+            {
+                LayoutFaultLog.once("ThingList", error);
             }
             finally
             {

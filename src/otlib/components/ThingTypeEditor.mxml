@@ -881,7 +881,7 @@ THE SOFTWARE.
             
             public function frameGroupSliderChange():void
             {
-                if (!_thingBinding || !_thingBinding.frameGroups)
+                if (!_thingBinding || !_thingBinding.frameGroups || !frameGroupSlider)
                     return;
             
                 var group:FrameGroup = _thingBinding.getFrameGroup(frameGroupSlider.value);
@@ -898,7 +898,7 @@ THE SOFTWARE.
             
             public function updatePreview():void
             {
-                if (!_thingData)
+                if (!_thingData || !_frameGroup || !animationSlider || !frameGroupSlider)
                     return;
             
                 // Build state key to detect if update is needed
@@ -1304,7 +1304,7 @@ THE SOFTWARE.
             {
                 removeButtons();
 
-                if (!_thingData || !_frameGroup)
+                if (!_thingData || !_frameGroup || !_frameGroup.spriteIndex)
                     return;
 
                 var width:uint = _frameGroup.width;
@@ -1315,6 +1315,8 @@ THE SOFTWARE.
 
                 if (_viewBitmap && (_viewBitmap.width != bitmapWidth || _viewBitmap.height != bitmapHeight))
                 {
+                    if (bitmapView && bitmapView.source == _viewBitmap)
+                        bitmapView.source = null;
                     _viewBitmap.dispose();
                     _viewBitmap = null;
                 }
@@ -1349,10 +1351,11 @@ THE SOFTWARE.
                 }
                 _suppressDrawCropSize = false;
 
-                if (bitmapView.source && bitmapView.source != _viewBitmap)
+                if (bitmapView.source is BitmapData && bitmapView.source != _viewBitmap)
                 {
-                    bitmapView.source.dispose();
+                    var staleView:BitmapData = bitmapView.source as BitmapData;
                     bitmapView.source = null;
+                    staleView.dispose();
                 }
 
                 bitmapView.source = _viewBitmap;
@@ -1367,7 +1370,7 @@ THE SOFTWARE.
             {
                 removeButtons();
 
-                if (!_thingData)
+                if (!_thingData || !_frameGroup || !_frameGroup.spriteIndex)
                     return;
 
                 var width:uint = _frameGroup.width;
@@ -1383,6 +1386,8 @@ THE SOFTWARE.
 
                 if (_viewBitmap && (_viewBitmap.width != bitmapWidth || _viewBitmap.height != bitmapHeight))
                 {
+                    if (bitmapView && bitmapView.source == _viewBitmap)
+                        bitmapView.source = null;
                     _viewBitmap.dispose();
                     _viewBitmap = null;
                 }
@@ -1423,10 +1428,11 @@ THE SOFTWARE.
                 }
                 _suppressDrawCropSize = false;
 
-                if (bitmapView.source && bitmapView.source != _viewBitmap)
+                if (bitmapView.source is BitmapData && bitmapView.source != _viewBitmap)
                 {
-                    bitmapView.source.dispose();
+                    var staleView:BitmapData = bitmapView.source as BitmapData;
                     bitmapView.source = null;
+                    staleView.dispose();
                 }
 
                 bitmapView.source = _viewBitmap;
