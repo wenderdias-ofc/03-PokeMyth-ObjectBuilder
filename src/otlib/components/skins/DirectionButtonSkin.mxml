@@ -38,6 +38,8 @@
                 else if (direction == Direction.NORTHWEST)
                     rotation = 315;
                 chevron.rotation = rotation;
+                chevron.transformX = chevron.width / 2;
+                chevron.transformY = chevron.height / 2;
             }
 
             private function themeAnchor():uint
@@ -73,7 +75,8 @@
         </s:stroke>
     </s:Rect>
 
-    <ob:FAIcon id="chevron" icon="chevron-up" horizontalCenter="0" verticalCenter="0"
+    <ob:FAIcon id="chevron" icon="chevron-up" width="12" height="12" size="12"
+               horizontalCenter="0" verticalCenter="0"
                color="{Theme.TEXT_SECONDARY}" color.selectedStates="{Theme.ACCENT_TEXT}"/>
 
     <s:Label id="labelDisplay" visible="false" includeInLayout="false"/>
