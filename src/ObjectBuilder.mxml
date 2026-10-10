@@ -2940,7 +2940,8 @@ THE SOFTWARE.
                 if (fileInfoIsOpen())
                 {
                     syncFileInfo();
-                    _fileInfoWindow.orderToFront();
+                    if (_fileInfoWindow.nativeWindow)
+                        _fileInfoWindow.nativeWindow.orderToFront();
                     _fileInfoWindow.activate();
                     return;
                 }
