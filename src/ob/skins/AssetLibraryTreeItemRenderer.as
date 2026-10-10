@@ -76,7 +76,6 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _nameLabel.setStyle("fontSize", 12);
         _nameLabel.setStyle("color", Theme.TEXT_PRIMARY);
         _nameLabel.maxDisplayedLines = 1;
-        _nameLabel.showTruncation = true;
         _nameLabel.mouseEnabled = false;
         _nameLabel.mouseChildren = false;
         addElement(_nameLabel);

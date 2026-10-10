@@ -4,6 +4,10 @@ package ob.ui
     import flash.utils.Timer;
     import flash.utils.getTimer;
 
+    import mx.states.Transition;
+
+    import spark.effects.CompositeEffect;
+    import spark.effects.Effect;
     import spark.skins.SparkSkin;
 
     import nail.logging.Log;
@@ -105,24 +109,24 @@ package ob.ui
             var ms:Number = hoverDuration;
             for (var i:int = 0; i < skin.transitions.length; i++)
             {
-                var transition:Object = skin.transitions[i];
+                var transition:Transition = skin.transitions[i] as Transition;
                 if (!transition || !transition.effect)
                     continue;
-                applyDuration(transition.effect, ms);
+                applyDuration(transition.effect as Effect, ms);
             }
         }
 
-        private static function applyDuration(effect:Object, ms:Number):void
+        private static function applyDuration(effect:Effect, ms:Number):void
         {
             if (!effect)
                 return;
-            if ("duration" in effect && effect.duration != ms)
+            if (effect.duration != ms)
                 effect.duration = ms;
-            var children:Array = effect.children as Array;
-            if (!children)
+            var composite:CompositeEffect = effect as CompositeEffect;
+            if (!composite || !composite.children)
                 return;
-            for (var i:int = 0; i < children.length; i++)
-                applyDuration(children[i], ms);
+            for (var i:int = 0; i < composite.children.length; i++)
+                applyDuration(composite.children[i] as Effect, ms);
         }
     }
 }

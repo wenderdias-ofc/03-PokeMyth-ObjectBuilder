@@ -15,7 +15,6 @@ package ob.shell
             super();
         }
 
-        [Bindable]
         public function get active():Boolean
         {
             return _active;
