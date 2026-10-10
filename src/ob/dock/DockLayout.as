@@ -1,5 +1,7 @@
 package ob.dock
 {
+    import flash.display.Bitmap;
+    import flash.display.BitmapData;
     import flash.display.DisplayObject;
     import flash.display.DisplayObjectContainer;
     import flash.display.Sprite;
@@ -21,6 +23,7 @@ package ob.dock
     import spark.layouts.BasicLayout;
 
     import ob.theme.Theme;
+    import ob.ui.Motion;
     import ob.ui.PanelHeader;
 
     /**
@@ -319,9 +322,17 @@ package ob.dock
                 panel.setSlot(width, ph);
                 if (_showDropZones)
                 {
-                    addZone(column, i, x, yy, width, ph * 0.5, false, true);
-                    if (i == shown.length - 1)
-                        addZone(column, i + 1, x, yy + ph * 0.5, width, ph * 0.5, false, false);
+                    var topH:Number = ph * 0.25;
+                    var midH:Number = ph * 0.5;
+                    addZone(column, i, x, yy, width, topH, false, true);
+                    var mid:DockDropZone = addZone(column, i, x, yy + topH, width, midH, false, true);
+                    if (mid)
+                    {
+                        mid.swap = true;
+                        mid.targetId = shown[i];
+                        mid.line = mid.bounds.clone();
+                    }
+                    addZone(column, i + 1, x, yy + topH + midH, width, topH, false, false);
                 }
                 yy += ph;
                 if (i < shown.length - 1 && splitCursor < _stackSplit.length)
@@ -338,10 +349,10 @@ package ob.dock
         }
 
         private function addZone(column:int, index:int, x:Number, y:Number,
-                w:Number, h:Number, empty:Boolean, lineAtStart:Boolean = true):void
+                w:Number, h:Number, empty:Boolean, lineAtStart:Boolean = true):DockDropZone
         {
             if (!stage || isNaN(x) || isNaN(y))
-                return;
+                return null;
             var zone:DockDropZone = new DockDropZone(column, index, empty);
             var origin:Point = localToGlobal(new Point(x, y));
             var bw:Number = Math.max(1, w);
@@ -354,6 +365,7 @@ package ob.dock
             else
                 zone.line = new Rectangle(origin.x, origin.y + bh - 2, bw, 2);
             _zones.push(zone);
+            return zone;
         }
 
         private function hideMissing(model:DockLayoutModel):void
@@ -605,6 +617,26 @@ package ob.dock
             return _suppressDepth > 0;
         }
 
+        /** Hide/show from the window menu: keep grid metrics quiet until the layout settles. */
+        public function holdMetricsForVisibility():void
+        {
+            if (!Motion.dockEnabled)
+                return;
+            setSuppress(true);
+            callLater(releaseVisibilityHold);
+        }
+
+        private function releaseVisibilityHold():void
+        {
+            if (!stage)
+                return;
+            Motion.play(Motion.MOVE_MS, null, function():void
+            {
+                if (stage)
+                    setSuppress(false);
+            });
+        }
+
         private static function normalize(values:Vector.<Number>):void
         {
             var sum:Number = 0;
@@ -793,6 +825,17 @@ package ob.dock
                 stage.addChild(_ghost);
                 stage.addChild(_indicator);
             }
+            _ghost.alpha = 0;
+            _indicator.alpha = 0;
+            var ghost:Sprite = _ghost;
+            var mark:Sprite = _indicator;
+            Motion.play(Motion.HOVER_MS, function(t:Number):void
+            {
+                if (ghost)
+                    ghost.alpha = 0.75 * t;
+                if (mark)
+                    mark.alpha = t;
+            });
             invalidateDisplayList();
         }
 
@@ -847,10 +890,12 @@ package ob.dock
             _indicator.graphics.clear();
             if (!zone)
                 return;
-            if (zone.empty)
+            if (zone.empty || zone.swap)
             {
                 _indicator.graphics.lineStyle(2, Theme.ACCENT, 1);
                 _indicator.graphics.drawRect(zone.bounds.x, zone.bounds.y, zone.bounds.width, zone.bounds.height);
+                if (zone.swap)
+                    drawSwapMark(zone.bounds);
             }
             else
             {
@@ -858,6 +903,23 @@ package ob.dock
                 _indicator.graphics.drawRect(zone.line.x, zone.line.y, zone.line.width, 2);
                 _indicator.graphics.endFill();
             }
+        }
+
+        private function drawSwapMark(bounds:Rectangle):void
+        {
+            var cx:Number = bounds.x + bounds.width * 0.5;
+            var cy:Number = bounds.y + bounds.height * 0.5;
+            _indicator.graphics.lineStyle(2, Theme.ACCENT, 1);
+            _indicator.graphics.moveTo(cx - 14, cy - 4);
+            _indicator.graphics.lineTo(cx + 10, cy - 4);
+            _indicator.graphics.lineTo(cx + 4, cy - 10);
+            _indicator.graphics.moveTo(cx + 10, cy - 4);
+            _indicator.graphics.lineTo(cx + 4, cy + 2);
+            _indicator.graphics.moveTo(cx + 14, cy + 4);
+            _indicator.graphics.lineTo(cx - 10, cy + 4);
+            _indicator.graphics.lineTo(cx - 4, cy + 10);
+            _indicator.graphics.moveTo(cx - 10, cy + 4);
+            _indicator.graphics.lineTo(cx - 4, cy - 2);
         }
 
         private function zoneAt(stageX:Number, stageY:Number):DockDropZone
@@ -885,7 +947,8 @@ package ob.dock
             if (!zone)
             {
                 dispatchEvent(new Event("panelDragCancelled", true));
-                finishPanelDrag(false);
+                finishPanelDrag();
+                setSuppress(false);
                 return;
             }
             dropOn(zone);
@@ -900,7 +963,8 @@ package ob.dock
             if (started)
             {
                 dispatchEvent(new Event("panelDragCancelled", true));
-                finishPanelDrag(false);
+                finishPanelDrag();
+                setSuppress(false);
             }
         }
 
@@ -910,66 +974,190 @@ package ob.dock
             var id:String = _dragPanelId;
             var fromColumn:int = model.columnOf(id);
             var fromIndex:int = fromColumn >= 0 ? model.indexInColumn(id) : model.footerIndex(id);
-            var before:int = model.visibleColumnCount();
+            var shots:Vector.<Bitmap> = new Vector.<Bitmap>();
+            captureShot(id, shots);
+            if (zone.swap && zone.targetId)
+                captureShot(zone.targetId, shots);
             var moved:Boolean = false;
+            var swapped:Boolean = false;
             try
             {
-                moved = model.place(id, zone.column, zone.index);
+                if (zone.swap && zone.targetId && zone.targetId != id)
+                {
+                    swapped = model.swapPanels(id, zone.targetId);
+                    moved = swapped;
+                }
+                else if (!zone.swap)
+                {
+                    moved = model.place(id, zone.column, zone.index);
+                }
             }
             catch (error:Error)
             {
                 DockFaults.once("panel-drop", error);
             }
-            finishPanelDrag(before != model.visibleColumnCount());
+            finishPanelDrag();
             if (!moved)
+            {
+                discardShots(shots);
                 return;
+            }
             var landed:DockMoveEvent = new DockMoveEvent(id, fromColumn, fromIndex, zone.column, zone.index);
+            landed.swapped = swapped;
+            landed.otherId = zone.targetId;
             dispatchEvent(landed);
             dispatchEvent(new Event(Event.CHANGE, true));
             var panel:DisplayObject = id == DockLayoutModel.LOG ? _logBody : _panels[id] as DisplayObject;
-            callLater(afterDrop, [panel, _focusWasInside]);
+            callLater(afterDrop, [panel, _focusWasInside, shots]);
         }
 
-        private function finishPanelDrag(allowMetrics:Boolean):void
+        private function captureShot(id:String, shots:Vector.<Bitmap>):void
+        {
+            if (!Motion.dockEnabled)
+                return;
+            var visual:DisplayObject = id == DockLayoutModel.LOG ? _logBody : _panels[id] as DisplayObject;
+            if (!visual || !visual.stage)
+                return;
+            var w:int = int(Math.ceil(visual.width));
+            var h:int = int(Math.ceil(visual.height));
+            if (w < 2 || h < 2)
+            {
+                Motion.skip("panel too small");
+                return;
+            }
+            try
+            {
+                var data:BitmapData = new BitmapData(w, h, true, 0);
+                data.draw(visual);
+                var shot:Bitmap = new Bitmap(data);
+                shot.name = id;
+                var origin:Point = visual.localToGlobal(new Point(0, 0));
+                shot.x = origin.x;
+                shot.y = origin.y;
+                shots.push(shot);
+            }
+            catch (error:Error)
+            {
+                Motion.fail(error);
+            }
+        }
+
+        private function discardShots(shots:Vector.<Bitmap>):void
+        {
+            if (!shots)
+                return;
+            for (var i:int = 0; i < shots.length; i++)
+            {
+                if (shots[i] && shots[i].bitmapData)
+                    shots[i].bitmapData.dispose();
+            }
+            shots.length = 0;
+        }
+
+        private function finishPanelDrag():void
         {
             _dragPanelId = "";
             _showDropZones = false;
-            clearOverlay();
+            fadeOverlay();
             invalidateProperties();
             invalidateDisplayList();
-            if (allowMetrics)
+        }
+
+        private function afterDrop(panel:DisplayObject, restore:Boolean, shots:Vector.<Bitmap>):void
+        {
+            if (!stage)
             {
+                discardShots(shots);
                 setSuppress(false);
                 return;
             }
-            callLater(releaseMetricsLater);
-        }
-
-        private function releaseMetricsLater():void
-        {
-            if (!stage)
-                return;
             invalidateDisplayList();
-            callLater(releaseMetricsNow);
+            playShots(shots);
+            if (restore && panel is DisplayObjectContainer)
+            {
+                var list:UIComponent = findList(DisplayObjectContainer(panel));
+                if (list)
+                    list.setFocus();
+            }
         }
 
-        private function releaseMetricsNow():void
+        private function playShots(shots:Vector.<Bitmap>):void
         {
+            if (!shots || shots.length == 0 || !Motion.dockEnabled)
+            {
+                discardShots(shots);
+                setSuppress(false);
+                return;
+            }
             if (!stage)
+            {
+                discardShots(shots);
+                setSuppress(false);
                 return;
-            setSuppress(false);
-        }
-
-        private function afterDrop(panel:DisplayObject, restore:Boolean):void
-        {
-            if (!stage)
-                return;
-            invalidateDisplayList();
-            if (!restore || !(panel is DisplayObjectContainer))
-                return;
-            var list:UIComponent = findList(DisplayObjectContainer(panel));
-            if (list)
-                list.setFocus();
+            }
+            var fromX:Vector.<Number> = new Vector.<Number>();
+            var fromY:Vector.<Number> = new Vector.<Number>();
+            var toX:Vector.<Number> = new Vector.<Number>();
+            var toY:Vector.<Number> = new Vector.<Number>();
+            var toW:Vector.<Number> = new Vector.<Number>();
+            var toH:Vector.<Number> = new Vector.<Number>();
+            var i:int;
+            for (i = 0; i < shots.length; i++)
+            {
+                var shot:Bitmap = shots[i];
+                stage.addChild(shot);
+                fromX.push(shot.x);
+                fromY.push(shot.y);
+                var visual:DisplayObject = shot.name == DockLayoutModel.LOG ? _logBody : _panels[shot.name] as DisplayObject;
+                var dest:Point = visual && visual.stage ? visual.localToGlobal(new Point(0, 0)) : new Point(shot.x, shot.y);
+                toX.push(dest.x);
+                toY.push(dest.y);
+                var dw:Number = visual ? visual.width : shot.width;
+                var dh:Number = visual ? visual.height : shot.height;
+                if (isNaN(dw) || dw < 1)
+                    dw = shot.width;
+                if (isNaN(dh) || dh < 1)
+                    dh = shot.height;
+                toW.push(dw);
+                toH.push(dh);
+                if (visual is UIComponent)
+                    UIComponent(visual).alpha = 0;
+            }
+            var localShots:Vector.<Bitmap> = shots;
+            Motion.play(Motion.MOVE_MS, function(t:Number):void
+            {
+                for (var k:int = 0; k < localShots.length; k++)
+                {
+                    var bmp:Bitmap = localShots[k];
+                    if (!bmp)
+                        continue;
+                    bmp.x = fromX[k] + (toX[k] - fromX[k]) * t;
+                    bmp.y = fromY[k] + (toY[k] - fromY[k]) * t;
+                    var sw:Number = bmp.bitmapData ? bmp.bitmapData.width : 1;
+                    var sh:Number = bmp.bitmapData ? bmp.bitmapData.height : 1;
+                    if (sw < 1)
+                        sw = 1;
+                    if (sh < 1)
+                        sh = 1;
+                    bmp.scaleX = (sw + (toW[k] - sw) * t) / sw;
+                    bmp.scaleY = (sh + (toH[k] - sh) * t) / sh;
+                    bmp.alpha = 1;
+                }
+            }, function():void
+            {
+                for (var k:int = 0; k < localShots.length; k++)
+                {
+                    var bmp:Bitmap = localShots[k];
+                    var visual:DisplayObject = bmp ? (bmp.name == DockLayoutModel.LOG ? _logBody : _panels[bmp.name] as DisplayObject) : null;
+                    if (visual is UIComponent)
+                        UIComponent(visual).alpha = 1;
+                    if (bmp && bmp.parent)
+                        bmp.parent.removeChild(bmp);
+                }
+                discardShots(localShots);
+                if (stage)
+                    setSuppress(false);
+            });
         }
 
         private function findList(root:DisplayObjectContainer):UIComponent
@@ -1003,14 +1191,27 @@ package ob.dock
             }
         }
 
-        private function clearOverlay():void
+        private function fadeOverlay():void
         {
-            if (_ghost && _ghost.parent)
-                _ghost.parent.removeChild(_ghost);
-            if (_indicator && _indicator.parent)
-                _indicator.parent.removeChild(_indicator);
+            var ghost:Sprite = _ghost;
+            var mark:Sprite = _indicator;
             _ghost = null;
             _indicator = null;
+            if (!ghost && !mark)
+                return;
+            Motion.play(Motion.HOVER_MS, function(t:Number):void
+            {
+                if (ghost)
+                    ghost.alpha = 0.75 * (1 - t);
+                if (mark)
+                    mark.alpha = 1 - t;
+            }, function():void
+            {
+                if (ghost && ghost.parent)
+                    ghost.parent.removeChild(ghost);
+                if (mark && mark.parent)
+                    mark.parent.removeChild(mark);
+            });
         }
     }
 }

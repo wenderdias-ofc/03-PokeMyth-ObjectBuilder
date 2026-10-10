@@ -8,6 +8,8 @@ package ob.dock
         public var column:int = -1;
         public var index:int = 0;
         public var empty:Boolean = false;
+        public var swap:Boolean = false;
+        public var targetId:String = "";
         public var bounds:Rectangle = new Rectangle();
         public var line:Rectangle = new Rectangle();
 

@@ -199,6 +199,7 @@ THE SOFTWARE.
             import ob.components.SpritesOptimizerWindow;
             import ob.dock.DockLayoutModel;
             import ob.dock.DockMoveEvent;
+            import ob.ui.Motion;
             import ob.settings.ObjectBuilderSettings;
             import otlib.utils.OtlibUtils;
             import otlib.utils.OutfitData;
@@ -586,6 +587,20 @@ THE SOFTWARE.
                 }
             }
 
+            public function get animationsEnabled():Boolean
+            {
+                return _settings ? _settings.animationsEnabled : true;
+            }
+            public function set animationsEnabled(value:Boolean):void
+            {
+                Motion.enabled = value;
+                if (_settings && _settings.animationsEnabled != value)
+                {
+                    _settings.animationsEnabled = value;
+                    _settingsManager.saveSettings(_settings);
+                }
+            }
+
             public function get showLogPanel():Boolean
             {
                 return logPanel ? logPanel.expanded : true;
@@ -939,6 +954,11 @@ THE SOFTWARE.
             {
                 if (!_logTarget || !event)
                     return;
+                if (event.swapped)
+                {
+                    _logTarget.write("Dock panel swapped: " + event.panelId + " with " + event.otherId);
+                    return;
+                }
                 var fromName:String = event.fromColumn < 0 ? "footer" : String(event.fromColumn);
                 var toName:String = event.toColumn < 0 ? "footer" : String(event.toColumn);
                 _logTarget.write("Dock panel moved: " + event.panelId
@@ -2186,7 +2206,10 @@ THE SOFTWARE.
                         _dockModel.setHidden(DockLayoutModel.SPRITES, !_showSpritesPanel);
                     }
                     if (singleDock)
+                    {
+                        singleDock.holdMetricsForVisibility();
                         singleDock.invalidateDisplayList();
+                    }
                     if (dockHost)
                         dockHost.invalidateDisplayList();
                     showThingsPanelButton.selected = _showThingsPanel;
@@ -2255,6 +2278,7 @@ THE SOFTWARE.
                     _invokeArgs = null;
                 }
             
+                Motion.dockReady = true;
                 _creationComplete = true;
                 }
                 catch (error:Error)
@@ -2333,6 +2357,7 @@ THE SOFTWARE.
                 if (_settings.migrateAttributeServer())
                     _settingsManager.saveSettings(_settings);
             
+                Motion.enabled = _settings.animationsEnabled;
                 Resources.locale = _settings.getLanguage()[0];
                 resourceManager.localeChain = _settings.getLanguage();
             
@@ -3222,6 +3247,8 @@ THE SOFTWARE.
                     thingGridList.suppressMetrics = hold;
                 if (spritesGridList)
                     spritesGridList.suppressMetrics = hold;
+                if (!hold)
+                    scheduleObjectsViewportRefresh();
             }
 
             private function saveWindowState():void
@@ -3402,6 +3429,7 @@ THE SOFTWARE.
             {
                 _startupListPending = true;
                 _initialSelectionDropLogged = false;
+                Motion.suspended = true;
                 cancelThingSelectionDebounce();
                 holdCategoryUi();
                 _syncingStepper = true;
@@ -3476,6 +3504,7 @@ THE SOFTWARE.
                 {
                     _startupListPending = false;
                     _syncingStepper = false;
+                    Motion.suspended = false;
                     return;
                 }
                 if (objectsViewStack && objectsViewStack.selectedIndex == 1 && thingGridList)
@@ -3491,6 +3520,7 @@ THE SOFTWARE.
                 _sendingStartupList = true;
                 _startupListPending = false;
                 _syncingStepper = false;
+                Motion.suspended = false;
                 var id:uint = getMinThingIdForCategory(ThingCategory.ITEM);
                 requestThingList(id, ThingCategory.ITEM, false, true);
                 _sendingStartupList = false;
@@ -5727,7 +5757,7 @@ THE SOFTWARE.
 
             private function scheduleObjectsViewportRefresh():void
             {
-                if (!clientLoaded)
+                if (!clientLoaded || _startupListPending)
                     return;
                 if (objectsViewStack && objectsViewStack.selectedIndex == 2)
                 {
@@ -5747,6 +5777,15 @@ THE SOFTWARE.
             {
                 if (!clientLoaded || _startupListPending)
                     return;
+                if (singleDock && singleDock.holdMetrics())
+                {
+                    scheduleObjectsViewportRefresh();
+                    return;
+                }
+                var page:uint = currentDestThingPageSize();
+                if (page < 1 || page == _lastThingListPageSize)
+                    return;
+                _thingListBurst = 0;
                 var id:uint = 0;
                 var active:ThingList = getActiveThingList();
                 if (active && active.selectedId != 0)
@@ -6742,6 +6781,10 @@ THE SOFTWARE.
 
                     case Menu.WINDOW_RESET_LAYOUT:
                         resetDockLayout();
+                        break;
+
+                    case Menu.WINDOW_ANIMATIONS:
+                        animationsEnabled = !animationsEnabled;
                         break;
             
                     case Menu.WINDOW_VERSIONS:

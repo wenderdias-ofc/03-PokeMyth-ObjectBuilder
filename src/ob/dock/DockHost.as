@@ -225,20 +225,32 @@ package ob.dock
             }
             for (i = 0; i < members.length; i++)
             {
-                var top:Point = members[i].localToGlobal(new Point(0, 0));
+                var member:UIComponent = members[i];
+                var top:Point = member.localToGlobal(new Point(0, 0));
+                var mw:Number = Math.max(1, member.width);
+                var mh:Number = Math.max(1, member.height);
+                var target:String = member is DockPanel ? DockPanel(member).panelId : DockLayoutModel.LOG;
                 zone = new DockDropZone(-1, i, false);
-                zone.bounds = new Rectangle(top.x, top.y, Math.max(1, members[i].width), 14);
-                zone.line = new Rectangle(top.x, top.y, Math.max(1, members[i].width), 2);
+                zone.bounds = new Rectangle(top.x, top.y, mw, mh * 0.25);
+                zone.line = new Rectangle(top.x, top.y, mw, 2);
                 if (zone.bounds.containsPoint(point))
                     return zone;
+                var mid:DockDropZone = new DockDropZone(-1, i, false);
+                mid.swap = true;
+                mid.targetId = target;
+                mid.bounds = new Rectangle(top.x, top.y + mh * 0.25, mw, mh * 0.5);
+                mid.line = mid.bounds.clone();
+                if (mid.bounds.containsPoint(point))
+                    return mid;
+                if (i == members.length - 1)
+                {
+                    zone = new DockDropZone(-1, i + 1, false);
+                    zone.bounds = new Rectangle(top.x, top.y + mh * 0.75, mw, mh * 0.25);
+                    zone.line = new Rectangle(top.x, top.y + mh - 2, mw, 2);
+                    if (zone.bounds.containsPoint(point))
+                        return zone;
+                }
             }
-            var last:UIComponent = members[members.length - 1];
-            var bottom:Point = last.localToGlobal(new Point(0, last.height));
-            zone = new DockDropZone(-1, members.length, false);
-            zone.bounds = new Rectangle(bottom.x, bottom.y - 8, Math.max(1, last.width), 16);
-            zone.line = new Rectangle(bottom.x, bottom.y, Math.max(1, last.width), 2);
-            if (zone.bounds.containsPoint(point))
-                return zone;
             return null;
         }
 
