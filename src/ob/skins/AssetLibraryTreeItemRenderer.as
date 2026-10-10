@@ -56,14 +56,14 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _nameLabel.setStyle("color", Theme.TEXT_PRIMARY);
         _nameLabel.mouseEnabled = false;
         _nameLabel.mouseChildren = false;
-        addChild(_nameLabel);
+        addElement(_nameLabel);
         _countLabel = new Label();
         _countLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
         _countLabel.setStyle("fontSize", 11);
         _countLabel.setStyle("color", Theme.TEXT_SECONDARY);
         _countLabel.mouseEnabled = false;
         _countLabel.mouseChildren = false;
-        addChild(_countLabel);
+        addElement(_countLabel);
         applyRow();
     }
 
@@ -73,7 +73,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         graphics.clear();
         var w:Number = unscaledWidth;
         var h:Number = unscaledHeight;
-        if (w < 1 || h < 1)
+        if (!(w >= 1) || !(h >= 1))
             return;
 
         var selectedRow:Boolean = isSelectedRow();
@@ -121,7 +121,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         label.setStyle("color", Theme.TEXT_SECONDARY);
         label.mouseEnabled = tips;
         label.mouseChildren = false;
-        addChild(label);
+        addElement(label);
         return label;
     }
 
@@ -129,10 +129,12 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
     {
         if (!label)
             return;
-        if (w < 1)
+        if (!(w >= 1))
             w = 1;
-        if (h < 1)
+        if (!(h >= 1))
             h = 1;
+        if (!(x >= 0))
+            x = 0;
         label.move(x, Math.max(0, (h - 16) * 0.5));
         label.setActualSize(w, 16);
     }
