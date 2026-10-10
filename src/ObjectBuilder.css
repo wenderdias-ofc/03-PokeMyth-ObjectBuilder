@@ -158,6 +158,29 @@ mx|ProgressBar {
     trackHeight: 10;
 }
 
+/*
+ * MX text draws with TextField and rejects the CFF "Inter" face (embedAsCFF=false).
+ * Classes are linked from ob.theme.MxTextFontLink so these selectors are not unused.
+ */
+mx|Button,
+mx|TextInput,
+mx|TextArea,
+mx|ComboBox,
+mx|List,
+mx|DataGrid,
+mx|Label,
+mx|Text,
+mx|CheckBox,
+mx|RadioButton,
+mx|NumericStepper,
+mx|Menu,
+mx|MenuBar,
+mx|UITextField {
+    fontFamily: InterMx;
+    fontWeight: normal;
+    embedFonts: true;
+}
+
 mx|ToolTip {
     backgroundAlpha: 1.0;
     backgroundColor: #1A1A1D;

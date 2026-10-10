@@ -1273,8 +1273,12 @@ THE SOFTWARE.
                 topEffectCheckBox.includeInLayout = visible && ThingCategory.isEffect(category);
             
                 visible = (ThingCategory.hasDirectionalSprites(_thingBinding.category) && info.frameGroups);
+                frameGroupsRow.visible = visible;
+                frameGroupsRow.includeInLayout = visible;
                 frameGroupsLabel.visible = visible;
+                frameGroupsLabel.includeInLayout = visible;
                 frameGroupsNumericStepper.visible = visible;
+                frameGroupsNumericStepper.includeInLayout = visible;
             
                 updateAnimationControls();
             }
@@ -3435,87 +3439,92 @@ THE SOFTWARE.
                         label="@Resource(key='patterns', bundle='strings')"
                         width="100%">
 
-                        <s:Group id="patternsTileGroup" width="100%">
-                            <s:layout>
-                                <ui:FlowLayout horizontalGap="12" verticalGap="8" paddingLeft="10" paddingRight="10" paddingTop="10" paddingBottom="10"/>
-                            </s:layout>
-                            <s:Label id="frameGroupsLabel"
-                                text="{resourceManager.getString('strings', 'frameGroups') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                        <s:VGroup id="patternsTileGroup" width="100%"
+                            paddingTop="10" paddingBottom="10" paddingLeft="10" paddingRight="10" gap="8">
+                            <s:HGroup id="frameGroupsRow" width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label id="frameGroupsLabel" width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'frameGroups') + ':'}"/>
                             <s:NumericStepper id="frameGroupsNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 maximum="2"
                                 value="{_thingBinding.groups}"
                                 change="{groupsNumericStepperChangeHandler(event); checkFrameGroups(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'width') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'width') + ':'}"/>
                             <s:NumericStepper id="widthNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.width}"
                                 change="{widthNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'height') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'height') + ':'}"/>
                             <s:NumericStepper id="heightNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.height}"
                                 change="{heightNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'cropSize') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'cropSize') + ':'}"/>
                             <s:NumericStepper id="cropSizeNumericStepper"
-                                width="70"
+                                width="80"
                                 maximum="1000"
                                 value="{_frameGroup.exactSize}"
                                 change="{exactSizeNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'layers') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'layers') + ':'}"/>
                             <s:NumericStepper id="layersNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.layers}"
                                 change="{layersNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'patternX') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'patternX') + ':'}"/>
                             <s:NumericStepper id="patternXNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.patternX}"
                                 change="{patternXNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'patternY') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'patternY') + ':'}"/>
                             <s:NumericStepper id="patternYNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.patternY}"
                                 change="{patternYNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label id="patternZLabel"
-                                text="{resourceManager.getString('strings', 'patternZ') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label id="patternZLabel" width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'patternZ') + ':'}"/>
                             <s:NumericStepper id="patternZNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 value="{_frameGroup.patternZ}"
                                 change="{patternZNumericStepperChangeHandler(event); textureUpdate(event);}"/>
-                            <s:Label text="{resourceManager.getString('strings', 'animations') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            </s:HGroup>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'animations') + ':'}"/>
                             <s:NumericStepper id="framesNumericStepper"
-                                width="70"
+                                width="80"
                                 minimum="1"
                                 maximum="1000"
                                 value="{_frameGroup.frames}"
                                 change="{framesNumericStepperChangeHandler(event); textureUpdate(event); updateAnimationControls();}"/>
-                        </s:Group>
+                            </s:HGroup>
+                        </s:VGroup>
                     </mg:GroupBox>
 
                     <!-- animation -->
@@ -3524,17 +3533,15 @@ THE SOFTWARE.
                         width="100%"
                         visible="{_frameGroup.frames > 1}"
                         includeInLayout="{_frameGroup.frames > 1}">
-                        <s:TileGroup id="animationTileGroup"
-                            right="35"
-                            requestedColumnCount="2"
-                            padding="10">
+                        <s:VGroup id="animationTileGroup" width="100%"
+                            paddingTop="10" paddingBottom="10" paddingLeft="10" paddingRight="10" gap="8">
 
-                            <s:Label text="{resourceManager.getString('strings', 'animationMode') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'animationMode') + ':'}"/>
                             <s:DropDownList id="animationModeDropDownList"
                                 requireSelection="true"
-                                width="170"
+                                width="100%" maxWidth="170"
                                 change="animationModeDropDownListChangeHandler(event)">
                                 <s:dataProvider>
                                     <s:ArrayList>
@@ -3543,13 +3550,14 @@ THE SOFTWARE.
                                     </s:ArrayList>
                                 </s:dataProvider>
                             </s:DropDownList>
+                            </s:HGroup>
 
-                            <s:Label text="{resourceManager.getString('strings', 'frameStrategy') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'frameStrategy') + ':'}"/>
                             <s:DropDownList id="frameStrategyDropDownList"
                                 requireSelection="true"
-                                width="170"
+                                width="100%" maxWidth="170"
                                 change="frameStrategyDropDownListChangeHandler(event)">
                                 <s:dataProvider>
                                     <s:ArrayList>
@@ -3558,24 +3566,26 @@ THE SOFTWARE.
                                     </s:ArrayList>
                                 </s:dataProvider>
                             </s:DropDownList>
+                            </s:HGroup>
 
-                            <!-- loop count -->
-                            <s:Label text="{resourceManager.getString('strings', 'loopCount') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'loopCount') + ':'}"/>
                             <s:NumericStepper id="loopCountNumericStepper"
-                                width="170"
+                                width="80"
                                 change="loopCountNumericStepperChangeHandler(event)"/>
+                            </s:HGroup>
 
-                            <s:Label text="{resourceManager.getString('strings', 'startFrame') + ':'}"
-                                verticalAlign="middle"
-                                textAlign="right"/>
+                            <s:HGroup width="100%" verticalAlign="middle" horizontalAlign="right" gap="8">
+                            <s:Label width="120" textAlign="right"
+                                text="{resourceManager.getString('strings', 'startFrame') + ':'}"/>
                             <s:NumericStepper id="startFrameNumericStepper"
                                 width="70"
                                 minimum="-1"
                                 maximum="{_frameGroup.frames - 1}"
                                 change="startFrameNumericStepperChangeHandler(event)"/>
-                        </s:TileGroup>
+                            </s:HGroup>
+                        </s:VGroup>
                     </mg:GroupBox>
                 </s:Group>
             </s:Scroller>
