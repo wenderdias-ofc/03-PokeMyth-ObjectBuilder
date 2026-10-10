@@ -44,6 +44,7 @@ package ob.menu
     import nail.utils.isNullOrEmpty;
 
     import ob.core.IObjectBuilder;
+    import ob.ui.Motion;
 
     import otlib.resources.Resources;
 
@@ -283,6 +284,7 @@ package ob.menu
             addPanelItem(windowMenu, "Editor", WINDOW_SHOW_EDITOR);
             addPanelItem(windowMenu, Resources.getString("sprites"), WINDOW_SHOW_SPRITES);
             addPanelItem(windowMenu, "Log", WINDOW_SHOW_LOG);
+            addPanelItem(windowMenu, "Animations", WINDOW_ANIMATIONS);
 
             var windowResetLayout:MenuItem = new MenuItem();
             windowResetLayout.label = "Reset Layout";
@@ -422,6 +424,8 @@ package ob.menu
             setMenuChecked(WINDOW_SHOW_EDITOR, m_application.showEditorPanel);
             setMenuChecked(WINDOW_SHOW_SPRITES, m_application.showSpritesPanel);
             setMenuChecked(WINDOW_SHOW_LOG, m_application.showLogPanel);
+            setMenuChecked(WINDOW_ANIMATIONS, m_application.animationsEnabled);
+            Motion.skip("native menu items");
         }
 
         protected function keyDownHandler(event:KeyboardEvent):void
@@ -525,6 +529,7 @@ package ob.menu
         public static const WINDOW_SHOW_SPRITES:String = "windowShowSprites";
         public static const WINDOW_SHOW_LOG:String = "windowShowLog";
         public static const WINDOW_RESET_LAYOUT:String = "windowResetLayout";
+        public static const WINDOW_ANIMATIONS:String = "windowAnimations";
         public static const WINDOW_VERSIONS:String = "windowVersions";
         public static const HELP_ABOUT:String = "helpAbout";
     }

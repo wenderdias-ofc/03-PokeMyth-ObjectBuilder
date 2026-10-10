@@ -11,6 +11,8 @@ package ob.dock
         public var fromIndex:int = -1;
         public var toColumn:int = -1;
         public var toIndex:int = -1;
+        public var swapped:Boolean = false;
+        public var otherId:String = "";
 
         public function DockMoveEvent(panelId:String, fromColumn:int, fromIndex:int,
                 toColumn:int, toIndex:int)
@@ -25,7 +27,10 @@ package ob.dock
 
         override public function clone():Event
         {
-            return new DockMoveEvent(panelId, fromColumn, fromIndex, toColumn, toIndex);
+            var copy:DockMoveEvent = new DockMoveEvent(panelId, fromColumn, fromIndex, toColumn, toIndex);
+            copy.swapped = swapped;
+            copy.otherId = otherId;
+            return copy;
         }
     }
 }

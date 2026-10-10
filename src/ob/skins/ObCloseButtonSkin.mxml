@@ -11,6 +11,7 @@
         <![CDATA[
             import ob.theme.FAIcons;
             import ob.theme.Theme;
+            import ob.ui.Motion;
         
             private function themeAnchor():uint
             {
@@ -21,8 +22,20 @@
             {
                 return FAIcons.glyph("plus");
             }
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+                Motion.syncSkin(this);
+            }
         ]]>
     </fx:Script>
+
+    <s:transitions>
+        <s:Transition fromState="*" toState="*">
+            <s:Fade target="{bgFill}" duration="120"/>
+        </s:Transition>
+    </s:transitions>
 
     <s:states>
         <s:State name="up"/>
@@ -33,7 +46,7 @@
 
     <s:Rect left="0" right="0" top="0" bottom="0" radiusX="4" radiusY="4">
         <s:fill>
-            <s:SolidColor color="{Theme.HOVER}" alpha="0" alpha.over="1" alpha.down="1" color.down="{Theme.DANGER}"/>
+            <s:SolidColor id="bgFill" color="{Theme.HOVER}" alpha="0" alpha.over="1" alpha.down="1" color.down="{Theme.DANGER}"/>
         </s:fill>
     </s:Rect>
 

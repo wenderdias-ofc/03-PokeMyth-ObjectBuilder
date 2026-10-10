@@ -11,12 +11,14 @@
     <fx:Script>
         <![CDATA[
             import ob.theme.Theme;
+            import ob.ui.Motion;
 
             override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
             {
                 super.updateDisplayList(unscaledWidth, unscaledHeight);
                 if (iconDisplay && hostComponent)
                     iconDisplay.includeInLayout = hostComponent.getStyle("icon") != null;
+                Motion.syncSkin(this);
             }
         
             private function themeAnchor():uint
@@ -25,6 +27,12 @@
             }
         ]]>
     </fx:Script>
+
+    <s:transitions>
+        <s:Transition fromState="*" toState="*">
+            <s:Fade target="{bgFill}" duration="120"/>
+        </s:Transition>
+    </s:transitions>
 
     <s:states>
         <s:State name="up"/>
@@ -35,7 +43,7 @@
 
     <s:Rect left="0" right="0" top="0" bottom="0" radiusX="{Theme.RADIUS_CHIP}" radiusY="{Theme.RADIUS_CHIP}">
         <s:fill>
-            <s:SolidColor color="{Theme.HOVER}" alpha="0" alpha.over="1" alpha.down="1" color.down="{Theme.PRESSED}"/>
+            <s:SolidColor id="bgFill" color="{Theme.HOVER}" alpha="0" alpha.over="1" alpha.down="1" color.down="{Theme.PRESSED}"/>
         </s:fill>
     </s:Rect>
 

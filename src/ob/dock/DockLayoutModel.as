@@ -243,6 +243,40 @@ package ob.dock
             return true;
         }
 
+        /**
+         * Exchange two panels. Column width fractions move with the panel only
+         * when each panel is the only one in its column. A footer slot swaps
+         * the panel into that slot and leaves column fractions alone.
+         */
+        public function swapPanels(a:String, b:String):Boolean
+        {
+            if (!a || !b || a == b || !isKnown(a) || !isKnown(b))
+                return false;
+            var ca:int = columnOf(a);
+            var cb:int = columnOf(b);
+            var ia:int = ca >= 0 ? indexInColumn(a) : footerIndex(a);
+            var ib:int = cb >= 0 ? indexInColumn(b) : footerIndex(b);
+            if (ia < 0 || ib < 0)
+                return false;
+            if (ca >= 0)
+                stacks[ca][ia] = b;
+            else
+                footer[ia] = b;
+            if (cb >= 0)
+                stacks[cb][ib] = a;
+            else
+                footer[ib] = a;
+            if (ca >= 0 && cb >= 0 && ca != cb
+                    && stacks[ca].length == 1 && stacks[cb].length == 1)
+            {
+                var widthA:Number = columns[ca];
+                columns[ca] = columns[cb];
+                columns[cb] = widthA;
+            }
+            normalize();
+            return true;
+        }
+
         public function visibleColumnCount():int
         {
             var n:int = 0;

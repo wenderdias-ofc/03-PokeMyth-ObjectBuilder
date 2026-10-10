@@ -58,6 +58,8 @@ package ob.core
         function set showEditorPanel(value:Boolean):void;
         function get showLogPanel():Boolean;
         function set showLogPanel(value:Boolean):void;
+        function get animationsEnabled():Boolean;
+        function set animationsEnabled(value:Boolean):void;
         function get showObjectsGrid():Boolean;
         function get dualMode():Boolean;
 
