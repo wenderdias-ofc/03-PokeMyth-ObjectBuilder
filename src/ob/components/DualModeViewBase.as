@@ -66,6 +66,7 @@ package ob.components
     [Event(name="metricsRelease", type="flash.events.Event")]
     [Event(name="panelMoved", type="ob.dock.DockMoveEvent")]
     [Event(name="panelDragCancelled", type="flash.events.Event")]
+    [Event(name="paneLayoutChanged", type="flash.events.Event")]
 
     public class DualModeViewBase extends Group
     {
