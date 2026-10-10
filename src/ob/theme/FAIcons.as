@@ -81,6 +81,21 @@ public final class FAIcons
         _map["shuffle"] = 0xF074;
         _map["download"] = 0xF019;
         _map["upload"] = 0xF093;
+        _map["box-open"] = 0xF49E;
+        _map["shirt"] = 0xF553;
+        _map["user"] = 0xF007;
+        _map["person-chalkboard"] = 0xE53D;
+        _map["paw"] = 0xF1B0;
+        _map["puzzle-piece"] = 0xF12E;
+        _map["bolt"] = 0xF0E7;
+        _map["person-running"] = 0xF70C;
+        _map["feather"] = 0xF52D;
+        _map["water"] = 0xF773;
+        _map["horse"] = 0xF6F0;
+        _map["swords"] = 0xF71D;
+        _map["sparkles"] = 0xF890;
+        _map["bullseye-arrow"] = 0xF648;
+        _map["circle"] = 0xF111;
     }
 }
 }

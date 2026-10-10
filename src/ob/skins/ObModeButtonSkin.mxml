@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:SparkSkin xmlns:fx="http://ns.adobe.com/mxml/2009"
+             xmlns:s="library://ns.adobe.com/flex/spark"
+             minWidth="21" minHeight="22"
+             alpha.disabled="0.5">
+
+    <fx:Metadata>
+        [HostComponent("ob.shell.ModeButton")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import ob.theme.Theme;
+            import ob.ui.Motion;
+
+            override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
+            {
+                super.updateDisplayList(unscaledWidth, unscaledHeight);
+                Motion.syncSkin(this);
+            }
+
+            private function themeAnchor():uint
+            {
+                return Theme.BORDER;
+            }
+        ]]>
+    </fx:Script>
+
+    <s:transitions>
+        <s:Transition fromState="*" toState="*">
+            <s:Parallel>
+                <s:AnimateColor target="{bgFill}"/>
+                <s:AnimateColor target="{labelDisplay}"/>
+            </s:Parallel>
+        </s:Transition>
+    </s:transitions>
+
+    <s:states>
+        <s:State name="up"/>
+        <s:State name="over"/>
+        <s:State name="down"/>
+        <s:State name="disabled"/>
+        <s:State name="upAndSelected"/>
+        <s:State name="overAndSelected"/>
+        <s:State name="downAndSelected"/>
+        <s:State name="disabledAndSelected"/>
+    </s:states>
+
+    <s:Rect left="0" right="0" top="0" bottom="0" radiusX="{Theme.RADIUS_CONTROL}" radiusY="{Theme.RADIUS_CONTROL}">
+        <s:fill>
+            <s:SolidColor id="bgFill"
+                          color="{Theme.FIELD}"
+                          color.over="{Theme.HOVER}"
+                          color.down="{Theme.PRESSED}"
+                          color.upAndSelected="{Theme.ACCENT}"
+                          color.overAndSelected="{Theme.ACCENT_HOVER}"
+                          color.downAndSelected="{Theme.ACCENT_PRESSED}"
+                          color.disabledAndSelected="{Theme.ACCENT}"/>
+        </s:fill>
+        <s:stroke>
+            <s:SolidColorStroke color="{Theme.BORDER}" weight="1"
+                                weight.upAndSelected="0"
+                                weight.overAndSelected="0"
+                                weight.downAndSelected="0"
+                                weight.disabledAndSelected="0"/>
+        </s:stroke>
+    </s:Rect>
+
+    <s:HGroup left="8" right="8" top="1" bottom="1" verticalAlign="middle" horizontalAlign="center" gap="6">
+        <s:Label id="labelDisplay" maxDisplayedLines="1" textAlign="center" verticalAlign="middle"
+                 color="{Theme.TEXT_PRIMARY}"
+                 color.upAndSelected="{Theme.ACCENT_TEXT}"
+                 color.overAndSelected="{Theme.ACCENT_TEXT}"
+                 color.downAndSelected="{Theme.ACCENT_TEXT}"
+                 color.disabledAndSelected="{Theme.ACCENT_TEXT}"
+                 fontWeight.upAndSelected="bold"
+                 fontWeight.overAndSelected="bold"
+                 fontWeight.downAndSelected="bold"
+                 fontWeight.disabledAndSelected="bold"/>
+    </s:HGroup>
+</s:SparkSkin>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
          xmlns:s="library://ns.adobe.com/flex/spark"
+         xmlns:shell="ob.shell.*"
          height="64" width="100%">
 
     <fx:Metadata>
@@ -293,6 +294,20 @@
                     stage.nativeWindow.close();
             }
 
+            /**
+             * 0 = Object Builder, 1 = Item Editor. Matches mainPageStack.selectedIndex.
+             * The gold fill fades through ObModeButtonSkin; Motion turns that fade off
+             * when animations are disabled.
+             */
+            public function setActivePage(index:int):void
+            {
+                var editor:Boolean = index == 1;
+                if (obButton)
+                    obButton.active = !editor;
+                if (editorButton)
+                    editorButton.active = editor;
+            }
+
             private function obPage(event:MouseEvent):void
             {
                 dispatchEvent(new Event("objectBuilderPage"));
@@ -349,10 +364,10 @@
              doubleClickEnabled="true" mouseDown="titleDown(event)" doubleClick="titleDouble(event)">
         <s:Label left="12" verticalCenter="0" text="{contextTitle}" color="0xE8E8EA" fontWeight="bold"/>
         <s:HGroup horizontalCenter="0" verticalCenter="0" gap="4">
-            <s:Button id="obButton" label="Object Builder" height="24" click="obPage(event)"
-                      skinClass="ob.skins.ObPrimaryButtonSkin"/>
-            <s:Button id="editorButton" label="Item Editor" height="24" click="editorPage(event)"
-                      skinClass="ob.skins.ObButtonSkin"/>
+            <shell:ModeButton id="obButton" label="Object Builder" height="24" click="obPage(event)"
+                      active="true" skinClass="ob.skins.ObModeButtonSkin"/>
+            <shell:ModeButton id="editorButton" label="Item Editor" height="24" click="editorPage(event)"
+                      active="false" skinClass="ob.skins.ObModeButtonSkin"/>
         </s:HGroup>
         <s:HGroup right="4" verticalCenter="0" gap="2">
             <s:Button id="minButton" width="28" height="24" label="&#xF2D1;" click="minClick(event)"
