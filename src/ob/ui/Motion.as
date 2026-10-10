@@ -4,10 +4,10 @@ package ob.ui
     import flash.utils.Timer;
     import flash.utils.getTimer;
 
+    import mx.effects.CompositeEffect;
+    import mx.effects.Effect;
     import mx.states.Transition;
 
-    import spark.effects.CompositeEffect;
-    import spark.effects.Effect;
     import spark.skins.SparkSkin;
 
     import nail.logging.Log;
