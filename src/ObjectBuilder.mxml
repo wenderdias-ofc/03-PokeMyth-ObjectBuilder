@@ -335,6 +335,7 @@ THE SOFTWARE.
             private var _fileInfoWindow:FileInfoWindow;
             private var _showEditorPanel:Boolean = true;
             private var _dockModel:DockLayoutModel;
+            private var _dualDockModel:DockLayoutModel;
             private var _dockJsonWarned:Boolean = false;
             [Bindable]
             private var _statusText:String = "Ready";
@@ -401,6 +402,17 @@ THE SOFTWARE.
             private var _lastThingListPageSize:uint;
             private var _thingListBurstCategory:String = "";
             private var _thingListBurst:int;
+            private var _enteringDual:Boolean;
+            private var _dualStartup:Boolean;
+            private var _dualStartupSend:Boolean;
+            private var _refStartupPending:Boolean;
+            private var _sendingRefStartup:Boolean;
+            private var _refListWindowStart:int;
+            private var _refListWindowCount:int;
+            private var _refListReloadStopped:Boolean;
+            private var _refListBurst:int;
+            private var _lastRefListId:uint;
+            private var _lastRefListPageSize:uint;
             private var _uiHeartbeat:Timer;
             private var _uiHeartbeatAt:int;
             private var _lastUiOperation:String = "startup";
@@ -899,6 +911,16 @@ THE SOFTWARE.
                 }
 
                 _dualLoadInProgress = false;
+                _enteringDual = true;
+                _dualStartup = true;
+                _refStartupPending = true;
+                if (dualModeView)
+                {
+                    dualModeView.refPane.startupHold = true;
+                    dualModeView.destPane.startupHold = true;
+                    dualModeView.refPane.setCategory(ThingCategory.ITEM, false);
+                    dualModeView.destPane.setCategory(ThingCategory.ITEM, false);
+                }
                 setClientInfoCallback(destinationInfo);
                 setRefClientInfoCallback(referenceInfo);
                 setDualMode(true);
@@ -911,8 +933,20 @@ THE SOFTWARE.
 
                 var destinationId:uint = getMinThingIdForCategory(ThingCategory.ITEM);
                 var referenceId:uint = getRefMinThingId(ThingCategory.ITEM);
-                requestThingList(destinationId, ThingCategory.ITEM);
-                requestRefThingList(referenceId, ThingCategory.ITEM);
+                _dualStartupSend = true;
+                requestThingList(destinationId, ThingCategory.ITEM, false, true);
+                _dualStartupSend = false;
+                _sendingRefStartup = true;
+                requestRefThingList(referenceId, ThingCategory.ITEM, false, true);
+                _sendingRefStartup = false;
+                _dualStartup = false;
+                _refStartupPending = false;
+                if (dualModeView)
+                {
+                    dualModeView.refPane.startupHold = false;
+                    dualModeView.destPane.startupHold = false;
+                }
+                _enteringDual = false;
                 sendCommand(new GetRefThingCommand(referenceId, ThingCategory.ITEM));
             }
 
@@ -1007,6 +1041,15 @@ THE SOFTWARE.
                         dualModeView.destPane.setFilesInfo(_clientInfo);
                     if (_refClientInfo)
                         dualModeView.refPane.setFilesInfo(_refClientInfo);
+                    if (_settings)
+                    {
+                        dualModeView.refPane.viewIndex = int(_settings.dualReferenceView);
+                        dualModeView.destPane.viewIndex = int(_settings.dualDestinationView);
+                        dualModeView.refPane.treeFraction = _settings.dualReferenceTree;
+                        dualModeView.destPane.treeFraction = _settings.dualDestinationTree;
+                    }
+                    dualModeView.refPane.startupHold = _dualStartup;
+                    dualModeView.destPane.startupHold = _dualStartup;
                 }
                 else if (!enabled && dualModeView)
                 {
@@ -1015,6 +1058,8 @@ THE SOFTWARE.
                     _refClientInfo = null;
                     refreshSubCategoryDropDown();
                 }
+                if (dockHost)
+                    dockHost.model = enabled && _dualDockModel ? _dualDockModel : _dockModel;
                 syncDockLogPark();
             }
 
@@ -1042,7 +1087,7 @@ THE SOFTWARE.
 
             private function dualRefCategoryChangedHandler(event:Event):void
             {
-                if (!_dualMode || !dualModeView)
+                if (!_dualMode || !dualModeView || _dualStartup)
                     return;
                 var cat:String = dualModeView.refPane.category;
                 var minId:uint = getRefMinThingId(cat);
@@ -1051,7 +1096,7 @@ THE SOFTWARE.
 
             private function dualDestCategoryChangedHandler(event:Event):void
             {
-                if (!_dualMode || !dualModeView)
+                if (!_dualMode || !dualModeView || _dualStartup)
                     return;
                 var cat:String = dualModeView.destPane.category;
                 // Keep single-mode category in sync for worker GetThingList
@@ -1088,7 +1133,9 @@ THE SOFTWARE.
                     return;
                 requestRefThingList(
                         dualModeView.refPane.requestedPageId,
-                        dualModeView.refPane.category);
+                        dualModeView.refPane.category,
+                        dualModeView.refPane.pageFromLayout,
+                        !dualModeView.refPane.pageFromLayout);
             }
 
             private function dualDestPageRequestedHandler(event:Event):void
@@ -1097,7 +1144,9 @@ THE SOFTWARE.
                     return;
                 requestThingList(
                         dualModeView.destPane.requestedPageId,
-                        dualModeView.destPane.category);
+                        dualModeView.destPane.category,
+                        dualModeView.destPane.pageFromLayout,
+                        !dualModeView.destPane.pageFromLayout);
             }
 
             private function getRefMinThingId(category:String):uint
@@ -2266,7 +2315,10 @@ THE SOFTWARE.
 
                 if (singleDock && _settings.largerWindowsFor4K)
                     singleDock.minScale = 1.5;
+                if (dualModeView && dualModeView.dock && _settings.largerWindowsFor4K)
+                    dualModeView.dock.minScale = 1.5;
                 applySavedDock(false);
+                applyDualDock(false);
                 showLibraryPanel = _settings.showLibraryPanel;
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
@@ -2499,7 +2551,7 @@ THE SOFTWARE.
                 spriteStepper.minimum = info.minSpriteId;
                 spriteStepper.maximum = info.maxSpriteId;
 
-                if (becameLoaded && !_dualLoadInProgress)
+                if (becameLoaded && !_dualLoadInProgress && !_enteringDual)
                     applyInitialDatSelection();
                 else
                 {
@@ -3255,8 +3307,80 @@ THE SOFTWARE.
 
             private function resetDockLayout():void
             {
+                if (_dualMode)
+                {
+                    applyDualDock(true);
+                    return;
+                }
                 applySavedDock(true);
                 mirrorDockWidths();
+            }
+
+            private function applyDualDock(reset:Boolean):void
+            {
+                var parsed:DockLayoutModel = null;
+                var raw:Object = null;
+                if (!reset && _settings && _settings.dualDockLayoutJson && _settings.dualDockLayoutJson.length > 0)
+                {
+                    try
+                    {
+                        raw = JSON.parse(_settings.dualDockLayoutJson);
+                    }
+                    catch (error:Error)
+                    {
+                        raw = null;
+                    }
+                    parsed = DockLayoutModel.fromDualJson(_settings.dualDockLayoutJson);
+                }
+                if (reset && _settings)
+                {
+                    _settings.dualReferenceView = 0;
+                    _settings.dualDestinationView = 0;
+                    _settings.dualReferenceTree = 0.35;
+                    _settings.dualDestinationTree = 0.35;
+                }
+                else if (raw && _settings)
+                {
+                    if (raw.refView != null)
+                        _settings.dualReferenceView = uint(raw.refView);
+                    if (raw.destView != null)
+                        _settings.dualDestinationView = uint(raw.destView);
+                    if (raw.refTree != null)
+                        _settings.dualReferenceTree = Number(raw.refTree);
+                    if (raw.destTree != null)
+                        _settings.dualDestinationTree = Number(raw.destTree);
+                }
+                var model:DockLayoutModel = parsed ? parsed : DockLayoutModel.createDual();
+                _dualDockModel = model;
+                if (_settings)
+                    _settings.dualDockLayoutJson = dualDockJson(model);
+                if (dualModeView && dualModeView.dock)
+                {
+                    dualModeView.dock.adoptPanels();
+                    dualModeView.dock.host = dockHost;
+                    dualModeView.dock.model = model;
+                }
+                if (_dualMode && dockHost)
+                    dockHost.model = model;
+                if (_logTarget)
+                    _logTarget.write("Dual dock layout applied: " + (reset ? "reset " : "") + model.summary());
+            }
+
+            private function dualDockJson(model:DockLayoutModel):String
+            {
+                var doc:Object = JSON.parse(model.toJson());
+                doc.refView = _settings ? _settings.dualReferenceView : 0;
+                doc.destView = _settings ? _settings.dualDestinationView : 0;
+                doc.refTree = _settings ? _settings.dualReferenceTree : 0.35;
+                doc.destTree = _settings ? _settings.dualDestinationTree : 0.35;
+                return JSON.stringify(doc);
+            }
+
+            private function dualDockChanged():void
+            {
+                if (!_dualDockModel || !_settings)
+                    return;
+                _settings.dualDockLayoutJson = dualDockJson(_dualDockModel);
             }
 
             private function dockChanged():void
@@ -5173,7 +5297,7 @@ THE SOFTWARE.
 
             private function requestThingList(id:uint, category:String, fromLayout:Boolean = false, userAction:Boolean = false):void
             {
-                if (_startupListPending && !_sendingStartupList)
+                if (_startupListPending && !_sendingStartupList && !_dualStartupSend)
                 {
                     if (category != ThingCategory.ITEM)
                     {
@@ -5233,9 +5357,66 @@ THE SOFTWARE.
                 syncObjectsPageSizeDisplay();
             }
 
-            private function requestRefThingList(id:uint, category:String):void
+            private function requestRefThingList(id:uint, category:String, fromLayout:Boolean = false, userAction:Boolean = false):void
             {
-                sendCommand(new GetRefThingListCommand(id, category, currentRefThingPageSize(), 0, null));
+                if (_refStartupPending && !_sendingRefStartup)
+                    return;
+                var now:int = getTimer();
+                if (userAction || now - _refListWindowStart > 2000)
+                {
+                    _refListWindowStart = now;
+                    _refListWindowCount = 0;
+                    _refListReloadStopped = false;
+                }
+                _refListWindowCount++;
+                if (!userAction && _refListWindowCount > 8)
+                {
+                    if (!_refListReloadStopped && _logTarget)
+                        _logTarget.write("WARN Reference list auto-reload stopped after " + _refListWindowCount + " requests in 2s. Last category=" + category + " id=" + id);
+                    _refListReloadStopped = true;
+                    return;
+                }
+                var pageSize:uint = currentRefThingPageSize();
+                if (fromLayout && id == _lastRefListId && pageSize == _lastRefListPageSize)
+                    return;
+                if (fromLayout)
+                {
+                    _refListBurst++;
+                    if (_refListBurst > 4)
+                    {
+                        if (_refListBurst == 5 && _logTarget)
+                            _logTarget.write("Reference list stopped repeating category=" + category + " id=" + id + " pageSize=" + pageSize);
+                        return;
+                    }
+                }
+                else
+                {
+                    _refListBurst = 0;
+                }
+                _lastRefListId = id;
+                _lastRefListPageSize = pageSize;
+                if (_logTarget)
+                    _logTarget.write("Reference list request category=" + category + " id=" + id + " pageSize=" + pageSize);
+                sendCommand(new GetRefThingListCommand(id, category, pageSize, 0, null));
+            }
+
+            private function dualMetricsHold(hold:Boolean):void
+            {
+                if (!dualModeView)
+                    return;
+                dualModeView.refPane.holdGrid = hold;
+                dualModeView.destPane.holdGrid = hold;
+            }
+
+            private function dualPaneLayoutChanged(event:Event):void
+            {
+                if (!_settings || !dualModeView)
+                    return;
+                _settings.dualReferenceView = uint(dualModeView.refPane.viewIndex);
+                _settings.dualDestinationView = uint(dualModeView.destPane.viewIndex);
+                _settings.dualReferenceTree = dualModeView.refPane.treeFraction;
+                _settings.dualDestinationTree = dualModeView.destPane.treeFraction;
+                dualDockChanged();
             }
 
             private function destSubCategoryMenu():Array
@@ -7593,7 +7774,13 @@ THE SOFTWARE.
                         pasteAttributes="pasteAttributesHandler(event)"
                         moveToSubcategory="moveToSubcategoryHandler(event)"
                         swapWithId="swapWithIdHandler(event)"
-                        undoSwapWithId="undoSwapWithIdHandler(event)"/>
+                        undoSwapWithId="undoSwapWithIdHandler(event)"
+                        dockChanged="dualDockChanged()"
+                        panelMoved="dockPanelMovedHandler(event)"
+                        panelDragCancelled="dockDragCancelledHandler(event)"
+                        metricsHold="dualMetricsHold(true)"
+                        metricsRelease="dualMetricsHold(false)"
+                        paneLayoutChanged="dualPaneLayoutChanged(event)"/>
                 </s:NavigatorContent>
 
                 </mx:ViewStack>
