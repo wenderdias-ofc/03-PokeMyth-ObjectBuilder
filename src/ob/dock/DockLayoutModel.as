@@ -11,6 +11,7 @@ package ob.dock
         public static const PROFILE:String = "single";
         public static const COLUMN_COUNT:int = 4;
 
+        public static const LIBRARY:String = "library";
         public static const PREVIEW:String = "preview";
         public static const OBJECTS:String = "objects";
         public static const EDITOR:String = "editor";
@@ -43,8 +44,8 @@ package ob.dock
             model.columns[1] = 0.24;
             model.columns[2] = 0.46;
             model.columns[3] = 0.16;
-            model.stacks[0].push(PREVIEW);
-            model.weights[0].push(1);
+            model.stacks[0].push(LIBRARY, PREVIEW);
+            model.weights[0].push(0.45, 0.55);
             model.stacks[1].push(OBJECTS);
             model.weights[1].push(1);
             model.stacks[2].push(EDITOR);
@@ -291,6 +292,7 @@ package ob.dock
         {
             switch (id)
             {
+                case LIBRARY:
                 case PREVIEW:
                     return 165;
                 case OBJECTS:
@@ -308,6 +310,8 @@ package ob.dock
         {
             switch (id)
             {
+                case LIBRARY:
+                    return 120;
                 case PREVIEW:
                     return 180;
                 case OBJECTS:
@@ -433,7 +437,7 @@ package ob.dock
             }
             footer = keptFooter;
             var defaults:DockLayoutModel = createDefault();
-            var ids:Array = [PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
+            var ids:Array = [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
             for (i = 0; i < ids.length; i++)
             {
                 if (seen[ids[i]])
@@ -446,8 +450,16 @@ package ob.dock
                 var col:int = defaults.columnOf(ids[i]);
                 if (col < 0)
                     col = 0;
-                stacks[col].push(ids[i]);
-                weights[col].push(1);
+                if (ids[i] == LIBRARY)
+                {
+                    stacks[col].splice(0, 0, LIBRARY);
+                    weights[col].splice(0, 0, 0.45);
+                }
+                else
+                {
+                    stacks[col].push(ids[i]);
+                    weights[col].push(1);
+                }
             }
         }
 
@@ -491,13 +503,13 @@ package ob.dock
 
         private static function isKnown(id:String):Boolean
         {
-            return id == PREVIEW || id == OBJECTS
+            return id == LIBRARY || id == PREVIEW || id == OBJECTS
                 || id == EDITOR || id == SPRITES || id == LOG;
         }
 
         private static function knownIds():Array
         {
-            return [PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
+            return [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
         }
 
         private static function vectorToArray(values:Object):Array

@@ -328,6 +328,7 @@ THE SOFTWARE.
             private var _createThingsPrompt:QuantityPromptWindow;
             private var _autosave:Boolean;
             private var _autosaveChanged:Boolean;
+            private var _showLibraryPanel:Boolean = true;
             private var _showPreviewPanel:Boolean = true;
             private var _showThingsPanel:Boolean = true;
             private var _showSpritesPanel:Boolean = true;
@@ -519,6 +520,20 @@ THE SOFTWARE.
                 }
             }
             
+            public function get showLibraryPanel():Boolean
+            {
+                return _showLibraryPanel;
+            }
+            public function set showLibraryPanel(value:Boolean):void
+            {
+                if (_showLibraryPanel != value)
+                {
+                    _showLibraryPanel = value;
+                    _showPanelChanged = true;
+                    invalidateProperties();
+                }
+            }
+
             public function get showPreviewPanel():Boolean
             {
                 return _showPreviewPanel;
@@ -2166,6 +2181,11 @@ THE SOFTWARE.
             
                 if (_showPanelChanged)
                 {
+                    if (libraryBlock)
+                    {
+                        libraryBlock.visible = _showLibraryPanel;
+                        libraryBlock.includeInLayout = _showLibraryPanel;
+                    }
                     if (previewBlock)
                     {
                         previewBlock.visible = _showPreviewPanel;
@@ -2182,6 +2202,7 @@ THE SOFTWARE.
                     }
                     if (_dockModel)
                     {
+                        _dockModel.setHidden(DockLayoutModel.LIBRARY, !_showLibraryPanel);
                         _dockModel.setHidden(DockLayoutModel.PREVIEW, !_showPreviewPanel);
                         _dockModel.setHidden(DockLayoutModel.OBJECTS, !_showThingsPanel);
                         _dockModel.setHidden(DockLayoutModel.EDITOR, !_showEditorPanel);
@@ -2235,6 +2256,7 @@ THE SOFTWARE.
                 if (singleDock && _settings.largerWindowsFor4K)
                     singleDock.minScale = 1.5;
                 applySavedDock(false);
+                showLibraryPanel = _settings.showLibraryPanel;
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
                 showSpritesPanel = _settings.showSpritesPanel;
@@ -3148,6 +3170,7 @@ THE SOFTWARE.
                 var model:DockLayoutModel = parsed ? parsed : DockLayoutModel.createDefault();
                 if (!parsed && _settings && !reset)
                 {
+                    model.setHidden(DockLayoutModel.LIBRARY, !_settings.showLibraryPanel);
                     model.setHidden(DockLayoutModel.PREVIEW, !_settings.showPreviewPanel);
                     model.setHidden(DockLayoutModel.OBJECTS, !_settings.showThingsPanel);
                     model.setHidden(DockLayoutModel.EDITOR, !_settings.showEditorPanel);
@@ -3155,18 +3178,25 @@ THE SOFTWARE.
                     model.setHidden(DockLayoutModel.LOG, !_settings.showLogPanel);
                 }
                 _dockModel = model;
+                _showLibraryPanel = !model.isHidden(DockLayoutModel.LIBRARY);
                 _showPreviewPanel = !model.isHidden(DockLayoutModel.PREVIEW);
                 _showThingsPanel = !model.isHidden(DockLayoutModel.OBJECTS);
                 _showEditorPanel = !model.isHidden(DockLayoutModel.EDITOR);
                 _showSpritesPanel = !model.isHidden(DockLayoutModel.SPRITES);
                 if (_settings)
                 {
+                    _settings.showLibraryPanel = _showLibraryPanel;
                     _settings.showPreviewPanel = _showPreviewPanel;
                     _settings.showThingsPanel = _showThingsPanel;
                     _settings.showEditorPanel = _showEditorPanel;
                     _settings.showSpritesPanel = _showSpritesPanel;
                     _settings.showLogPanel = !model.isHidden(DockLayoutModel.LOG);
                     _settings.dockLayoutJson = model.toJson();
+                }
+                if (libraryBlock)
+                {
+                    libraryBlock.visible = _showLibraryPanel;
+                    libraryBlock.includeInLayout = _showLibraryPanel;
                 }
                 if (previewBlock)
                 {
@@ -3267,6 +3297,7 @@ THE SOFTWARE.
             private function saveWindowState():void
             {
                 mirrorDockWidths();
+                _settings.showLibraryPanel = showLibraryPanel;
                 _settings.showPreviewPanel = showPreviewPanel;
                 _settings.showThingsPanel = showThingsPanel;
                 _settings.showSpritesPanel = showSpritesPanel;
@@ -4215,16 +4246,30 @@ THE SOFTWARE.
             }
             private function assetLibraryPickedHandler(event:Event):void
             {
+                var key:String = assetLibraryTree ? assetLibraryTree.selectedCategory : "";
                 if (!assetLibraryTree)
-                    return;
-                if (_startupListPending || _applyingCategoryUi)
                 {
+                    Log.info("Tree selection key=" + key + " dropped reason=missing");
+                    return;
+                }
+                if (_startupListPending)
+                {
+                    Log.info("Tree selection key=" + key + " dropped reason=startup");
                     refreshLibraryTree();
                     return;
                 }
-                var key:String = assetLibraryTree.selectedCategory;
-                if (!key || key == _category)
+                if (_applyingCategoryUi)
+                {
+                    Log.info("Tree selection key=" + key + " dropped reason=layout");
+                    refreshLibraryTree();
                     return;
+                }
+                if (!key || key == _category)
+                {
+                    Log.info("Tree selection key=" + key + " dropped reason=same");
+                    return;
+                }
+                Log.info("Tree selection key=" + key + " accepted");
                 currentCategory = key;
             }
 
@@ -6627,6 +6672,10 @@ THE SOFTWARE.
                         openFileInfoWindow();
                         break;
 
+                    case Menu.WINDOW_SHOW_LIBRARY:
+                        showLibraryPanel = !showLibraryPanel;
+                        break;
+
                     case Menu.WINDOW_SHOW_PREVIEW:
                         showPreviewPanel = !showPreviewPanel;
                         break;
@@ -7065,6 +7114,22 @@ THE SOFTWARE.
                     metricsHold="holdGridMetrics(true)"
                     metricsRelease="holdGridMetrics(false)">
 
+            <dock:DockPanel panelId="library" width="100%" height="100%">
+                <s:VGroup id="libraryBlock" width="100%" height="100%" gap="4" minWidth="1" minHeight="1">
+                    <ui:PanelHeader iconName="folder" title="Library" close="showLibraryPanel = false"/>
+                    <s:TextInput id="catalogSearchInput"
+                        width="100%" height="22"
+                        prompt="@Resource(key='catalogSearch', bundle='strings')"
+                        toolTip="Search the library by name, or press Enter for a client id"
+                        change="catalogSearchChangeHandler(event)"
+                        keyDown="catalogSearchKeyHandler(event)"/>
+                    <ob:AssetLibraryTree id="assetLibraryTree"
+                        width="100%" height="100%" minWidth="1" minHeight="1"
+                        toolTip="Asset library"
+                        categoryPicked="assetLibraryPickedHandler(event)"/>
+                </s:VGroup>
+            </dock:DockPanel>
+
             <dock:DockPanel panelId="preview" width="100%" height="100%">
                 <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
                 <s:HGroup width="100%"
@@ -7137,19 +7202,6 @@ THE SOFTWARE.
                             fontSize="10" color="0xAAAAAA"
                             text="@Resource(key='pageSize', bundle='strings')"/>
                     </s:Group>
-
-                    <s:HGroup width="100%" paddingLeft="5" paddingRight="5" verticalAlign="middle">
-                        <s:TextInput id="catalogSearchInput"
-                            width="100%" height="22"
-                            prompt="@Resource(key='catalogSearch', bundle='strings')"
-                            change="catalogSearchChangeHandler(event)"
-                            keyDown="catalogSearchKeyHandler(event)"/>
-                    </s:HGroup>
-
-                    <ob:AssetLibraryTree id="assetLibraryTree"
-                        width="100%" height="160" minWidth="1" minHeight="80"
-                        toolTip="Asset library"
-                        categoryPicked="assetLibraryPickedHandler(event)"/>
 
                     <!-- ViewStack switches between List/Grid/Found -->
                     <mx:ViewStack id="objectsViewStack" width="100%" height="100%" selectedIndex="0"

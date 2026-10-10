@@ -7,7 +7,7 @@
     alwaysInFront="true"
     showStatusBar="false"
     backgroundColor="0x0B0B0C"
-    minWidth="360"
+    minWidth="420"
     minHeight="420"
     width="420"
     height="640"
@@ -48,9 +48,12 @@
     </fx:Script>
 
     <s:Scroller width="100%" height="100%" minWidth="1" minHeight="1">
-        <s:VGroup width="100%" minWidth="1">
-            <otlib:FilesInfoPanel id="infoPanel" width="100%" maxHeight="4000"/>
-        </s:VGroup>
+        <s:Group width="100%" height="100%" minWidth="1" minHeight="1">
+            <otlib:FilesInfoPanel id="infoPanel"
+                width="100%" height="100%"
+                minWidth="1" minHeight="1"
+                maxHeight="10000"/>
+        </s:Group>
     </s:Scroller>
 
     <s:HGroup width="100%" horizontalAlign="right">

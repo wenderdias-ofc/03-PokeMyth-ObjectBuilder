@@ -283,6 +283,7 @@ package ob.menu
             windowFileInfo.data = WINDOW_FILE_INFO;
             windowMenu.addMenuItem(windowFileInfo);
 
+            addPanelItem(windowMenu, "Library", WINDOW_SHOW_LIBRARY);
             addPanelItem(windowMenu, Resources.getString("preview"), WINDOW_SHOW_PREVIEW);
             addPanelItem(windowMenu, Resources.getString("objects"), WINDOW_SHOW_OBJECTS);
             addPanelItem(windowMenu, "Editor", WINDOW_SHOW_EDITOR);
@@ -422,6 +423,7 @@ package ob.menu
             setMenuChecked(VIEW_SHOW_OBJECTS, m_application.showThingsPanel);
             setMenuChecked(VIEW_SHOW_SPRITES, m_application.showSpritesPanel);
             setMenuChecked(VIEW_SHOW_OBJECTS_GRID, m_application.showObjectsGrid);
+            setMenuChecked(WINDOW_SHOW_LIBRARY, m_application.showLibraryPanel);
             setMenuChecked(WINDOW_SHOW_PREVIEW, m_application.showPreviewPanel);
             setMenuChecked(WINDOW_SHOW_OBJECTS, m_application.showThingsPanel);
             setMenuChecked(WINDOW_SHOW_EDITOR, m_application.showEditorPanel);
@@ -526,6 +528,7 @@ package ob.menu
         public static const EDIT_UNDO_SWAP:String = "editUndoSwap";
         public static const WINDOW_LOG:String = "windowLog";
         public static const WINDOW_FILE_INFO:String = "windowFileInfo";
+        public static const WINDOW_SHOW_LIBRARY:String = "windowShowLibrary";
         public static const WINDOW_SHOW_PREVIEW:String = "windowShowPreview";
         public static const WINDOW_SHOW_OBJECTS:String = "windowShowObjects";
         public static const WINDOW_SHOW_EDITOR:String = "windowShowEditor";

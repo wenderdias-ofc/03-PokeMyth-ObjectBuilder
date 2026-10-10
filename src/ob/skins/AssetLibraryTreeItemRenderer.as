@@ -1,6 +1,7 @@
 package ob.skins
 {
 
+import flash.display.DisplayObject;
 import flash.events.MouseEvent;
 
 import spark.components.Label;
@@ -173,8 +174,9 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
 
     private function isSelectedRow():Boolean
     {
-        var tree:AssetLibraryTree = owner as AssetLibraryTree;
-        return tree != null && _row != null && _row.selectable && tree.selectedCategory == _row.key;
+        var tree:AssetLibraryTree = libraryTree();
+        return tree != null && _row != null && _row.selectable && ! _row.familyRoot
+            && tree.selectedCategory == _row.key;
     }
 
     private function hoverOn(event:MouseEvent):void
@@ -203,11 +205,23 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         if (!_row)
             return;
         event.stopImmediatePropagation();
-        var tree:AssetLibraryTree = owner as AssetLibraryTree;
+        var tree:AssetLibraryTree = libraryTree();
         if (!tree)
             return;
         var chevron:Boolean = _row.expandable && event.localX <= chevronRight();
         tree.notifyClick(_row, chevron);
+    }
+
+    private function libraryTree():AssetLibraryTree
+    {
+        var node:DisplayObject = this;
+        while (node)
+        {
+            if (node is AssetLibraryTree)
+                return node as AssetLibraryTree;
+            node = node.parent;
+        }
+        return null;
     }
 
     private function chevronRight():Number

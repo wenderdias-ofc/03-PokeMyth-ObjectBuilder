@@ -63,6 +63,7 @@ package ob.settings
         public var previewContainerWidth:Number = 0;
         public var thingListContainerWidth:Number = 0;
         public var spritesContainerWidth:Number = 0;
+        public var showLibraryPanel:Boolean = true;
         public var showPreviewPanel:Boolean = true;
         public var showThingsPanel:Boolean = true;
         public var showSpritesPanel:Boolean = true;
