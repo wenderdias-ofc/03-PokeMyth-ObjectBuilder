@@ -36,6 +36,7 @@ package otlib.components.renders
 
     import spark.components.Label;
     import spark.components.supportClasses.ItemRenderer;
+    import spark.core.SpriteVisualElement;
     import spark.primitives.Rect;
 
     import nail.logging.Log;
@@ -56,6 +57,7 @@ package otlib.components.renders
         // PROPERTIES
         // --------------------------------------------------------------------------
 
+        private var _thumbHost:SpriteVisualElement;
         private var _thumb:Bitmap;
         private var _ownedThumb:BitmapData;
         private var _sourceThumb:BitmapData;
@@ -222,9 +224,16 @@ package otlib.components.renders
                 previous.dispose();
             }
             _ownedThumb = owned;
-            var cellW:Number = _iconSize + OUTER_WIDTH_PADDING;
-            _thumb.x = Math.round((cellW - next.width) / 2);
-            _thumb.y = 4;
+            _thumb.x = 0;
+            _thumb.y = 0;
+            if (_thumbHost)
+            {
+                var cellW:Number = _iconSize + OUTER_WIDTH_PADDING;
+                _thumbHost.width = next.width;
+                _thumbHost.height = next.height;
+                _thumbHost.x = Math.round((cellW - next.width) / 2);
+                _thumbHost.y = 4;
+            }
         }
 
         private function detachOwned():void
@@ -275,7 +284,11 @@ package otlib.components.renders
 
             _thumb = new Bitmap(null, PixelSnapping.NEVER, false);
             _thumb.smoothing = false;
-            addChild(_thumb);
+            _thumbHost = new SpriteVisualElement();
+            _thumbHost.mouseEnabled = false;
+            _thumbHost.mouseChildren = false;
+            _thumbHost.addChild(_thumb);
+            addElement(_thumbHost);
 
             applyIconLayout();
 
