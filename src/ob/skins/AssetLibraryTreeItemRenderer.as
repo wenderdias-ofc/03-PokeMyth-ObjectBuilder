@@ -4,8 +4,11 @@ package ob.skins
 import flash.display.DisplayObject;
 import flash.events.MouseEvent;
 
+import mx.graphics.SolidColor;
+
 import spark.components.Label;
 import spark.components.supportClasses.ItemRenderer;
+import spark.primitives.Rect;
 
 import nail.logging.Log;
 
@@ -21,6 +24,9 @@ import ob.ui.Motion;
  */
 public class AssetLibraryTreeItemRenderer extends ItemRenderer
 {
+    private static var _created:int = 0;
+
+    private var _hit:Rect;
     private var _chevron:Label;
     private var _icon:Label;
     private var _nameLabel:Label;
@@ -32,18 +38,21 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
     {
         super();
         autoDrawBackground = false;
-        mouseChildren = false;
+        mouseEnabled = true;
+        mouseChildren = true;
         minWidth = 1;
         minHeight = 1;
+        _created++;
+        Log.info("Tree renderer created n=" + _created);
         addEventListener(MouseEvent.ROLL_OVER, hoverOn);
         addEventListener(MouseEvent.ROLL_OUT, hoverOff);
-        addEventListener(MouseEvent.MOUSE_DOWN, mouseDownCapture, true);
     }
 
     override public function set data(value:Object):void
     {
         super.data = value;
         _row = value as AssetLibraryRow;
+        Log.info("Tree renderer data key=" + (_row ? _row.key : "") + " kind=" + rowKind());
         if (!_chevron)
             return;
         applyRow();
@@ -52,7 +61,15 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
     override protected function createChildren():void
     {
         super.createChildren();
+        _hit = new Rect();
+        _hit.percentWidth = 100;
+        _hit.percentHeight = 100;
+        _hit.minWidth = 1;
+        _hit.minHeight = 1;
+        _hit.fill = new SolidColor(Theme.FIELD);
+        addElement(_hit);
         _chevron = faLabel(true);
+        _chevron.addEventListener(MouseEvent.MOUSE_DOWN, chevronDown);
         _icon = faLabel(false);
         _nameLabel = new Label();
         _nameLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
@@ -80,9 +97,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         if (!(w >= 1) || !(h >= 1))
             return;
 
-        graphics.beginFill(Theme.FIELD, 1);
-        graphics.drawRect(0, 0, w, h);
-        graphics.endFill();
+        if (_hit && _hit.fill is SolidColor)
+            SolidColor(_hit.fill).color = Theme.FIELD;
 
         var selectedRow:Boolean = isSelectedRow();
         if (selectedRow)
@@ -207,27 +223,19 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         });
     }
 
-    private function mouseDownCapture(event:MouseEvent):void
+    private function chevronDown(event:MouseEvent):void
     {
         var key:String = _row ? _row.key : "";
-        var kind:String = rowKind();
-        Log.info("Tree row mouseDown key=" + key + " kind=" + kind + " x=" + mouseX);
-        if (!_row)
-        {
-            Log.info("Tree row mouseDown dropped reason=no-row");
-            return;
-        }
+        Log.info("Tree chevron mouseDown key=" + key + " kind=" + rowKind()
+            + " target=" + (event.target ? event.target : ""));
         event.stopImmediatePropagation();
         var tree:AssetLibraryTree = libraryTree();
-        if (!tree)
+        if (!tree || !_row)
         {
-            Log.info("Tree row mouseDown key=" + key + " dropped reason=no-list");
+            Log.info("Tree chevron mouseDown key=" + key + " dropped reason=no-list");
             return;
         }
-        var chevron:Boolean = _row.expandable && mouseX <= chevronRight();
-        Log.info("Tree row mouseDown key=" + key + " kind=" + kind
-            + " list=found chevron=" + chevron);
-        tree.notifyClick(_row, chevron);
+        tree.notifyClick(_row, true);
     }
 
     private function rowKind():String
@@ -253,10 +261,5 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         return null;
     }
 
-    private function chevronRight():Number
-    {
-        var depth:int = _row ? _row.depth : 0;
-        return 4 + depth * 14 + 16;
-    }
 }
 }

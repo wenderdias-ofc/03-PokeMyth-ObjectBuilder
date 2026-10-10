@@ -10,6 +10,7 @@ import mx.collections.ArrayList;
 import mx.core.ClassFactory;
 
 import spark.components.List;
+import spark.events.RendererExistenceEvent;
 
 import nail.logging.Log;
 
@@ -51,6 +52,31 @@ public class AssetLibraryTree extends List
         setStyle("fontSize", 12);
         _expanded[ThingCategory.ITEM] = true;
         addEventListener(KeyboardEvent.KEY_DOWN, onTreeKeyDown);
+        addEventListener(Event.CHANGE, listChange);
+        addEventListener(RendererExistenceEvent.RENDERER_ADD, rendererAdded);
+        Log.info("Tree list created");
+    }
+
+    private function rendererAdded(event:RendererExistenceEvent):void
+    {
+        var row:AssetLibraryRow = event.data as AssetLibraryRow;
+        Log.info("Tree rendererAdd key=" + (row ? row.key : ""));
+    }
+
+    private function listChange(event:Event):void
+    {
+        if (_syncing)
+        {
+            Log.info("Tree list change ignored reason=sync");
+            return;
+        }
+        var row:AssetLibraryRow = selectedItem as AssetLibraryRow;
+        Log.info("Tree list change key=" + (row ? row.key : "")
+            + " index=" + selectedIndex
+            + " kind=" + (row ? (row.familyRoot ? "family" : (row.selectable ? "leaf" : "group")) : "empty"));
+        if (!row)
+            return;
+        notifyClick(row, false);
     }
 
     public function get selectedCategory():String
