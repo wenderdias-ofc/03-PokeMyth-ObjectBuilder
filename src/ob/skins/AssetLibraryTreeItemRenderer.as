@@ -7,6 +7,8 @@ import flash.events.MouseEvent;
 import spark.components.Label;
 import spark.components.supportClasses.ItemRenderer;
 
+import nail.logging.Log;
+
 import ob.components.AssetLibraryRow;
 import ob.components.AssetLibraryTree;
 import ob.theme.FAIcons;
@@ -30,6 +32,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
     {
         super();
         autoDrawBackground = false;
+        mouseChildren = false;
         minWidth = 1;
         minHeight = 1;
         addEventListener(MouseEvent.ROLL_OVER, hoverOn);
@@ -76,6 +79,10 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var h:Number = unscaledHeight;
         if (!(w >= 1) || !(h >= 1))
             return;
+
+        graphics.beginFill(Theme.FIELD, 1);
+        graphics.drawRect(0, 0, w, h);
+        graphics.endFill();
 
         var selectedRow:Boolean = isSelectedRow();
         if (selectedRow)
@@ -202,14 +209,36 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
 
     private function mouseDownCapture(event:MouseEvent):void
     {
+        var key:String = _row ? _row.key : "";
+        var kind:String = rowKind();
+        Log.info("Tree row mouseDown key=" + key + " kind=" + kind + " x=" + mouseX);
         if (!_row)
+        {
+            Log.info("Tree row mouseDown dropped reason=no-row");
             return;
+        }
         event.stopImmediatePropagation();
         var tree:AssetLibraryTree = libraryTree();
         if (!tree)
+        {
+            Log.info("Tree row mouseDown key=" + key + " dropped reason=no-list");
             return;
-        var chevron:Boolean = _row.expandable && event.localX <= chevronRight();
+        }
+        var chevron:Boolean = _row.expandable && mouseX <= chevronRight();
+        Log.info("Tree row mouseDown key=" + key + " kind=" + kind
+            + " list=found chevron=" + chevron);
         tree.notifyClick(_row, chevron);
+    }
+
+    private function rowKind():String
+    {
+        if (!_row)
+            return "empty";
+        if (_row.familyRoot)
+            return "family";
+        if (_row.selectable)
+            return "leaf";
+        return "group";
     }
 
     private function libraryTree():AssetLibraryTree
