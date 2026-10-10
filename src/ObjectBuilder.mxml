@@ -341,6 +341,11 @@ THE SOFTWARE.
             private var _syncingStepper:Boolean;
             private var _applyingCategoryUi:Boolean;
             private var _categoryUiHold:int;
+            private var _categoryUiFromUser:Boolean;
+            private var _userGestureHold:int;
+            private var _startupListPending:Boolean;
+            private var _startupListWaits:int;
+            private var _startupListTimer:Timer;
             private var _listWindowStart:int;
             private var _listWindowCount:int;
             private var _listReloadStopped:Boolean;
@@ -3350,7 +3355,59 @@ THE SOFTWARE.
                 if (_logTarget)
                     _logTarget.write("Initial selection: category=item leaf=Uncategorized");
 
-                requestThingList(minId, ThingCategory.ITEM, false, true);
+                // One request after the dock has given the grid its real size.
+                _startupListPending = true;
+                _startupListWaits = 0;
+                armStartupList();
+            }
+
+            private function noteCategoryUserGesture():void
+            {
+                _categoryUiFromUser = true;
+            }
+
+            /** DropDownList closes after it commits the click, so clear on the next frame. */
+            private function noteCategoryUserGestureClosed():void
+            {
+                _userGestureHold++;
+                var hold:int = _userGestureHold;
+                callLater(finishUserGesture, [hold]);
+            }
+
+            private function finishUserGesture(hold:int):void
+            {
+                if (hold == _userGestureHold)
+                    _categoryUiFromUser = false;
+            }
+
+            private function armStartupList():void
+            {
+                if (!_startupListTimer)
+                {
+                    _startupListTimer = new Timer(300, 1);
+                    _startupListTimer.addEventListener(TimerEvent.TIMER, startupListTimerHandler);
+                }
+                _startupListTimer.reset();
+                _startupListTimer.start();
+            }
+
+            private function startupListTimerHandler(event:TimerEvent):void
+            {
+                if (!_startupListPending || !clientLoaded)
+                    return;
+                if (objectsViewStack && objectsViewStack.selectedIndex == 1 && thingGridList)
+                {
+                    var page:uint = thingGridList.viewportPageSize;
+                    if ((page < 1 || thingGridList.width < 2) && _startupListWaits < 8)
+                    {
+                        _startupListWaits++;
+                        armStartupList();
+                        return;
+                    }
+                }
+                _startupListPending = false;
+                var id:uint = getMinThingIdForCategory(ThingCategory.ITEM);
+                requestThingList(id, ThingCategory.ITEM, false, true);
             }
 
             private function onSetCategory(category:String):void
@@ -4030,6 +4087,14 @@ THE SOFTWARE.
             {
                 if (_applyingCategoryUi)
                     return;
+                // Dock reparent/validation commits CHANGE after the programmatic guard.
+                if (!_categoryUiFromUser)
+                {
+                    holdCategoryUi();
+                    selectCategoryTab(_category);
+                    return;
+                }
+                _categoryUiFromUser = false;
                 selectCategoryTabByIndex(event.newIndex);
             }
 
@@ -5106,12 +5171,22 @@ THE SOFTWARE.
                 var item:Object = subCategoryDropDown.selectedItem;
                 if (!item.enabled || !item.data)
                 {
-                    subCategoryDropDown.selectedIndex = _subCategoryDropIndex;
+                    restoreSubCategorySelection();
                     return;
                 }
-                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
                 if (String(item.data) == _category)
+                {
+                    _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
                     return;
+                }
+                // Layout validation is not a user pick. Put the leaf combo back.
+                if (!_categoryUiFromUser)
+                {
+                    restoreSubCategorySelection();
+                    return;
+                }
+                _categoryUiFromUser = false;
+                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
                 currentCategory = String(item.data);
                 if (!clientLoaded)
                     return;
@@ -5125,6 +5200,28 @@ THE SOFTWARE.
                     thingStepper.maximum = maxId;
                 }
                 requestThingList(minId, currentCategory, false, true);
+            }
+
+            /** Point the leaf combo at _category without requesting a list. */
+            private function restoreSubCategorySelection():void
+            {
+                if (!subCategoryDropDown || !subCategoryDropDown.dataProvider)
+                    return;
+                var dp:Object = subCategoryDropDown.dataProvider;
+                var length:int = int(dp.length);
+                var idx:int = 0;
+                for (var i:int = 0; i < length; i++)
+                {
+                    var row:Object = dp.getItemAt(i);
+                    if (row && row.enabled && String(row.data) == _category)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+                holdCategoryUi();
+                subCategoryDropDown.selectedIndex = idx;
+                _subCategoryDropIndex = idx;
             }
 
             private function moveToSubcategoryHandler(event:ThingListEvent):void
@@ -5660,6 +5757,11 @@ THE SOFTWARE.
                 if (_gridMetricsApply || !thingGridList)
                     return;
                 syncObjectsPageSizeDisplay();
+                if (_startupListPending)
+                {
+                    armStartupList();
+                    return;
+                }
                 if (objectsViewStack && objectsViewStack.selectedIndex == 1
                         && thingGridList.viewportPageSize != _lastThingListPageSize)
                     scheduleObjectsViewportRefresh();
@@ -6930,6 +7032,10 @@ THE SOFTWARE.
                     <s:DropDownList id="categoryDropDownList"
                         selectedIndex="0"
                         width="100%" height="20"
+                        mouseDown="noteCategoryUserGesture()"
+                        keyDown="noteCategoryUserGesture()"
+                        open="noteCategoryUserGesture()"
+                        close="noteCategoryUserGestureClosed()"
                         change="categoryDropDownListChangeHandler(event)">
                         <s:dataProvider>
                             <s:ArrayList/>
@@ -7018,7 +7124,10 @@ THE SOFTWARE.
                             width="100%" height="22"
                             maxHeight="520"
                             labelField="label"
-                            open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown)"
+                            mouseDown="noteCategoryUserGesture()"
+                            keyDown="noteCategoryUserGesture()"
+                            open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown); noteCategoryUserGesture();"
+                            close="noteCategoryUserGestureClosed()"
                             change="subCategoryChangeHandler(event)"/>
                     </s:HGroup>
 

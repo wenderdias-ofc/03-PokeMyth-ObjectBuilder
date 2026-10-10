@@ -135,18 +135,6 @@ global {
     modalTransparencyColor: #0B0B0C;
 }
 
-mx|HDividedBox {
-    dividerSkin: ClassReference("ob.skins.ObDividerSkin");
-    dividerColor: #2A2A2F;
-    horizontalGap: 6;
-}
-
-mx|VDividedBox {
-    dividerSkin: ClassReference("ob.skins.ObDividerSkin");
-    dividerColor: #2A2A2F;
-    verticalGap: 6;
-}
-
 mx|ProgressBar {
     barSkin: ClassReference("ob.skins.ObProgressBarFillSkin");
     trackSkin: ClassReference("ob.skins.ObProgressTrackSkin");
