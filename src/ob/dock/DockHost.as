@@ -11,6 +11,8 @@ package ob.dock
      * the page stack is an MX ViewStack and cannot live in a Spark display list.
      * The Item Editor page is inside that stack, so it keeps this footer.
      */
+    [Event(name="change", type="flash.events.Event")]
+
     public class DockHost extends Canvas
     {
         public static const SPLIT:Number = 6;
@@ -183,7 +185,7 @@ package ob.dock
                 stage.removeEventListener(MouseEvent.MOUSE_MOVE, dragMove);
                 stage.removeEventListener(MouseEvent.MOUSE_UP, dragEnd);
             }
-            dispatchEvent(new Event(Event.CHANGE));
+            dispatchEvent(new Event(Event.CHANGE, true));
         }
     }
 }

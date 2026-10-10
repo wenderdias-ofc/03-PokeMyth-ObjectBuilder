@@ -12,6 +12,7 @@ package ob.dock
      * Four fixed columns. Empty columns take no width and hide their splitter.
      * Panel bodies are reparented once; they are not recreated.
      */
+    [Event(name="change", type="flash.events.Event")]
     [Event(name="metricsHold", type="flash.events.Event")]
     [Event(name="metricsRelease", type="flash.events.Event")]
 
@@ -248,12 +249,13 @@ package ob.dock
 
         private function hideMissing(model:DockLayoutModel):void
         {
-            for (var key:String in _panels)
+            for (var key:* in _panels)
             {
-                var panel:DockPanel = _panels[key] as DockPanel;
+                var id:String = String(key);
+                var panel:DockPanel = _panels[id] as DockPanel;
                 if (!panel)
                     continue;
-                var hide:Boolean = model.isHidden(key) || model.columnOf(key) < 0;
+                var hide:Boolean = model.isHidden(id) || model.columnOf(id) < 0;
                 if (hide)
                 {
                     panel.visible = false;
@@ -465,7 +467,7 @@ package ob.dock
             }
             _drag = null;
             setSuppress(false);
-            dispatchEvent(new Event(Event.CHANGE));
+            dispatchEvent(new Event(Event.CHANGE, true));
         }
 
         private function setSuppress(on:Boolean):void
