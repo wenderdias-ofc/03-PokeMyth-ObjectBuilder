@@ -52,8 +52,6 @@ package ob.core
         function set showThingsPanel(value:Boolean):void;
         function get showSpritesPanel():Boolean;
         function set showSpritesPanel(value:Boolean):void;
-        function get showInfoPanel():Boolean;
-        function set showInfoPanel(value:Boolean):void;
         function get showEditorPanel():Boolean;
         function set showEditorPanel(value:Boolean):void;
         function get showLogPanel():Boolean;
