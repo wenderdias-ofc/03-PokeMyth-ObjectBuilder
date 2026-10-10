@@ -13,7 +13,6 @@ package ob.theme
     import mx.controls.Text;
     import mx.controls.TextArea;
     import mx.controls.TextInput;
-    import mx.core.UITextField;
 
     /**
      * Keeps MX text controls in the link so ObjectBuilder.css can set InterMx
@@ -24,7 +23,7 @@ package ob.theme
         public static const CLASSES:Array = [
             Button, TextInput, TextArea, ComboBox, List, DataGrid,
             Label, Text, CheckBox, RadioButton, NumericStepper,
-            Menu, MenuBar, UITextField
+            Menu, MenuBar
         ];
     }
 }

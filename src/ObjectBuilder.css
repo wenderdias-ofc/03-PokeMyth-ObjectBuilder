@@ -174,8 +174,7 @@ mx|CheckBox,
 mx|RadioButton,
 mx|NumericStepper,
 mx|Menu,
-mx|MenuBar,
-mx|UITextField {
+mx|MenuBar {
     fontFamily: InterMx;
     fontWeight: normal;
     embedFonts: true;
