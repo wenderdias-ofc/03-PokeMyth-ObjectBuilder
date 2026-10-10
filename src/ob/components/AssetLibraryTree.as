@@ -86,19 +86,31 @@ public class AssetLibraryTree extends List
     {
         if (!row)
             return;
-        if (chevron || !row.selectable)
+        var kind:String = row.familyRoot ? "family" : (row.selectable ? "leaf" : "group");
+        if (chevron)
         {
             if (row.expandable)
             {
                 _expanded[row.key] = !row.expanded;
                 rebuild(false);
             }
-            Log.info("Tree selection key=" + row.key + " dropped reason=group");
+            Log.info("Tree selection key=" + row.key + " kind=" + kind + " dropped reason=chevron");
+            return;
+        }
+        if (!row.selectable)
+        {
+            if (row.expandable)
+            {
+                _expanded[row.key] = !row.expanded;
+                rebuild(false);
+            }
+            Log.info("Tree selection key=" + row.key + " kind=group dropped reason=group");
             return;
         }
         var pick:String = row.key;
         if (row.familyRoot)
             pick = ThingCategory.resolveDatSection(row.key) || row.key;
+        Log.info("Tree selection key=" + row.key + " kind=" + kind + " pick=" + pick);
         if (pick == _selectedKey)
         {
             Log.info("Tree selection key=" + pick + " dropped reason=same");
