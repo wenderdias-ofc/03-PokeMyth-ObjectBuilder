@@ -2215,7 +2215,6 @@ THE SOFTWARE.
                     }
                     if (dockHost)
                         dockHost.invalidateDisplayList();
-                    showThingsPanelButton.selected = _showThingsPanel;
                     _showPanelChanged = false;
                     updateDockMinWidth();
                 }
@@ -3220,8 +3219,6 @@ THE SOFTWARE.
                 }
                 if (logPanel)
                     logPanel.expanded = !model.isHidden(DockLayoutModel.LOG);
-                if (showThingsPanelButton)
-                    showThingsPanelButton.selected = _showThingsPanel;
                 if (singleDock)
                 {
                     singleDock.adoptPanels();
@@ -7132,18 +7129,6 @@ THE SOFTWARE.
 
             <dock:DockPanel panelId="preview" width="100%" height="100%">
                 <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
-                <s:HGroup width="100%"
-                    height="22">
-                    <s:ToggleButton id="showThingsPanelButton"
-                        toolTip="Show or hide the objects list (F3)"
-                        width="20" height="20"
-                        selected="true"
-                        styleName="faIcon"
-                        fontWeight="normal"
-                        label="&#xF03A;"
-                        change="{showThingsPanel = showThingsPanelButton.selected;}"/>
-                </s:HGroup>
-
                 <ui:PanelHeader iconName="eye" title="Preview" close="showPreviewPanel = false"/>
                 <ob:ThingPreviewPanel id="thingPreview"
                     width="100%" height="100%"

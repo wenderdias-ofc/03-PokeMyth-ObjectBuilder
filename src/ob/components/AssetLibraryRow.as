@@ -18,6 +18,7 @@ public final class AssetLibraryRow
     /** Sidebar root that is only a group. Click selects its first DAT section. */
     public var familyRoot:Boolean;
     public var group:Boolean;
+    public var ancestor:Boolean;
     public var iconName:String;
 
     public function AssetLibraryRow()

@@ -235,7 +235,7 @@ public class AssetLibraryTree extends List
         for (var i:uint = 0; i < roots.length; i++)
         {
             if (roots[i] && roots[i].showInSidebar)
-                appendNode(rows, roots[i], 0, q);
+                appendNode(rows, roots[i], 0, q, _selectedKey);
         }
         _syncing = true;
         dataProvider = new ArrayList(rows);
@@ -266,7 +266,7 @@ public class AssetLibraryTree extends List
             ensureIndexIsVisible(index);
     }
 
-    private function appendNode(rows:Array, node:CategoryNode, depth:int, query:String):uint
+    private function appendNode(rows:Array, node:CategoryNode, depth:int, query:String, selectedKey:String):uint
     {
         if (!node)
             return 0;
@@ -275,7 +275,7 @@ public class AssetLibraryTree extends List
         if (node.children)
         {
             for (var i:uint = 0; i < node.children.length; i++)
-                childCount += appendNode(childRows, node.children[i], depth + 1, query);
+                childCount += appendNode(childRows, node.children[i], depth + 1, query, selectedKey);
         }
         var own:uint = 0;
         if (node.isDatSection && _countOf != null)
@@ -308,6 +308,7 @@ public class AssetLibraryTree extends List
         row.selectable = node.isDatSection || node.showInSidebar;
         row.familyRoot = node.showInSidebar && !node.isDatSection;
         row.group = node.isGroup;
+        row.ancestor = selectedKey && node.key != selectedKey && nodeContains(node, selectedKey);
         row.iconName = iconFor(node, expanded);
         rows.push(row);
         if (expanded)
@@ -349,11 +350,64 @@ public class AssetLibraryTree extends List
 
     private function iconFor(node:CategoryNode, expanded:Boolean):String
     {
-        if (node.isGroup || (node.children && node.children.length > 0 && !node.isDatSection))
+        switch (node.key)
+        {
+            case ThingCategory.ITEM:
+                return "box-open";
+            case ThingCategory.OUTFITS:
+                return "shirt";
+            case ThingCategory.OUTFIT:
+                return "user";
+            case ThingCategory.NPC:
+                return "person-chalkboard";
+            case ThingCategory.POKEMON_FAMILY:
+                return "paw";
+            case "pokemonSprites":
+                return "image";
+            case "pokemonAddons":
+                return "puzzle-piece";
+            case "pokemonActions":
+                return "bolt";
+            case "movement":
+                return "person-running";
+            case ThingCategory.POKEMON_FLY:
+                return "feather";
+            case ThingCategory.POKEMON_SURF:
+                return "water";
+            case ThingCategory.POKEMON_RIDE:
+                return "horse";
+            case ThingCategory.POKEMON_COMBAT:
+            case ThingCategory.POKEMON_ABILITY:
+                return "swords";
+            case ThingCategory.EFFECTS:
+            case ThingCategory.VISUAL_EFFECT:
+            case ThingCategory.EFFECT_POKEBALL:
+                return "sparkles";
+            case ThingCategory.MISSILES:
+            case ThingCategory.MISSILE:
+            case ThingCategory.MISSILE_POKEBALL:
+                return "bullseye-arrow";
+        }
+        if (node.parentKey == "pokemonSprites")
+            return "image";
+        if (node.parentKey == "pokemonAddons")
+            return "puzzle-piece";
+        if (node.isGroup)
             return expanded ? "folder-open" : "folder";
-        if (node.showInSidebar)
-            return "cubes";
-        return "cube";
+        return "circle";
+    }
+
+    private function nodeContains(node:CategoryNode, key:String):Boolean
+    {
+        if (!node || !node.children)
+            return false;
+        for (var i:uint = 0; i < node.children.length; i++)
+        {
+            var child:CategoryNode = node.children[i];
+            if (child.key == key || nodeContains(child, key))
+                return true;
+        }
+        return false;
     }
 
     private function expandTo(key:String):void

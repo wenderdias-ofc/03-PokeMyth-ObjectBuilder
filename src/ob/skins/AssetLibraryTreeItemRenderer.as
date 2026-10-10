@@ -75,6 +75,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _nameLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
         _nameLabel.setStyle("fontSize", 12);
         _nameLabel.setStyle("color", Theme.TEXT_PRIMARY);
+        _nameLabel.maxDisplayedLines = 1;
+        _nameLabel.showTruncation = true;
         _nameLabel.mouseEnabled = false;
         _nameLabel.mouseChildren = false;
         addElement(_nameLabel);
@@ -82,6 +84,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _countLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
         _countLabel.setStyle("fontSize", 11);
         _countLabel.setStyle("color", Theme.TEXT_SECONDARY);
+        _countLabel.setStyle("textAlign", "right");
+        _countLabel.maxDisplayedLines = 1;
         _countLabel.mouseEnabled = false;
         _countLabel.mouseChildren = false;
         addElement(_countLabel);
@@ -101,10 +105,14 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             SolidColor(_hit.fill).color = Theme.FIELD;
 
         var selectedRow:Boolean = isSelectedRow();
+        var ancestor:Boolean = _row && _row.ancestor && !selectedRow;
         if (selectedRow)
         {
-            graphics.beginFill(Theme.SELECTION, 1);
+            graphics.beginFill(Theme.ACCENT, 0.18);
             graphics.drawRect(0, 0, w, h);
+            graphics.endFill();
+            graphics.beginFill(Theme.ACCENT, 1);
+            graphics.drawRect(0, 0, 3, h);
             graphics.endFill();
         }
         else if (_hover > 0)
@@ -113,13 +121,14 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             graphics.drawRect(0, 0, w, h);
             graphics.endFill();
         }
-        if (selectedRow)
+        var depth:int = _row ? _row.depth : 0;
+        if (ancestor && depth > 0)
         {
-            graphics.lineStyle(1, Theme.ACCENT, 1, true);
-            graphics.drawRect(0.5, 0.5, Math.max(1, w - 1), Math.max(1, h - 1));
+            graphics.beginFill(Theme.ACCENT, 1);
+            graphics.drawCircle(Math.max(3, 4 + depth * 14 - 6), h * 0.5, 2);
+            graphics.endFill();
         }
 
-        var depth:int = _row ? _row.depth : 0;
         var x:Number = 4 + depth * 14;
         if (x < 0)
             x = 0;
@@ -127,21 +136,24 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         x += 16;
         layoutLabel(_icon, x, 0, 16, h);
         x += 18;
-        var countW:Number = 36;
-        if (_countLabel)
-            countW = Math.max(28, _countLabel.getExplicitOrMeasuredWidth());
-        var nameW:Number = w - x - countW - 6;
+        var countW:Number = 64;
+        var countX:Number = 176;
+        if (countX + countW > w - 4)
+            countX = Math.max(x + 24, w - 4 - countW);
+        if (countX < x)
+            countX = x;
+        var nameW:Number = countX - x - 8;
         if (nameW < 1)
             nameW = 1;
         layoutLabel(_nameLabel, x, 0, nameW, h);
-        layoutLabel(_countLabel, w - countW - 4, 0, countW, h);
+        layoutLabel(_countLabel, countX, 0, countW, h);
     }
 
     private function faLabel(tips:Boolean):Label
     {
         var label:Label = new Label();
         label.setStyle("fontFamily", Theme.FONT_AWESOME);
-        label.setStyle("fontSize", 12);
+        label.setStyle("fontSize", 14);
         label.setStyle("color", Theme.TEXT_SECONDARY);
         label.mouseEnabled = tips;
         label.mouseChildren = false;
@@ -186,11 +198,19 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             _chevron.text = "";
             _chevron.toolTip = null;
         }
+        var selectedRow:Boolean = isSelectedRow();
+        var tint:uint = selectedRow ? Theme.ACCENT : Theme.TEXT_SECONDARY;
         _icon.text = FAIcons.glyph(_row.iconName);
-        _icon.setStyle("color", _row.group ? Theme.TEXT_SECONDARY : Theme.ACCENT);
+        _icon.setStyle("color", tint);
         _nameLabel.text = _row.label;
-        _nameLabel.setStyle("color", _row.selectable ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY);
+        if (selectedRow)
+            _nameLabel.setStyle("color", Theme.ACCENT);
+        else if (_row.ancestor)
+            _nameLabel.setStyle("color", Theme.TEXT_PRIMARY);
+        else
+            _nameLabel.setStyle("color", _row.selectable ? Theme.TEXT_PRIMARY : Theme.TEXT_SECONDARY);
         _countLabel.text = String(_row.count);
+        _countLabel.setStyle("color", tint);
         toolTip = _row.tooltip;
         invalidateDisplayList();
     }
