@@ -108,10 +108,21 @@ package ob.ui
                 var transition:Object = skin.transitions[i];
                 if (!transition || !transition.effect)
                     continue;
-                var effect:Object = transition.effect;
-                if (effect && "duration" in effect && effect.duration != ms)
-                    effect.duration = ms;
+                applyDuration(transition.effect, ms);
             }
+        }
+
+        private static function applyDuration(effect:Object, ms:Number):void
+        {
+            if (!effect)
+                return;
+            if ("duration" in effect && effect.duration != ms)
+                effect.duration = ms;
+            var children:Array = effect.children as Array;
+            if (!children)
+                return;
+            for (var i:int = 0; i < children.length; i++)
+                applyDuration(children[i], ms);
         }
     }
 }

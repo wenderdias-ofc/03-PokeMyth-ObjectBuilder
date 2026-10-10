@@ -975,6 +975,13 @@ THE SOFTWARE.
                     _logTarget.write("Dock drag cancelled");
             }
 
+            /** Gold title-bar button follows mainPageStack (0 Object Builder, 1 Item Editor). */
+            private function syncChromeMode():void
+            {
+                if (windowChrome)
+                    windowChrome.setActivePage(mainPageStack ? mainPageStack.selectedIndex : 0);
+            }
+
             private function syncDockLogPark():void
             {
                 var park:Boolean = _dualMode
@@ -990,6 +997,7 @@ THE SOFTWARE.
                 _dualMode = enabled;
                 if (objectBuilderModeStack)
                     objectBuilderModeStack.selectedIndex = enabled ? 1 : 0;
+                syncChromeMode();
 
                 if (enabled && dualModeView)
                 {
@@ -1682,6 +1690,7 @@ THE SOFTWARE.
                     mainPageStack.selectedIndex = 0;
                 if (toobar)
                     toobar.setActivePage(0);
+                syncChromeMode();
                 syncDockLogPark();
             }
 
@@ -1694,6 +1703,7 @@ THE SOFTWARE.
                             resourceManager.getString("strings", "warning"));
                     if (toobar)
                         toobar.setActivePage(mainPageStack ? mainPageStack.selectedIndex : 0);
+                    syncChromeMode();
                     return;
                 }
 
@@ -1704,6 +1714,7 @@ THE SOFTWARE.
                             resourceManager.getString("strings", "warning"));
                     if (toobar)
                         toobar.setActivePage(mainPageStack ? mainPageStack.selectedIndex : 0);
+                    syncChromeMode();
                     return;
                 }
 
@@ -1711,6 +1722,7 @@ THE SOFTWARE.
                     mainPageStack.selectedIndex = 1;
                 if (toobar)
                     toobar.setActivePage(1);
+                syncChromeMode();
                 syncDockLogPark();
 
                 if (!itemEditorPage)
@@ -7095,6 +7107,7 @@ THE SOFTWARE.
             width="100%"
             height="100%"
             selectedIndex="0"
+            change="syncChromeMode()"
             creationPolicy="all">
 
             <!-- Page 0: Object Builder -->
