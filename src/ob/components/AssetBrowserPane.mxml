@@ -818,7 +818,7 @@
         categoryPicked="treePicked(event)"/>
     <dock:DockSplitter width="100%" height="6" minHeight="6" vertical="false"
         mouseDown="splitterDown(event)"/>
-    <s:VGroup id="listColumn" width="100%" height="100%" percentHeight="65" gap="3" minWidth="1" minHeight="1">
+    <s:VGroup id="listColumn" width="100%" percentHeight="65" gap="3" minWidth="1" minHeight="1">
         <s:HGroup width="100%" gap="4" verticalAlign="middle">
             <s:ToggleButton id="listViewButton" label="@Resource(key='list', bundle='strings')"
                 width="50%" height="22" selected="true" click="setObjectsView(0)"/>
