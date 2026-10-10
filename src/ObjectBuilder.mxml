@@ -334,6 +334,10 @@ THE SOFTWARE.
             private var _deferMainWindow:Boolean;
             private var _allowClose:Boolean;
             private var _syncingStepper:Boolean;
+            private var _applyingCategoryUi:Boolean;
+            private var _listWindowStart:int;
+            private var _listWindowCount:int;
+            private var _listReloadStopped:Boolean;
             private var _progressWidget:ProgressWidget;
             private var _pixelAlignWindow:PixelAlignBatchWindow;
             private var _detectMigratedWindow:DetectMigratedWindow;
@@ -2967,12 +2971,16 @@ THE SOFTWARE.
                 if (!thingData)
                     return;
 
-                currentCategory = thingData.category;
+                if (thingData.category && thingData.category != _category
+                        && ThingCategory.sidebarRootFor(thingData.category) != ThingCategory.sidebarRootFor(_category))
+                    currentCategory = thingData.category;
 
                 var id:uint = thingData.id;
+                _syncingStepper = true;
                 thingStepper.minimum = getMinThingId();
                 thingStepper.maximum = getMaxThingId();
                 thingStepper.value = id;
+                _syncingStepper = false;
 
                 if (thingTypeEditor.thingData && thingTypeEditor.thingData.id == id)
                     thingTypeEditor.thingData = thingData;
@@ -3145,14 +3153,14 @@ THE SOFTWARE.
                     refreshCategoryDropDown();
                     selectCategoryTab(category);
 
+                    var targetId:uint = _pendingEditId > 0 ? _pendingEditId : getMinThingId();
+                    _pendingEditId = 0;
+
+                    _syncingStepper = true;
                     thingStepper.minimum = getMinThingId();
                     thingStepper.maximum = getMaxThingId();
-
-                    // Use pending edit ID if available, otherwise use minimum
-                    var targetId:uint = _pendingEditId > 0 ? _pendingEditId : thingStepper.minimum;
-                    _pendingEditId = 0; // Clear after use
-
                     thingStepper.value = targetId;
+                    _syncingStepper = false;
                     requestThingWithDebounce(targetId, category);
                     requestThingList(targetId, category);
 
@@ -3813,6 +3821,8 @@ THE SOFTWARE.
             }
             protected function categoryDropDownListChangeHandler(event:IndexChangeEvent):void
             {
+                if (_applyingCategoryUi)
+                    return;
                 selectCategoryTabByIndex(event.newIndex);
             }
 
@@ -3825,8 +3835,10 @@ THE SOFTWARE.
                 {
                     if (list[i] == sidebar)
                     {
+                        _applyingCategoryUi = true;
                         if (categoryDropDownList.selectedIndex != int(i))
                             categoryDropDownList.selectedIndex = int(i);
+                        _applyingCategoryUi = false;
                         currentCategory = category;
                         refreshSubCategoryDropDown();
                         updateSubCategoryVisibility();
@@ -3865,8 +3877,10 @@ THE SOFTWARE.
                 if (index < 0 || index >= list.length)
                     index = 0;
 
+                _applyingCategoryUi = true;
                 if (categoryDropDownList.selectedIndex != index)
                     categoryDropDownList.selectedIndex = index;
+                _applyingCategoryUi = false;
 
                 currentCategory = list[index];
             }
@@ -3959,7 +3973,7 @@ THE SOFTWARE.
                 }
                 else if (!_thingPager || !_thingPager.trySelect(id))
                 {
-                    requestThingList(id, currentCategory);
+                    requestThingList(id, currentCategory, false, true);
                 }
                 requestThingWithDebounce(id, currentCategory);
             }
@@ -4713,8 +4727,23 @@ THE SOFTWARE.
                 return 0;
             }
 
-            private function requestThingList(id:uint, category:String, fromLayout:Boolean = false):void
+            private function requestThingList(id:uint, category:String, fromLayout:Boolean = false, userAction:Boolean = false):void
             {
+                var now:int = getTimer();
+                if (userAction || now - _listWindowStart > 2000)
+                {
+                    _listWindowStart = now;
+                    _listWindowCount = 0;
+                    _listReloadStopped = false;
+                }
+                _listWindowCount++;
+                if (!userAction && _listWindowCount > 8)
+                {
+                    if (!_listReloadStopped && _logTarget)
+                        _logTarget.write("WARN Thing list auto-reload stopped after " + _listWindowCount + " requests in 2s. Last category=" + category + " id=" + id);
+                    _listReloadStopped = true;
+                    return;
+                }
                 var pageSize:uint = currentDestThingPageSize();
                 if (_thingListBurstCategory != category || !fromLayout)
                 {
@@ -4797,7 +4826,7 @@ THE SOFTWARE.
                     {
                         if (thingStepper)
                             thingStepper.value = id;
-                        requestThingList(id, currentCategory);
+                        requestThingList(id, currentCategory, false, true);
                         requestThingWithDebounce(id, currentCategory);
                     }
                     return;
@@ -4834,8 +4863,11 @@ THE SOFTWARE.
                         break;
                     }
                 }
-                subCategoryDropDown.selectedIndex = idx;
-                _subCategoryDropIndex = idx;
+                var matched:Boolean = items.length > 0 && String(items[idx].data) == want;
+                _applyingCategoryUi = true;
+                subCategoryDropDown.selectedIndex = matched ? idx : -1;
+                _applyingCategoryUi = false;
+                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
             }
 
             private function updateSubCategoryVisibility():void
@@ -4850,6 +4882,8 @@ THE SOFTWARE.
 
             private function subCategoryChangeHandler(event:Event):void
             {
+                if (_applyingCategoryUi)
+                    return;
                 if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
                     return;
                 var item:Object = subCategoryDropDown.selectedItem;
@@ -4871,7 +4905,7 @@ THE SOFTWARE.
                     thingStepper.minimum = minId;
                     thingStepper.maximum = maxId;
                 }
-                requestThingList(minId, currentCategory);
+                requestThingList(minId, currentCategory, false, true);
             }
 
             private function moveToSubcategoryHandler(event:ThingListEvent):void

@@ -218,6 +218,7 @@ package
 
         private var _communicator:IWorkerCommunicator;
         private var _things:ThingTypeStorage;
+        private var _thingListLogAt:int = -1000;
         private var _sprites:SpriteStorage;
         private var _datFile:File;
         private var _sprFile:File;
@@ -4854,7 +4855,7 @@ package
         {
             var started:int = getTimer();
             var traceId:uint = (selectedIds && selectedIds.length > 0) ? selectedIds[0] : 0;
-            Log.info("Worker thing list start category=" + category + " id=" + traceId + " pageSize=" + resolveThingListPageSize());
+            var pageSize:uint = resolveThingListPageSize();
             try
             {
                 sendThingListBody(selectedIds, category, forceUpdate);
@@ -4867,7 +4868,13 @@ package
             finally
             {
                 var elapsed:int = getTimer() - started;
-                Log.info("Worker thing list done category=" + category + " id=" + traceId + " pageSize=" + resolveThingListPageSize() + " elapsed=" + elapsed + "ms");
+                var now:int = getTimer();
+                if (elapsed > 500 || now - _thingListLogAt >= 200)
+                {
+                    _thingListLogAt = now;
+                    Log.info("Worker thing list start category=" + category + " id=" + traceId + " pageSize=" + pageSize);
+                    Log.info("Worker thing list done category=" + category + " id=" + traceId + " pageSize=" + pageSize + " elapsed=" + elapsed + "ms");
+                }
                 if (elapsed > 2000)
                     Log.warn("Worker thing list slow category=" + category + " id=" + traceId + " elapsed=" + elapsed + "ms");
             }
