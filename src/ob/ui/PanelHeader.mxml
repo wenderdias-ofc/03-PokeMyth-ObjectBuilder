@@ -16,6 +16,8 @@
 
             import mx.core.IVisualElement;
 
+            import spark.components.Button;
+
             import ob.theme.Theme;
 
             [Bindable]
@@ -54,6 +56,19 @@
             private function closeClick(event:MouseEvent):void
             {
                 dispatchEvent(new Event(Event.CLOSE));
+            }
+
+            /** Header background only. The close button and action buttons are not drag handles. */
+            public function allowsPanelDrag(event:MouseEvent):Boolean
+            {
+                var node:Object = event.target;
+                while (node && node != this)
+                {
+                    if (node == actionRow || node is Button)
+                        return false;
+                    node = node.parent;
+                }
+                return true;
             }
         ]]>
     </fx:Script>

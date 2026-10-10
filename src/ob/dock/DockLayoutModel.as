@@ -86,7 +86,7 @@ package ob.dock
                     for (var k:int = 0; k < ids.length; k++)
                     {
                         var id:String = String(ids[k]);
-                        if (isKnown(id) && id != LOG)
+                        if (isKnown(id))
                             model.stacks[c].push(id);
                     }
                 }
@@ -110,8 +110,8 @@ package ob.dock
                 for (var f:int = 0; f < foot.length; f++)
                 {
                     var fid:String = String(foot[f]);
-                    if (fid == LOG)
-                        model.footer.push(LOG);
+                    if (isKnown(fid))
+                        model.footer.push(fid);
                 }
             }
             model.footerWeight = numberOr(data.footerWeight, 0.18);
@@ -182,6 +182,76 @@ package ob.dock
                     return c;
             }
             return -1;
+        }
+
+        public function indexInColumn(id:String):int
+        {
+            var column:int = columnOf(id);
+            if (column < 0)
+                return -1;
+            return stacks[column].indexOf(id);
+        }
+
+        public function footerIndex(id:String):int
+        {
+            return footer.indexOf(id);
+        }
+
+        /**
+         * Move a panel. column &lt; 0 inserts into the footer.
+         * Returns false when the panel stays where it already is.
+         */
+        public function place(id:String, column:int, index:int):Boolean
+        {
+            if (!isKnown(id))
+                return false;
+            var fromColumn:int = columnOf(id);
+            var fromIndex:int = fromColumn >= 0 ? stacks[fromColumn].indexOf(id) : footer.indexOf(id);
+            if (fromIndex < 0)
+                return false;
+            if (fromColumn == column && fromIndex == index)
+                return false;
+            if (fromColumn >= 0)
+            {
+                stacks[fromColumn].splice(fromIndex, 1);
+                if (fromIndex < weights[fromColumn].length)
+                    weights[fromColumn].splice(fromIndex, 1);
+                if (column == fromColumn && index > fromIndex)
+                    index--;
+            }
+            else
+            {
+                footer.splice(fromIndex, 1);
+            }
+            if (column < 0)
+            {
+                if (index < 0 || index > footer.length)
+                    index = footer.length;
+                footer.splice(index, 0, id);
+            }
+            else
+            {
+                var opening:Boolean = !columnHasVisible(column);
+                if (index < 0 || index > stacks[column].length)
+                    index = stacks[column].length;
+                stacks[column].splice(index, 0, id);
+                weights[column].splice(index, 0, 1);
+                if (opening || isNaN(columns[column]) || columns[column] <= 0)
+                    columns[column] = 0.25;
+            }
+            normalize();
+            return true;
+        }
+
+        public function visibleColumnCount():int
+        {
+            var n:int = 0;
+            for (var c:int = 0; c < COLUMN_COUNT; c++)
+            {
+                if (columnHasVisible(c))
+                    n++;
+            }
+            return n;
         }
 
         public static function minWidth(id:String):Number
@@ -314,7 +384,7 @@ package ob.dock
                 for (i = 0; i < stacks[c].length; i++)
                 {
                     var id:String = stacks[c][i];
-                    if (seen[id] || id == LOG)
+                    if (seen[id])
                         continue;
                     seen[id] = true;
                     kept.push(id);
@@ -323,20 +393,32 @@ package ob.dock
                 stacks[c] = kept;
                 weights[c] = keptW;
             }
+            var keptFooter:Vector.<String> = new Vector.<String>();
+            for (i = 0; i < footer.length; i++)
+            {
+                if (seen[footer[i]])
+                    continue;
+                seen[footer[i]] = true;
+                keptFooter.push(footer[i]);
+            }
+            footer = keptFooter;
             var defaults:DockLayoutModel = createDefault();
-            var ids:Array = [INFO, PREVIEW, OBJECTS, EDITOR, SPRITES];
+            var ids:Array = [INFO, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
             for (i = 0; i < ids.length; i++)
             {
                 if (seen[ids[i]])
                     continue;
+                if (ids[i] == LOG)
+                {
+                    footer.push(LOG);
+                    continue;
+                }
                 var col:int = defaults.columnOf(ids[i]);
                 if (col < 0)
                     col = 0;
                 stacks[col].push(ids[i]);
                 weights[col].push(1);
             }
-            if (footer.length == 0)
-                footer.push(LOG);
         }
 
         private static function normalizeFractions(values:Vector.<Number>):void

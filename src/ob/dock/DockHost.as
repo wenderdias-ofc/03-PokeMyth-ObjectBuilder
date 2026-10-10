@@ -2,6 +2,8 @@ package ob.dock
 {
     import flash.events.Event;
     import flash.events.MouseEvent;
+    import flash.geom.Point;
+    import flash.geom.Rectangle;
 
     import mx.containers.Canvas;
     import mx.core.UIComponent;
@@ -22,6 +24,7 @@ package ob.dock
         private var _dragStartY:Number;
         private var _dragFooter:Number;
         private var _dragging:Boolean = false;
+        public var forceLog:Boolean = false;
 
         public function DockHost()
         {
@@ -93,21 +96,38 @@ package ob.dock
         private function layoutHost(width:Number, height:Number):void
         {
             var model:DockLayoutModel = _model ? _model : DockLayoutModel.createDefault();
+            if (forceLog)
+            {
+                for (var hidden:int = 0; hidden < numChildren; hidden++)
+                {
+                    var parked:DockPanel = getChildAt(hidden) as DockPanel;
+                    if (parked)
+                        parked.visible = false;
+                }
+            }
             var content:UIComponent = contentChild();
-            var footer:UIComponent = footerChild();
-            var showFooter:Boolean = footer && footer.visible && model.footerVisible();
+            var members:Vector.<UIComponent> = footerMembers(model);
+            var showFooter:Boolean = members.length > 0;
             var footerH:Number = 0;
             if (showFooter)
             {
                 footerH = Math.round(height * model.footerWeight);
-                var minH:Number = DockLayoutModel.minHeight(DockLayoutModel.LOG);
-                if (footerH < minH)
+                var minH:Number = 30;
+                for (var m:int = 0; m < members.length; m++)
+                {
+                    var need:Number = memberMinHeight(members[m]);
+                    if (need > minH)
+                        minH = need;
+                }
+                if (isNaN(footerH) || footerH < minH)
                     footerH = minH;
                 if (footerH > height - 80)
                     footerH = Math.max(minH, height - 80);
             }
             var splitH:Number = showFooter ? SPLIT : 0;
             var contentH:Number = Math.max(0, height - footerH - splitH);
+            if (isNaN(contentH))
+                contentH = 0;
             if (content)
             {
                 content.x = 0;
@@ -123,13 +143,103 @@ package ob.dock
                 _splitter.width = width;
                 _splitter.height = splitH;
             }
-            if (footer && showFooter)
+            if (!showFooter)
+                return;
+            var gaps:int = members.length > 1 ? members.length - 1 : 0;
+            var inner:Number = Math.max(1, footerH - gaps * SPLIT);
+            var each:Number = inner / members.length;
+            if (isNaN(each) || each < 1)
+                each = 1;
+            var y:Number = contentH + splitH;
+            for (m = 0; m < members.length; m++)
             {
-                footer.x = 0;
-                footer.y = contentH + splitH;
-                footer.width = width;
-                footer.height = footerH;
+                var item:UIComponent = members[m];
+                item.visible = true;
+                item.x = 0;
+                item.y = y;
+                item.width = width > 1 ? width : 1;
+                item.height = each;
+                y += each;
             }
+        }
+
+        private function footerMembers(model:DockLayoutModel):Vector.<UIComponent>
+        {
+            var out:Vector.<UIComponent> = new Vector.<UIComponent>();
+            var log:UIComponent = footerChild();
+            if (forceLog && log && log.visible)
+            {
+                out.push(log);
+                return out;
+            }
+            var i:int;
+            for (i = 0; i < model.footer.length; i++)
+            {
+                if (model.isHidden(model.footer[i]))
+                    continue;
+                var child:UIComponent = memberById(model.footer[i]);
+                if (child && child.visible)
+                    out.push(child);
+            }
+            return out;
+        }
+
+        private function memberById(id:String):UIComponent
+        {
+            if (id == DockLayoutModel.LOG)
+                return footerChild();
+            for (var i:int = 0; i < numChildren; i++)
+            {
+                var panel:DockPanel = getChildAt(i) as DockPanel;
+                if (panel && panel.panelId == id)
+                    return panel;
+            }
+            return null;
+        }
+
+        private function memberMinHeight(child:UIComponent):Number
+        {
+            var panel:DockPanel = child as DockPanel;
+            if (panel)
+                return DockLayoutModel.minHeight(panel.panelId);
+            return DockLayoutModel.minHeight(DockLayoutModel.LOG);
+        }
+
+        public function footerZoneAt(point:Point, model:DockLayoutModel):DockDropZone
+        {
+            if (!stage || !model)
+                return null;
+            var members:Vector.<UIComponent> = footerMembers(model);
+            var zone:DockDropZone;
+            var i:int;
+            if (members.length == 0)
+            {
+                var band:Number = 48;
+                var origin:Point = localToGlobal(new Point(0, Math.max(0, unscaledHeight - band)));
+                zone = new DockDropZone(-1, 0, true);
+                zone.bounds = new Rectangle(origin.x, origin.y, Math.max(1, width), band);
+                zone.line = zone.bounds.clone();
+                if (zone.bounds.containsPoint(point))
+                    return zone;
+                return null;
+            }
+            for (i = 0; i < members.length; i++)
+            {
+                var top:Point = members[i].localToGlobal(new Point(0, 0));
+                zone = new DockDropZone(-1, i, false);
+                zone.bounds = new Rectangle(top.x, top.y, Math.max(1, members[i].width), 14);
+                zone.line = new Rectangle(top.x, top.y, Math.max(1, members[i].width), 2);
+                if (zone.bounds.containsPoint(point))
+                    return zone;
+            }
+            var last:UIComponent = members[members.length - 1];
+            var bottom:Point = last.localToGlobal(new Point(0, last.height));
+            zone = new DockDropZone(-1, members.length, false);
+            zone.bounds = new Rectangle(bottom.x, bottom.y - 8, Math.max(1, last.width), 16);
+            zone.line = new Rectangle(bottom.x, bottom.y, Math.max(1, last.width), 2);
+            if (zone.bounds.containsPoint(point))
+                return zone;
+            return null;
         }
 
         private function dragStart(event:MouseEvent):void

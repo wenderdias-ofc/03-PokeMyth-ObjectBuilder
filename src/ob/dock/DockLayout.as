@@ -1,12 +1,27 @@
 package ob.dock
 {
+    import flash.display.DisplayObject;
+    import flash.display.DisplayObjectContainer;
+    import flash.display.Sprite;
     import flash.events.Event;
+    import flash.events.KeyboardEvent;
     import flash.events.MouseEvent;
     import flash.geom.Point;
+    import flash.geom.Rectangle;
+    import flash.text.TextField;
+    import flash.text.TextFieldAutoSize;
+    import flash.text.TextFormat;
+    import flash.ui.Keyboard;
     import flash.utils.Dictionary;
+    import flash.utils.getQualifiedClassName;
+
+    import mx.core.UIComponent;
 
     import spark.components.Group;
     import spark.layouts.BasicLayout;
+
+    import ob.theme.Theme;
+    import ob.ui.PanelHeader;
 
     /**
      * Four fixed columns. Empty columns take no width and hide their splitter.
@@ -15,6 +30,8 @@ package ob.dock
     [Event(name="change", type="flash.events.Event")]
     [Event(name="metricsHold", type="flash.events.Event")]
     [Event(name="metricsRelease", type="flash.events.Event")]
+    [Event(name="panelMoved", type="ob.dock.DockMoveEvent")]
+    [Event(name="panelDragCancelled", type="flash.events.Event")]
 
     public class DockLayout extends Group
     {
@@ -32,6 +49,20 @@ package ob.dock
         private var _dragRightPx:Number;
         private var _colPixels:Vector.<Number> = new Vector.<Number>(DockLayoutModel.COLUMN_COUNT, true);
         private var _suppressDepth:int = 0;
+        private var _host:DockHost;
+        private var _parkLog:Boolean = false;
+        private var _logBody:UIComponent;
+        private var _zones:Vector.<DockDropZone> = new Vector.<DockDropZone>();
+        private var _showDropZones:Boolean = false;
+        private var _pressId:String = "";
+        private var _pressX:Number = 0;
+        private var _pressY:Number = 0;
+        private var _pressHeader:PanelHeader;
+        private var _dragPanelId:String = "";
+        private var _ghost:Sprite;
+        private var _indicator:Sprite;
+        private var _focusWasInside:Boolean = false;
+        private var _watched:Dictionary = new Dictionary();
 
         public function DockLayout()
         {
@@ -56,6 +87,23 @@ package ob.dock
         {
             _scale = value > 1 ? value : 1;
             invalidateDisplayList();
+        }
+
+        public function set host(value:DockHost):void
+        {
+            _host = value;
+            invalidateProperties();
+        }
+
+        /** Item Editor and Dual mode keep the log in the footer. */
+        public function set parkLogInFooter(value:Boolean):void
+        {
+            if (_parkLog == value)
+                return;
+            _parkLog = value;
+            if (_host)
+                _host.forceLog = value;
+            invalidateProperties();
         }
 
         public function columnPixelWidth(index:int):Number
@@ -84,6 +132,19 @@ package ob.dock
             return sum;
         }
 
+        override protected function commitProperties():void
+        {
+            super.commitProperties();
+            try
+            {
+                syncParents();
+            }
+            catch (error:Error)
+            {
+                DockFaults.once("sync-parents", error);
+            }
+        }
+
         override protected function createChildren():void
         {
             super.createChildren();
@@ -106,6 +167,10 @@ package ob.dock
                 addElement(stack);
                 stack.addEventListener(MouseEvent.MOUSE_DOWN, stackDragStart);
             }
+            var logShell:DockPanel = new DockPanel();
+            logShell.panelId = DockLayoutModel.LOG;
+            _panels[DockLayoutModel.LOG] = logShell;
+            addElement(logShell);
         }
 
         override protected function updateDisplayList(unscaledWidth:Number, unscaledHeight:Number):void
@@ -158,6 +223,7 @@ package ob.dock
                 adoptPanels();
             var model:DockLayoutModel = activeModel();
             model.normalize();
+            _zones.length = 0;
             var mins:Vector.<Number> = new Vector.<Number>(DockLayoutModel.COLUMN_COUNT, true);
             var visible:Vector.<int> = new Vector.<int>();
             var c:int;
@@ -168,7 +234,9 @@ package ob.dock
                     visible.push(c);
             }
             var splitCount:int = visible.length > 1 ? visible.length - 1 : 0;
-            var inner:Number = Math.max(0, width - splitCount * SPLIT);
+            var collapsed:int = DockLayoutModel.COLUMN_COUNT - visible.length;
+            var strip:Number = _showDropZones ? 8 : 0;
+            var inner:Number = Math.max(0, width - splitCount * SPLIT - collapsed * strip);
             var widths:Vector.<Number> = fitWidths(model.columns, mins, visible, inner);
             for (c = 0; c < DockLayoutModel.COLUMN_COUNT; c++)
                 _colPixels[c] = 0;
@@ -176,22 +244,34 @@ package ob.dock
             var x:Number = 0;
             var splitUsed:int = 0;
             var stackSplitUsed:int = 0;
-            for (var v:int = 0; v < visible.length; v++)
+            var lastVisible:int = -1;
+            for (c = 0; c < DockLayoutModel.COLUMN_COUNT; c++)
             {
-                var col:int = visible[v];
-                var colW:Number = widths[col];
-                _colPixels[col] = colW;
-                stackSplitUsed = layoutStack(model, col, x, 0, colW, height, stackSplitUsed);
-                x += colW;
-                if (v < visible.length - 1)
+                if (mins[c] <= 0)
+                {
+                    if (strip > 0)
+                    {
+                        addZone(c, 0, x, 0, strip, height, true, true);
+                        x += strip;
+                    }
+                    continue;
+                }
+                if (lastVisible >= 0 && splitUsed < _colSplit.length)
                 {
                     var splitter:DockSplitter = _colSplit[splitUsed];
-                    splitter.indexA = col;
-                    splitter.indexB = visible[v + 1];
+                    splitter.indexA = lastVisible;
+                    splitter.indexB = c;
                     placeSplitter(splitter, x, 0, SPLIT, height, true);
                     x += SPLIT;
                     splitUsed++;
                 }
+                var colW:Number = widths[c];
+                if (isNaN(colW) || colW < 1)
+                    colW = 1;
+                _colPixels[c] = colW;
+                stackSplitUsed = layoutStack(model, c, x, 0, colW, height, stackSplitUsed);
+                x += colW;
+                lastVisible = c;
             }
             for (c = splitUsed; c < _colSplit.length; c++)
                 _colSplit[c].show(false);
@@ -225,14 +305,24 @@ package ob.dock
             {
                 var ph:Number = inner * wts[i];
                 var minH:Number = DockLayoutModel.minHeight(shown[i]) * _scale;
-                if (ph < minH)
+                if (isNaN(ph) || ph < minH)
                     ph = minH;
+                if (isNaN(ph) || ph < 1)
+                    ph = 1;
+                if (isNaN(width) || width < 1)
+                    width = 1;
                 var panel:DockPanel = _panels[shown[i]] as DockPanel;
                 panel.visible = true;
                 panel.includeInLayout = true;
                 panel.x = x;
                 panel.y = yy;
                 panel.setSlot(width, ph);
+                if (_showDropZones)
+                {
+                    addZone(column, i, x, yy, width, ph * 0.5, false, true);
+                    if (i == shown.length - 1)
+                        addZone(column, i + 1, x, yy + ph * 0.5, width, ph * 0.5, false, false);
+                }
                 yy += ph;
                 if (i < shown.length - 1 && splitCursor < _stackSplit.length)
                 {
@@ -247,6 +337,25 @@ package ob.dock
             return splitCursor;
         }
 
+        private function addZone(column:int, index:int, x:Number, y:Number,
+                w:Number, h:Number, empty:Boolean, lineAtStart:Boolean = true):void
+        {
+            if (!stage || isNaN(x) || isNaN(y))
+                return;
+            var zone:DockDropZone = new DockDropZone(column, index, empty);
+            var origin:Point = localToGlobal(new Point(x, y));
+            var bw:Number = Math.max(1, w);
+            var bh:Number = Math.max(1, h);
+            zone.bounds = new Rectangle(origin.x, origin.y, bw, bh);
+            if (empty)
+                zone.line = zone.bounds.clone();
+            else if (lineAtStart)
+                zone.line = new Rectangle(origin.x, origin.y, bw, 2);
+            else
+                zone.line = new Rectangle(origin.x, origin.y + bh - 2, bw, 2);
+            _zones.push(zone);
+        }
+
         private function hideMissing(model:DockLayoutModel):void
         {
             for (var key:* in _panels)
@@ -255,7 +364,9 @@ package ob.dock
                 var panel:DockPanel = _panels[id] as DockPanel;
                 if (!panel)
                     continue;
-                var hide:Boolean = model.isHidden(id) || model.columnOf(id) < 0;
+                var inFooter:Boolean = model.footer.indexOf(id) >= 0;
+                var logParked:Boolean = id == DockLayoutModel.LOG && _logBody && _logBody.parent != panel;
+                var hide:Boolean = model.isHidden(id) || logParked || (model.columnOf(id) < 0 && !inFooter);
                 if (hide)
                 {
                     panel.visible = false;
@@ -289,9 +400,16 @@ package ob.dock
                 sumMin += mins[visible[c]];
             if (sumMin >= inner)
             {
-                var scale:Number = inner / sumMin;
+                var scale:Number = sumMin > 0 ? inner / sumMin : 1;
+                if (isNaN(scale) || scale < 0)
+                    scale = 1;
                 for (c = 0; c < visible.length; c++)
-                    out[visible[c]] = mins[visible[c]] * scale;
+                {
+                    var scaled:Number = mins[visible[c]] * scale;
+                    if (isNaN(scaled) || scaled < 1)
+                        scaled = 1;
+                    out[visible[c]] = scaled;
+                }
                 return out;
             }
             var flex:Number = inner - sumMin;
@@ -304,7 +422,10 @@ package ob.dock
             {
                 var col:int = visible[c];
                 var share:Number = fractions[col] / fracSum;
-                out[col] = mins[col] + flex * share;
+                var sized:Number = mins[col] + flex * share;
+                if (isNaN(sized) || sized < 1)
+                    sized = Math.max(1, mins[col]);
+                out[col] = sized;
             }
             return out;
         }
@@ -503,6 +624,393 @@ package ob.dock
             }
             for (i = 0; i < values.length; i++)
                 values[i] = values[i] / sum;
+        }
+
+        public function attachLog(body:UIComponent):void
+        {
+            _logBody = body;
+            watchTree(body, DockLayoutModel.LOG);
+            invalidateProperties();
+        }
+
+        private function syncParents():void
+        {
+            if (!_collected)
+                adoptPanels();
+            var model:DockLayoutModel = activeModel();
+            var id:String;
+            for (var key:* in _panels)
+            {
+                id = String(key);
+                var panel:DockPanel = _panels[id] as DockPanel;
+                if (!panel)
+                    continue;
+                watchTree(panel, id);
+                if (id == DockLayoutModel.LOG)
+                    continue;
+                var footer:Boolean = model.footer.indexOf(id) >= 0;
+                if (footer && _host && _host.stage)
+                    moveToParent(panel, _host);
+                else if (panel.parent != this && stage)
+                    addElement(panel);
+            }
+            placeLog(model);
+            if (_host)
+            {
+                _host.forceLog = _parkLog;
+                _host.invalidateDisplayList();
+            }
+        }
+
+        private function placeLog(model:DockLayoutModel):void
+        {
+            if (!_logBody)
+                return;
+            var shell:DockPanel = _panels[DockLayoutModel.LOG] as DockPanel;
+            if (!shell)
+            {
+                shell = new DockPanel();
+                shell.panelId = DockLayoutModel.LOG;
+                _panels[DockLayoutModel.LOG] = shell;
+                if (stage)
+                    addElement(shell);
+            }
+            var inFooter:Boolean = _parkLog || model.footer.indexOf(DockLayoutModel.LOG) >= 0
+                    || model.columnOf(DockLayoutModel.LOG) < 0;
+            if (inFooter)
+            {
+                if (_host && _host.stage && _logBody.parent != _host)
+                    _host.addChild(_logBody);
+            }
+            else if (shell.stage && _logBody.parent != shell)
+            {
+                shell.addElement(_logBody);
+            }
+        }
+
+        private function moveToParent(child:DisplayObject, parent:DisplayObjectContainer):void
+        {
+            if (!child || !parent || child.parent == parent || !parent.stage)
+                return;
+            if (parent is DockHost)
+                DockHost(parent).addChild(child);
+            else if (parent is Group)
+                Group(parent).addElement(child as UIComponent);
+        }
+
+        private function watchTree(root:DisplayObjectContainer, panelId:String):void
+        {
+            if (!root)
+                return;
+            var header:PanelHeader = root as PanelHeader;
+            if (header)
+            {
+                if (!_watched[header])
+                {
+                    _watched[header] = panelId;
+                    header.addEventListener(MouseEvent.MOUSE_DOWN, headerDown, false, 0, true);
+                }
+                else
+                {
+                    _watched[header] = panelId;
+                }
+                return;
+            }
+            var n:int = root.numChildren;
+            for (var i:int = 0; i < n; i++)
+            {
+                var child:DisplayObject = root.getChildAt(i);
+                if (child is DisplayObjectContainer)
+                    watchTree(DisplayObjectContainer(child), panelId);
+            }
+        }
+
+        private function headerDown(event:MouseEvent):void
+        {
+            var header:PanelHeader = event.currentTarget as PanelHeader;
+            if (!header || !header.allowsPanelDrag(event))
+                return;
+            if (_drag)
+                return;
+            _pressHeader = header;
+            _pressId = String(_watched[header]);
+            _pressX = event.stageX;
+            _pressY = event.stageY;
+            if (stage)
+            {
+                stage.addEventListener(MouseEvent.MOUSE_MOVE, panelMove, false, 0, true);
+                stage.addEventListener(MouseEvent.MOUSE_UP, panelUp, false, 0, true);
+                stage.addEventListener(KeyboardEvent.KEY_DOWN, panelKey, false, 0, true);
+            }
+        }
+
+        private function panelMove(event:MouseEvent):void
+        {
+            if (_pressId.length == 0)
+                return;
+            var dx:Number = event.stageX - _pressX;
+            var dy:Number = event.stageY - _pressY;
+            if (_dragPanelId.length == 0)
+            {
+                if (dx * dx + dy * dy < 25)
+                    return;
+                beginPanelDrag();
+            }
+            event.stopPropagation();
+            moveGhost(event.stageX, event.stageY);
+            showIndicator(event.stageX, event.stageY);
+        }
+
+        private function beginPanelDrag():void
+        {
+            _dragPanelId = _pressId;
+            _showDropZones = true;
+            setSuppress(true);
+            var panel:DisplayObject = dragVisual();
+            _focusWasInside = false;
+            if (stage && stage.focus is DisplayObject && panel is DisplayObjectContainer)
+                _focusWasInside = DisplayObjectContainer(panel).contains(DisplayObject(stage.focus));
+            _ghost = new Sprite();
+            _ghost.mouseEnabled = false;
+            _ghost.mouseChildren = false;
+            _ghost.alpha = 0.75;
+            var title:String = _pressHeader && _pressHeader.title ? _pressHeader.title : _pressId;
+            var field:TextField = new TextField();
+            field.autoSize = TextFieldAutoSize.LEFT;
+            field.defaultTextFormat = new TextFormat("Arial", 12, 0x111111, true);
+            field.text = title;
+            field.x = 8;
+            field.y = 2;
+            var gw:Number = Math.max(120, title.length * 8 + 24);
+            _ghost.graphics.beginFill(Theme.ACCENT, 1);
+            _ghost.graphics.drawRect(0, 0, gw, 22);
+            _ghost.graphics.endFill();
+            _ghost.addChild(field);
+            _indicator = new Sprite();
+            _indicator.mouseEnabled = false;
+            if (stage)
+            {
+                stage.addChild(_ghost);
+                stage.addChild(_indicator);
+            }
+            invalidateDisplayList();
+        }
+
+        private function dragVisual():DisplayObject
+        {
+            if (_dragPanelId == DockLayoutModel.LOG)
+                return _logBody;
+            return _panels[_dragPanelId] as DisplayObject;
+        }
+
+        private function moveGhost(stageX:Number, stageY:Number):void
+        {
+            if (!_ghost || !stage)
+                return;
+            var limit:Rectangle = windowBounds();
+            var x:Number = stageX + 8;
+            var y:Number = stageY + 8;
+            if (x < limit.x)
+                x = limit.x;
+            if (y < limit.y)
+                y = limit.y;
+            if (x + _ghost.width > limit.right)
+                x = limit.right - _ghost.width;
+            if (y + _ghost.height > limit.bottom)
+                y = limit.bottom - _ghost.height;
+            _ghost.x = x;
+            _ghost.y = y;
+        }
+
+        private function windowBounds():Rectangle
+        {
+            var app:UIComponent = parentApplication as UIComponent;
+            if (app && app.stage)
+            {
+                var origin:Point = app.localToGlobal(new Point(0, 0));
+                var w:Number = app.width;
+                var h:Number = app.height;
+                if (isNaN(w) || w < 1)
+                    w = stage.stageWidth;
+                if (isNaN(h) || h < 1)
+                    h = stage.stageHeight;
+                return new Rectangle(origin.x, origin.y, w, h);
+            }
+            return new Rectangle(0, 0, stage.stageWidth, stage.stageHeight);
+        }
+
+        private function showIndicator(stageX:Number, stageY:Number):void
+        {
+            if (!_indicator)
+                return;
+            var zone:DockDropZone = zoneAt(stageX, stageY);
+            _indicator.graphics.clear();
+            if (!zone)
+                return;
+            if (zone.empty)
+            {
+                _indicator.graphics.lineStyle(2, Theme.ACCENT, 1);
+                _indicator.graphics.drawRect(zone.bounds.x, zone.bounds.y, zone.bounds.width, zone.bounds.height);
+            }
+            else
+            {
+                _indicator.graphics.beginFill(Theme.ACCENT, 1);
+                _indicator.graphics.drawRect(zone.line.x, zone.line.y, zone.line.width, 2);
+                _indicator.graphics.endFill();
+            }
+        }
+
+        private function zoneAt(stageX:Number, stageY:Number):DockDropZone
+        {
+            var point:Point = new Point(stageX, stageY);
+            var i:int;
+            var footerHit:DockDropZone = null;
+            if (_host)
+                footerHit = _host.footerZoneAt(point, activeModel());
+            for (i = 0; i < _zones.length; i++)
+            {
+                if (_zones[i].bounds.containsPoint(point))
+                    return _zones[i];
+            }
+            return footerHit;
+        }
+
+        private function panelUp(event:MouseEvent):void
+        {
+            var started:Boolean = _dragPanelId.length > 0;
+            var zone:DockDropZone = started ? zoneAt(event.stageX, event.stageY) : null;
+            endPanelTracking();
+            if (!started)
+                return;
+            if (!zone)
+            {
+                dispatchEvent(new Event("panelDragCancelled", true));
+                finishPanelDrag(false);
+                return;
+            }
+            dropOn(zone);
+        }
+
+        private function panelKey(event:KeyboardEvent):void
+        {
+            if (event.keyCode != Keyboard.ESCAPE)
+                return;
+            var started:Boolean = _dragPanelId.length > 0;
+            endPanelTracking();
+            if (started)
+            {
+                dispatchEvent(new Event("panelDragCancelled", true));
+                finishPanelDrag(false);
+            }
+        }
+
+        private function dropOn(zone:DockDropZone):void
+        {
+            var model:DockLayoutModel = activeModel();
+            var id:String = _dragPanelId;
+            var fromColumn:int = model.columnOf(id);
+            var fromIndex:int = fromColumn >= 0 ? model.indexInColumn(id) : model.footerIndex(id);
+            var before:int = model.visibleColumnCount();
+            var moved:Boolean = false;
+            try
+            {
+                moved = model.place(id, zone.column, zone.index);
+            }
+            catch (error:Error)
+            {
+                DockFaults.once("panel-drop", error);
+            }
+            finishPanelDrag(before != model.visibleColumnCount());
+            if (!moved)
+                return;
+            var landed:DockMoveEvent = new DockMoveEvent(id, fromColumn, fromIndex, zone.column, zone.index);
+            dispatchEvent(landed);
+            dispatchEvent(new Event(Event.CHANGE, true));
+            var panel:DisplayObject = id == DockLayoutModel.LOG ? _logBody : _panels[id] as DisplayObject;
+            callLater(afterDrop, [panel, _focusWasInside]);
+        }
+
+        private function finishPanelDrag(allowMetrics:Boolean):void
+        {
+            _dragPanelId = "";
+            _showDropZones = false;
+            clearOverlay();
+            invalidateProperties();
+            invalidateDisplayList();
+            if (allowMetrics)
+            {
+                setSuppress(false);
+                return;
+            }
+            callLater(releaseMetricsLater);
+        }
+
+        private function releaseMetricsLater():void
+        {
+            if (!stage)
+                return;
+            invalidateDisplayList();
+            callLater(releaseMetricsNow);
+        }
+
+        private function releaseMetricsNow():void
+        {
+            if (!stage)
+                return;
+            setSuppress(false);
+        }
+
+        private function afterDrop(panel:DisplayObject, restore:Boolean):void
+        {
+            if (!stage)
+                return;
+            invalidateDisplayList();
+            if (!restore || !(panel is DisplayObjectContainer))
+                return;
+            var list:UIComponent = findList(DisplayObjectContainer(panel));
+            if (list)
+                list.setFocus();
+        }
+
+        private function findList(root:DisplayObjectContainer):UIComponent
+        {
+            var n:int = root.numChildren;
+            for (var i:int = 0; i < n; i++)
+            {
+                var child:DisplayObject = root.getChildAt(i);
+                var qname:String = child ? getQualifiedClassName(child) : "";
+                if (child is UIComponent && (qname.indexOf("ThingList") >= 0 || qname.indexOf("SpriteList") >= 0))
+                    return UIComponent(child);
+                if (child is DisplayObjectContainer)
+                {
+                    var nested:UIComponent = findList(DisplayObjectContainer(child));
+                    if (nested)
+                        return nested;
+                }
+            }
+            return null;
+        }
+
+        private function endPanelTracking():void
+        {
+            _pressId = "";
+            _pressHeader = null;
+            if (stage)
+            {
+                stage.removeEventListener(MouseEvent.MOUSE_MOVE, panelMove);
+                stage.removeEventListener(MouseEvent.MOUSE_UP, panelUp);
+                stage.removeEventListener(KeyboardEvent.KEY_DOWN, panelKey);
+            }
+        }
+
+        private function clearOverlay():void
+        {
+            if (_ghost && _ghost.parent)
+                _ghost.parent.removeChild(_ghost);
+            if (_indicator && _indicator.parent)
+                _indicator.parent.removeChild(_indicator);
+            _ghost = null;
+            _indicator = null;
         }
     }
 }
