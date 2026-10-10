@@ -59,6 +59,7 @@ THE SOFTWARE.
             import com.mignari.workers.WorkerCommand;
             import com.mignari.workers.WorkerCommunicator;
             
+            import flash.display.NativeWindow;
             import flash.display.Bitmap;
             import flash.display.BitmapData;
             import flash.display.Loader;
@@ -190,6 +191,7 @@ THE SOFTWARE.
             import ob.components.CreateAssetsWindow;
             import ob.components.DualModeViewUI;
             import ob.components.ErrorWindow;
+            import ob.components.FileInfoWindow;
             import ob.components.MigrateConfirmWindow;
             import ob.components.OpenAssetsWindow;
             import ob.components.ImportSelectionWindow;
@@ -329,7 +331,7 @@ THE SOFTWARE.
             private var _showPreviewPanel:Boolean = true;
             private var _showThingsPanel:Boolean = true;
             private var _showSpritesPanel:Boolean = true;
-            private var _showInfoPanel:Boolean = true;
+            private var _fileInfoWindow:FileInfoWindow;
             private var _showEditorPanel:Boolean = true;
             private var _dockModel:DockLayoutModel;
             private var _dockJsonWarned:Boolean = false;
@@ -554,20 +556,6 @@ THE SOFTWARE.
                 if (_showSpritesPanel != value)
                 {
                     _showSpritesPanel = value;
-                    _showPanelChanged = true;
-                    invalidateProperties();
-                }
-            }
-
-            public function get showInfoPanel():Boolean
-            {
-                return _showInfoPanel;
-            }
-            public function set showInfoPanel(value:Boolean):void
-            {
-                if (_showInfoPanel != value)
-                {
-                    _showInfoPanel = value;
                     _showPanelChanged = true;
                     invalidateProperties();
                 }
@@ -2082,7 +2070,8 @@ THE SOFTWARE.
                 editThing(null);
                 if (thingPreview)
                     thingPreview.clear();
-                infoPanel.clear();
+                if (fileInfoIsOpen())
+                    _fileInfoWindow.clear();
                 refreshLibraryTree();
                 thingStepper.value = 0;
                 _logs.removeAll();
@@ -2177,11 +2166,6 @@ THE SOFTWARE.
             
                 if (_showPanelChanged)
                 {
-                    if (infoBlock)
-                    {
-                        infoBlock.visible = _showInfoPanel;
-                        infoBlock.includeInLayout = _showInfoPanel;
-                    }
                     if (previewBlock)
                     {
                         previewBlock.visible = _showPreviewPanel;
@@ -2198,7 +2182,6 @@ THE SOFTWARE.
                     }
                     if (_dockModel)
                     {
-                        _dockModel.setHidden(DockLayoutModel.INFO, !_showInfoPanel);
                         _dockModel.setHidden(DockLayoutModel.PREVIEW, !_showPreviewPanel);
                         _dockModel.setHidden(DockLayoutModel.OBJECTS, !_showThingsPanel);
                         _dockModel.setHidden(DockLayoutModel.EDITOR, !_showEditorPanel);
@@ -2255,7 +2238,6 @@ THE SOFTWARE.
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
                 showSpritesPanel = _settings.showSpritesPanel;
-                showInfoPanel = _settings.showInfoPanel;
                 showEditorPanel = _settings.showEditorPanel;
                 thingStepper.amount = _settings.objectsListAmount;
                 spriteStepper.amount = _settings.spritesListAmount;
@@ -2472,7 +2454,7 @@ THE SOFTWARE.
                 foundThingsList.pokeMythDatEnabled = pokeMyth;
 
                 refreshLibraryTree();
-                infoPanel.setFilesInfo(info);
+                syncFileInfo();
                 thingTypeEditor.filesInfo = info;
 
                 if (_dualMode && dualModeView)
@@ -2934,6 +2916,49 @@ THE SOFTWARE.
                 }
             }
             
+            private function fileInfoIsOpen():Boolean
+            {
+                if (!_fileInfoWindow)
+                    return false;
+                var native:NativeWindow = _fileInfoWindow.nativeWindow;
+                return native != null && !native.closed;
+            }
+
+            private function syncFileInfo():void
+            {
+                if (!fileInfoIsOpen())
+                    return;
+                if (_clientInfo)
+                    _fileInfoWindow.setFilesInfo(_clientInfo);
+                else
+                    _fileInfoWindow.clear();
+                _fileInfoWindow.setSelectedThing(_thingData);
+            }
+
+            private function openFileInfoWindow():void
+            {
+                if (fileInfoIsOpen())
+                {
+                    syncFileInfo();
+                    if (_fileInfoWindow.nativeWindow)
+                        _fileInfoWindow.nativeWindow.orderToFront();
+                    _fileInfoWindow.activate();
+                    return;
+                }
+                _fileInfoWindow = new FileInfoWindow();
+                _fileInfoWindow.addEventListener(Event.CLOSE, fileInfoWindowClosed);
+                _fileInfoWindow.open();
+                WindowUtil.centralizeWindowOnScreen(_fileInfoWindow);
+                syncFileInfo();
+            }
+
+            private function fileInfoWindowClosed(event:Event):void
+            {
+                if (_fileInfoWindow)
+                    _fileInfoWindow.removeEventListener(Event.CLOSE, fileInfoWindowClosed);
+                _fileInfoWindow = null;
+            }
+
             private function openVersionsWindow():void
             {
                 var window:ClientVersionsWindow = new ClientVersionsWindow();
@@ -3067,8 +3092,7 @@ THE SOFTWARE.
                     if (!thingData || thingData.category != ThingCategory.ITEM)
                         return;
                     _thingData = thingData;
-                    if (infoPanel)
-                        infoPanel.setSelectedThing(thingData);
+                    syncFileInfo();
                     if (thingPreview)
                         thingPreview.applyThingData(thingData);
                     updatePreviewGroupLabel(thingData);
@@ -3077,8 +3101,7 @@ THE SOFTWARE.
 
                 _thingData = thingData;
 
-                if (infoPanel)
-                    infoPanel.setSelectedThing(thingData);
+                syncFileInfo();
                 if (thingPreview)
                     thingPreview.applyThingData(thingData);
                 updatePreviewGroupLabel(thingData);
@@ -3125,7 +3148,6 @@ THE SOFTWARE.
                 var model:DockLayoutModel = parsed ? parsed : DockLayoutModel.createDefault();
                 if (!parsed && _settings && !reset)
                 {
-                    model.setHidden(DockLayoutModel.INFO, !_settings.showInfoPanel);
                     model.setHidden(DockLayoutModel.PREVIEW, !_settings.showPreviewPanel);
                     model.setHidden(DockLayoutModel.OBJECTS, !_settings.showThingsPanel);
                     model.setHidden(DockLayoutModel.EDITOR, !_settings.showEditorPanel);
@@ -3133,25 +3155,18 @@ THE SOFTWARE.
                     model.setHidden(DockLayoutModel.LOG, !_settings.showLogPanel);
                 }
                 _dockModel = model;
-                _showInfoPanel = !model.isHidden(DockLayoutModel.INFO);
                 _showPreviewPanel = !model.isHidden(DockLayoutModel.PREVIEW);
                 _showThingsPanel = !model.isHidden(DockLayoutModel.OBJECTS);
                 _showEditorPanel = !model.isHidden(DockLayoutModel.EDITOR);
                 _showSpritesPanel = !model.isHidden(DockLayoutModel.SPRITES);
                 if (_settings)
                 {
-                    _settings.showInfoPanel = _showInfoPanel;
                     _settings.showPreviewPanel = _showPreviewPanel;
                     _settings.showThingsPanel = _showThingsPanel;
                     _settings.showEditorPanel = _showEditorPanel;
                     _settings.showSpritesPanel = _showSpritesPanel;
                     _settings.showLogPanel = !model.isHidden(DockLayoutModel.LOG);
                     _settings.dockLayoutJson = model.toJson();
-                }
-                if (infoBlock)
-                {
-                    infoBlock.visible = _showInfoPanel;
-                    infoBlock.includeInLayout = _showInfoPanel;
                 }
                 if (previewBlock)
                 {
@@ -3255,7 +3270,6 @@ THE SOFTWARE.
                 _settings.showPreviewPanel = showPreviewPanel;
                 _settings.showThingsPanel = showThingsPanel;
                 _settings.showSpritesPanel = showSpritesPanel;
-                _settings.showInfoPanel = showInfoPanel;
                 _settings.showEditorPanel = showEditorPanel;
                 _settings.showLogPanel = showLogPanel;
                 _settings.previewZoom = _previewZoom;
@@ -3344,7 +3358,10 @@ THE SOFTWARE.
                     _clientCounts = "";
                     return;
                 }
-                _clientCounts = "Items " + _clientInfo.maxItemId +
+                var versionText:String = _clientInfo.clientVersionStr;
+                if (!versionText || versionText.length == 0)
+                    versionText = String(_clientInfo.clientVersion);
+                _clientCounts = versionText + "   Items " + _clientInfo.maxItemId +
                     "   Outfits " + _clientInfo.maxOutfitId +
                     "   Pokemon " + _clientInfo.maxPokemonId +
                     "   Effects " + _clientInfo.maxEffectId +
@@ -6606,8 +6623,8 @@ THE SOFTWARE.
                         toggleLogPanel();
                         break;
 
-                    case Menu.WINDOW_SHOW_INFO:
-                        showInfoPanel = !showInfoPanel;
+                    case Menu.WINDOW_FILE_INFO:
+                        openFileInfoWindow();
                         break;
 
                     case Menu.WINDOW_SHOW_PREVIEW:
@@ -7047,13 +7064,6 @@ THE SOFTWARE.
                     panelDragCancelled="dockDragCancelledHandler(event)"
                     metricsHold="holdGridMetrics(true)"
                     metricsRelease="holdGridMetrics(false)">
-
-            <dock:DockPanel panelId="info" width="100%" height="100%">
-                <s:VGroup id="infoBlock" width="100%" height="100%" gap="4">
-                    <ui:PanelHeader iconName="circle-info" title="Info" close="showInfoPanel = false"/>
-                    <otlib:FilesInfoPanel id="infoPanel" width="100%"/>
-                </s:VGroup>
-            </dock:DockPanel>
 
             <dock:DockPanel panelId="preview" width="100%" height="100%">
                 <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
@@ -7564,6 +7574,10 @@ THE SOFTWARE.
         <s:Label id="countsLabel" horizontalCenter="0" verticalCenter="0" text="{_clientCounts}" color="0x9A9AA2" fontSize="11"/>
         <s:HGroup right="8" verticalCenter="0" gap="8" verticalAlign="middle">
             <s:Label text="{Descriptor.getVersionNumber()}" color="0x9A9AA2" fontSize="11"/>
+            <s:Button id="fileInfoButton" width="22" height="22" styleName="faIcon" label="&#xF05A;"
+                fontWeight="normal"
+                toolTip="File info"
+                click="openFileInfoWindow()"/>
             <s:ToggleButton id="logToggleButton" width="22" height="22" styleName="faIcon" label="&#xF022;"
                 fontWeight="normal"
                 toolTip="Show or hide the log (Ctrl+L)" selected="{logPanel.expanded}"
