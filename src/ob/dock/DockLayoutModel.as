@@ -17,6 +17,9 @@ package ob.dock
         public static const EDITOR:String = "editor";
         public static const SPRITES:String = "sprites";
         public static const LOG:String = "log";
+        public static const REFERENCE:String = "reference";
+        public static const DESTINATION:String = "destination";
+        public static const DUAL_PROFILE:String = "dual";
 
         public var columns:Vector.<Number> = new Vector.<Number>(COLUMN_COUNT, true);
         public var stacks:Vector.<Vector.<String>> = new Vector.<Vector.<String>>(COLUMN_COUNT, true);
@@ -25,6 +28,7 @@ package ob.dock
         public var footerWeight:Number = 0.18;
 
         private var _hidden:Dictionary = new Dictionary();
+        private var _dual:Boolean = false;
 
         public function DockLayoutModel()
         {
@@ -58,7 +62,41 @@ package ob.dock
             return model;
         }
 
+        /** Two columns: Reference and Destination. Log stays in the footer. */
+        public static function createDual():DockLayoutModel
+        {
+            var model:DockLayoutModel = new DockLayoutModel();
+            model._dual = true;
+            model.columns[0] = 0.5;
+            model.columns[1] = 0.5;
+            model.columns[2] = 0;
+            model.columns[3] = 0;
+            model.stacks[0].push(REFERENCE);
+            model.weights[0].push(1);
+            model.stacks[1].push(DESTINATION);
+            model.weights[1].push(1);
+            model.footer.push(LOG);
+            model.footerWeight = 0.18;
+            model.normalize();
+            return model;
+        }
+
         public static function fromJson(text:String):DockLayoutModel
+        {
+            return parse(text, false);
+        }
+
+        public static function fromDualJson(text:String):DockLayoutModel
+        {
+            return parse(text, true);
+        }
+
+        public function get dual():Boolean
+        {
+            return _dual;
+        }
+
+        private static function parse(text:String, dual:Boolean):DockLayoutModel
         {
             if (!text || text.length == 0)
                 return null;
@@ -73,7 +111,13 @@ package ob.dock
             }
             if (!data)
                 return null;
+            var profile:String = data.profile ? String(data.profile) : "";
+            if (!dual && profile == DUAL_PROFILE)
+                return null;
+            if (dual && profile == PROFILE)
+                return null;
             var model:DockLayoutModel = new DockLayoutModel();
+            model._dual = dual;
             readNumbers(data.columns, model.columns, COLUMN_COUNT);
             var stackSource:Object = data.stacks;
             var weightSource:Object = data.weights;
@@ -86,7 +130,7 @@ package ob.dock
                     for (var k:int = 0; k < ids.length; k++)
                     {
                         var id:String = String(ids[k]);
-                        if (isKnown(id))
+                        if (model.isKnown(id))
                             model.stacks[c].push(id);
                     }
                 }
@@ -110,7 +154,7 @@ package ob.dock
                 for (var f:int = 0; f < foot.length; f++)
                 {
                     var fid:String = String(foot[f]);
-                    if (isKnown(fid))
+                    if (model.isKnown(fid))
                         model.footer.push(fid);
                 }
             }
@@ -121,7 +165,7 @@ package ob.dock
                 for (var h:int = 0; h < hidden.length; h++)
                 {
                     var hid:String = String(hidden[h]);
-                    if (isKnown(hid))
+                    if (model.isKnown(hid))
                         model._hidden[hid] = true;
                 }
             }
@@ -141,14 +185,14 @@ package ob.dock
                 weightOut.push(vectorToArray(weights[c]));
             }
             var hiddenOut:Array = [];
-            for each (var id:String in knownIds())
+            for each (var id:String in idList())
             {
                 if (_hidden[id])
                     hiddenOut.push(id);
             }
             var doc:Object = {
                 v: 1,
-                profile: PROFILE,
+                profile: _dual ? DUAL_PROFILE : PROFILE,
                 columns: vectorToArray(columns),
                 stacks: stackOut,
                 weights: weightOut,
@@ -302,6 +346,9 @@ package ob.dock
                     return 310;
                 case LOG:
                     return 200;
+                case REFERENCE:
+                case DESTINATION:
+                    return 280;
             }
             return 0;
         }
@@ -322,6 +369,9 @@ package ob.dock
                     return 160;
                 case LOG:
                     return 30;
+                case REFERENCE:
+                case DESTINATION:
+                    return 200;
             }
             return 0;
         }
@@ -376,7 +426,7 @@ package ob.dock
             for (c = 0; c < COLUMN_COUNT; c++)
                 stackText.push(stacks[c].join("+"));
             var hiddenText:Array = [];
-            for each (var id:String in knownIds())
+            for each (var id:String in idList())
             {
                 if (isHidden(id))
                     hiddenText.push(id);
@@ -436,8 +486,8 @@ package ob.dock
                 keptFooter.push(footer[i]);
             }
             footer = keptFooter;
-            var defaults:DockLayoutModel = createDefault();
-            var ids:Array = [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
+            var defaults:DockLayoutModel = _dual ? createDual() : createDefault();
+            var ids:Array = _dual ? [REFERENCE, DESTINATION, LOG] : [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
             for (i = 0; i < ids.length; i++)
             {
                 if (seen[ids[i]])
@@ -450,7 +500,7 @@ package ob.dock
                 var col:int = defaults.columnOf(ids[i]);
                 if (col < 0)
                     col = 0;
-                if (ids[i] == LIBRARY)
+                if (!_dual && ids[i] == LIBRARY)
                 {
                     stacks[col].splice(0, 0, LIBRARY);
                     weights[col].splice(0, 0, 0.45);
@@ -501,14 +551,18 @@ package ob.dock
             return n;
         }
 
-        private static function isKnown(id:String):Boolean
+        private function isKnown(id:String):Boolean
         {
+            if (_dual)
+                return id == REFERENCE || id == DESTINATION || id == LOG;
             return id == LIBRARY || id == PREVIEW || id == OBJECTS
                 || id == EDITOR || id == SPRITES || id == LOG;
         }
 
-        private static function knownIds():Array
+        private function idList():Array
         {
+            if (_dual)
+                return [REFERENCE, DESTINATION, LOG];
             return [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
         }
 

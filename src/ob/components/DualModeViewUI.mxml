@@ -2,6 +2,8 @@
 <ob:DualModeViewBase xmlns:fx="http://ns.adobe.com/mxml/2009"
     xmlns:s="library://ns.adobe.com/flex/spark"
     xmlns:ob="ob.components.*"
+    xmlns:dock="ob.dock.*"
+    xmlns:ui="ob.ui.*"
     width="100%" height="100%">
 
     <fx:Metadata>
@@ -20,7 +22,11 @@
             import otlib.things.ThingData;
             import otlib.utils.ClientInfo;
             import otlib.utils.ThingListItem;
+            import ob.dock.DockLayout;
+            import ob.dock.DockLayoutModel;
             import ob.settings.ObjectBuilderSettings;
+
+            public function get dock():DockLayout { return dualDock; }
 
             public function get refPane():AssetBrowserPane { return referencePane; }
             public function get destPane():AssetBrowserPane { return destinationPane; }
@@ -52,6 +58,22 @@
             private function bubbleThingList(event:ThingListEvent):void
             {
                 dispatchEvent(new ThingListEvent(event.type, event.groupId));
+            }
+
+            private function dualDockReady():void
+            {
+                dualDock.adoptPanels();
+                if (!dualDock.model || !dualDock.model.dual)
+                    dualDock.model = DockLayoutModel.createDual();
+            }
+
+            private function hideDockPanel(id:String):void
+            {
+                if (!dualDock || !dualDock.model)
+                    return;
+                dualDock.model.setHidden(id, true);
+                dualDock.invalidateDisplayList();
+                dispatchEvent(new Event("dockChanged"));
             }
 
             private function onHideEmptyChanged(event:Event):void
@@ -99,9 +121,19 @@
             color="0xAAAAAA"/>
     </s:HGroup>
 
-    <s:HGroup width="100%" height="100%" gap="6">
+    <dock:DockLayout id="dualDock" width="100%" height="100%"
+        creationComplete="dualDockReady()"
+        change="dispatchEvent(new Event('dockChanged'))"
+        panelMoved="dispatchEvent(event.clone())"
+        panelDragCancelled="dispatchEvent(new Event('panelDragCancelled'))"
+        metricsHold="dispatchEvent(new Event('metricsHold'))"
+        metricsRelease="dispatchEvent(new Event('metricsRelease'))">
+
+        <dock:DockPanel panelId="reference" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="folder" title="Reference" close="hideDockPanel('reference')"/>
         <ob:AssetBrowserPane id="referencePane"
-            width="50%" height="100%"
+            width="100%" height="100%"
             sideLabel="@Resource(key='referenceFile', bundle='strings')"
             referenceMode="true"
             categoryChanged="bubble('refCategoryChanged')"
@@ -114,9 +146,14 @@
             clearMigrated="bubble('clearMigrated')"
             hideEmptyChanged="onHideEmptyChanged(event)"
             subCategoryChanged="bubble('refSubCategoryChanged')"/>
+            </s:VGroup>
+        </dock:DockPanel>
 
+        <dock:DockPanel panelId="destination" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="cubes" title="Destination" close="hideDockPanel('destination')"/>
         <ob:AssetBrowserPane id="destinationPane"
-            width="50%" height="100%"
+            width="100%" height="100%"
             sideLabel="@Resource(key='destinationFile', bundle='strings')"
             referenceMode="false"
             categoryChanged="bubble('destCategoryChanged')"
@@ -146,5 +183,7 @@
             moveToSubcategory="bubbleThingList(event)"
             swapWithId="bubbleThingList(event)"
             undoSwapWithId="bubbleThingList(event)"/>
-    </s:HGroup>
+            </s:VGroup>
+        </dock:DockPanel>
+    </dock:DockLayout>
 </ob:DualModeViewBase>

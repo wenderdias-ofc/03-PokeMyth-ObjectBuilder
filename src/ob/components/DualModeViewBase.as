@@ -61,6 +61,11 @@ package ob.components
     [Event(name="moveToSubcategory", type="otlib.events.ThingListEvent")]
     [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
     [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
+    [Event(name="dockChanged", type="flash.events.Event")]
+    [Event(name="metricsHold", type="flash.events.Event")]
+    [Event(name="metricsRelease", type="flash.events.Event")]
+    [Event(name="panelMoved", type="ob.dock.DockMoveEvent")]
+    [Event(name="panelDragCancelled", type="flash.events.Event")]
 
     public class DualModeViewBase extends Group
     {

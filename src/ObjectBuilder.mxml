@@ -335,6 +335,7 @@ THE SOFTWARE.
             private var _fileInfoWindow:FileInfoWindow;
             private var _showEditorPanel:Boolean = true;
             private var _dockModel:DockLayoutModel;
+            private var _dualDockModel:DockLayoutModel;
             private var _dockJsonWarned:Boolean = false;
             [Bindable]
             private var _statusText:String = "Ready";
@@ -1015,6 +1016,8 @@ THE SOFTWARE.
                     _refClientInfo = null;
                     refreshSubCategoryDropDown();
                 }
+                if (dockHost)
+                    dockHost.model = enabled && _dualDockModel ? _dualDockModel : _dockModel;
                 syncDockLogPark();
             }
 
@@ -2266,7 +2269,10 @@ THE SOFTWARE.
 
                 if (singleDock && _settings.largerWindowsFor4K)
                     singleDock.minScale = 1.5;
+                if (dualModeView && dualModeView.dock && _settings.largerWindowsFor4K)
+                    dualModeView.dock.minScale = 1.5;
                 applySavedDock(false);
+                applyDualDock(false);
                 showLibraryPanel = _settings.showLibraryPanel;
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
@@ -3255,8 +3261,80 @@ THE SOFTWARE.
 
             private function resetDockLayout():void
             {
+                if (_dualMode)
+                {
+                    applyDualDock(true);
+                    return;
+                }
                 applySavedDock(true);
                 mirrorDockWidths();
+            }
+
+            private function applyDualDock(reset:Boolean):void
+            {
+                var parsed:DockLayoutModel = null;
+                var raw:Object = null;
+                if (!reset && _settings && _settings.dualDockLayoutJson && _settings.dualDockLayoutJson.length > 0)
+                {
+                    try
+                    {
+                        raw = JSON.parse(_settings.dualDockLayoutJson);
+                    }
+                    catch (error:Error)
+                    {
+                        raw = null;
+                    }
+                    parsed = DockLayoutModel.fromDualJson(_settings.dualDockLayoutJson);
+                }
+                if (reset && _settings)
+                {
+                    _settings.dualReferenceView = 0;
+                    _settings.dualDestinationView = 0;
+                    _settings.dualReferenceTree = 0.35;
+                    _settings.dualDestinationTree = 0.35;
+                }
+                else if (raw && _settings)
+                {
+                    if (raw.refView != null)
+                        _settings.dualReferenceView = uint(raw.refView);
+                    if (raw.destView != null)
+                        _settings.dualDestinationView = uint(raw.destView);
+                    if (raw.refTree != null)
+                        _settings.dualReferenceTree = Number(raw.refTree);
+                    if (raw.destTree != null)
+                        _settings.dualDestinationTree = Number(raw.destTree);
+                }
+                var model:DockLayoutModel = parsed ? parsed : DockLayoutModel.createDual();
+                _dualDockModel = model;
+                if (_settings)
+                    _settings.dualDockLayoutJson = dualDockJson(model);
+                if (dualModeView && dualModeView.dock)
+                {
+                    dualModeView.dock.adoptPanels();
+                    dualModeView.dock.host = dockHost;
+                    dualModeView.dock.model = model;
+                }
+                if (_dualMode && dockHost)
+                    dockHost.model = model;
+                if (_logTarget)
+                    _logTarget.write("Dual dock layout applied: " + (reset ? "reset " : "") + model.summary());
+            }
+
+            private function dualDockJson(model:DockLayoutModel):String
+            {
+                var doc:Object = JSON.parse(model.toJson());
+                doc.refView = _settings ? _settings.dualReferenceView : 0;
+                doc.destView = _settings ? _settings.dualDestinationView : 0;
+                doc.refTree = _settings ? _settings.dualReferenceTree : 0.35;
+                doc.destTree = _settings ? _settings.dualDestinationTree : 0.35;
+                return JSON.stringify(doc);
+            }
+
+            private function dualDockChanged():void
+            {
+                if (!_dualDockModel || !_settings)
+                    return;
+                _settings.dualDockLayoutJson = dualDockJson(_dualDockModel);
             }
 
             private function dockChanged():void
@@ -7593,7 +7671,10 @@ THE SOFTWARE.
                         pasteAttributes="pasteAttributesHandler(event)"
                         moveToSubcategory="moveToSubcategoryHandler(event)"
                         swapWithId="swapWithIdHandler(event)"
-                        undoSwapWithId="undoSwapWithIdHandler(event)"/>
+                        undoSwapWithId="undoSwapWithIdHandler(event)"
+                        dockChanged="dualDockChanged()"
+                        panelMoved="dockPanelMovedHandler(event)"
+                        panelDragCancelled="dockDragCancelledHandler(event)"/>
                 </s:NavigatorContent>
 
                 </mx:ViewStack>
