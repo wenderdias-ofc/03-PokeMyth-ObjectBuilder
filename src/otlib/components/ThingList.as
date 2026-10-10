@@ -480,12 +480,9 @@ package otlib.components
 
         private function getGridAvailableWidth():Number
         {
-            var w:Number = 0;
-            if (this.dataGroup && this.dataGroup.width > 1)
+            var w:Number = unscaledWidth > 1 ? unscaledWidth : 0;
+            if (w < 1 && this.dataGroup && this.dataGroup.width > 1)
                 w = this.dataGroup.width;
-            else if (unscaledWidth > 1)
-                w = unscaledWidth;
-
             if (w > 16)
                 w -= SCROLLBAR_RESERVE;
             return Math.max(0, w);
@@ -493,11 +490,11 @@ package otlib.components
 
         private function getGridAvailableHeight():Number
         {
-            var h:Number = 0;
-            if (this.dataGroup && this.dataGroup.height > 1)
+            var h:Number = unscaledHeight > 1 ? unscaledHeight : 0;
+            if (h < 1 && this.dataGroup && this.dataGroup.height > 1)
                 h = this.dataGroup.height;
-            else if (unscaledHeight > 1)
-                h = unscaledHeight;
+            if (h > 16)
+                h -= SCROLLBAR_RESERVE;
             return Math.max(0, h);
         }
 

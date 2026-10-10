@@ -91,6 +91,7 @@ THE SOFTWARE.
             import spark.events.IndexChangeEvent;
             import spark.layouts.TileLayout;
             
+            import ob.theme.MxTextFontLink;
             import nail.commands.LogCommand;
             import nail.components.controls.Alert;
             import nail.core.nail_internal;
@@ -349,6 +350,7 @@ THE SOFTWARE.
             private var _category:String;
             private var _categoryChanged:Boolean;
             private var _objectViewer:ObjectViewer;
+            private var _mxTextFontLink:Array = MxTextFontLink.CLASSES;
             private var _slicer:Slicer;
             private var _clientInfo:ClientInfo;
             private var _version:Version;
