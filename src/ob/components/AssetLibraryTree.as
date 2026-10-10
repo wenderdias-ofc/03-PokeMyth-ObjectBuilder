@@ -11,6 +11,8 @@ import mx.core.ClassFactory;
 
 import spark.components.List;
 
+import nail.logging.Log;
+
 import ob.theme.Theme;
 import ob.skins.AssetLibraryTreeItemRenderer;
 import otlib.things.CategoryNode;
@@ -91,15 +93,20 @@ public class AssetLibraryTree extends List
                 _expanded[row.key] = !row.expanded;
                 rebuild(false);
             }
+            Log.info("Tree selection key=" + row.key + " dropped reason=group");
             return;
         }
-        if (row.key == _selectedKey)
+        var pick:String = row.key;
+        if (row.familyRoot)
+            pick = ThingCategory.resolveDatSection(row.key) || row.key;
+        if (pick == _selectedKey)
         {
+            Log.info("Tree selection key=" + pick + " dropped reason=same");
             rebuild(false);
             return;
         }
-        _selectedKey = row.key;
-        expandTo(row.key);
+        _selectedKey = pick;
+        expandTo(pick);
         rebuild(false);
         dispatchEvent(new Event("categoryPicked"));
     }
@@ -260,7 +267,8 @@ public class AssetLibraryTree extends List
         row.depth = depth;
         row.expandable = expandable;
         row.expanded = expanded;
-        row.selectable = node.isDatSection;
+        row.selectable = node.isDatSection || node.showInSidebar;
+        row.familyRoot = node.showInSidebar && !node.isDatSection;
         row.group = node.isGroup;
         row.iconName = iconFor(node, expanded);
         rows.push(row);

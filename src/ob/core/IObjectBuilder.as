@@ -46,6 +46,8 @@ package ob.core
         function get versionStorage():IVersionStorage;
         function get version():Version;
 
+        function get showLibraryPanel():Boolean;
+        function set showLibraryPanel(value:Boolean):void;
         function get showPreviewPanel():Boolean;
         function set showPreviewPanel(value:Boolean):void;
         function get showThingsPanel():Boolean;
