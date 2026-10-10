@@ -4592,24 +4592,6 @@ package
                 sendCommand(new HideProgressBarCommand(ProgressBarID.METADATA));
             sendClientInfo();
 
-            try
-            {
-                sendThingList(Vector.<uint>([ThingTypeStorage.MIN_ITEM_ID]), ThingCategory.ITEM);
-            }
-            catch (thingListError:Error)
-            {
-                Log.error("Failed to send thing list: " + thingListError.message, thingListError.getStackTrace());
-            }
-
-            try
-            {
-                sendThingData(ThingTypeStorage.MIN_ITEM_ID, ThingCategory.ITEM);
-            }
-            catch (thingDataError:Error)
-            {
-                Log.error("Failed to send thing data: " + thingDataError.message, thingDataError.getStackTrace());
-            }
-
             if (otbLoaded)
             {
                 try

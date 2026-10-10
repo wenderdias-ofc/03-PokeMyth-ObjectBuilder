@@ -336,6 +336,7 @@ THE SOFTWARE.
             private var _allowClose:Boolean;
             private var _syncingStepper:Boolean;
             private var _applyingCategoryUi:Boolean;
+            private var _categoryUiHold:int;
             private var _listWindowStart:int;
             private var _listWindowCount:int;
             private var _listReloadStopped:Boolean;
@@ -2016,6 +2017,7 @@ THE SOFTWARE.
                 if (thingPreview)
                     thingPreview.clear();
                 infoPanel.clear();
+                holdCategoryUi();
                 categoryDropDownList.selectedIndex = 0;
                 thingStepper.value = 0;
                 _logs.removeAll();
@@ -2382,6 +2384,7 @@ THE SOFTWARE.
                 _transparencyEnabled = info.transparency;
                 _clientChanged = info.changed;
                 _clientIsTemporary = info.isTemporary;
+                var becameLoaded:Boolean = info.loaded && !_clientLoaded;
                 _clientLoaded = info.loaded;
                 _otbLoaded = info.otbLoaded;
                 thingList.otbLoaded = _otbLoaded;
@@ -2402,16 +2405,23 @@ THE SOFTWARE.
                 if (info.loaded)
                     updateSubCategoryVisibility();
 
-                var minId:uint = getMinThingId();
-                var maxId:uint = getMaxThingId();
-                if (maxId < minId)
-                    maxId = minId;
-                thingStepper.minimum = minId;
-                thingStepper.maximum = maxId;
                 spriteStepper.minimum = info.minSpriteId;
                 spriteStepper.maximum = info.maxSpriteId;
 
-                refreshSubCategoryDropDown();
+                if (becameLoaded && !_dualLoadInProgress)
+                    applyInitialDatSelection();
+                else
+                {
+                    _syncingStepper = true;
+                    var minId:uint = getMinThingId();
+                    var maxId:uint = getMaxThingId();
+                    if (maxId < minId)
+                        maxId = minId;
+                    thingStepper.minimum = minId;
+                    thingStepper.maximum = maxId;
+                    _syncingStepper = false;
+                    refreshSubCategoryDropDown();
+                }
 
                 if (itemEditorPage)
                 {
@@ -3148,6 +3158,66 @@ THE SOFTWARE.
                 return "";
             }
             
+            /**
+             * Spark commits DropDownList CHANGE in validation, after the setter returns.
+             * Keep the programmatic-selection guard up through that pass.
+             */
+            private function holdCategoryUi():void
+            {
+                _applyingCategoryUi = true;
+                _categoryUiHold++;
+                var hold:int = _categoryUiHold;
+                callLater(releaseCategoryUiHold, [hold]);
+            }
+
+            private function releaseCategoryUiHold(hold:int):void
+            {
+                callLater(finishCategoryUiHold, [hold]);
+            }
+
+            private function finishCategoryUiHold(hold:int):void
+            {
+                if (hold == _categoryUiHold)
+                    _applyingCategoryUi = false;
+            }
+
+            /**
+             * Fresh DAT load: Items root, first subcategory row (item / Uncategorized),
+             * first page. Does not restore a previous leaf.
+             */
+            private function applyInitialDatSelection():void
+            {
+                holdCategoryUi();
+                _syncingStepper = true;
+                _category = ThingCategory.ITEM;
+                _categoryChanged = false;
+                _pendingEditId = 0;
+
+                refreshCategoryDropDown();
+                selectCategoryTab(ThingCategory.ITEM);
+
+                var minId:uint = getMinThingIdForCategory(ThingCategory.ITEM);
+                var maxId:uint = getCategoryMaxId(ThingCategory.ITEM);
+                if (maxId < minId)
+                    maxId = minId;
+                if (thingStepper)
+                {
+                    thingStepper.minimum = minId;
+                    thingStepper.maximum = maxId;
+                    thingStepper.value = minId;
+                }
+                _syncingStepper = false;
+
+                if (objectListGroupBox)
+                    objectListGroupBox.label = ThingCategory.breadcrumb(ThingCategory.ITEM);
+                updateSubCategoryVisibility();
+
+                if (_logTarget)
+                    _logTarget.write("Initial selection: category=item leaf=Uncategorized");
+
+                requestThingList(minId, ThingCategory.ITEM, false, true);
+            }
+
             private function onSetCategory(category:String):void
             {
                 if (clientLoaded)
@@ -3837,10 +3907,9 @@ THE SOFTWARE.
                 {
                     if (list[i] == sidebar)
                     {
-                        _applyingCategoryUi = true;
+                        holdCategoryUi();
                         if (categoryDropDownList.selectedIndex != int(i))
                             categoryDropDownList.selectedIndex = int(i);
-                        _applyingCategoryUi = false;
                         currentCategory = category;
                         refreshSubCategoryDropDown();
                         updateSubCategoryVisibility();
@@ -3865,6 +3934,7 @@ THE SOFTWARE.
                     labels.push(ThingCategory.sidebarLabel(list[i]));
 
                 var previous:int = categoryDropDownList.selectedIndex;
+                holdCategoryUi();
                 categoryDropDownList.dataProvider = new ArrayList(labels);
                 if (previous >= 0 && previous < labels.length)
                     categoryDropDownList.selectedIndex = previous;
@@ -3879,10 +3949,9 @@ THE SOFTWARE.
                 if (index < 0 || index >= list.length)
                     index = 0;
 
-                _applyingCategoryUi = true;
+                holdCategoryUi();
                 if (categoryDropDownList.selectedIndex != index)
                     categoryDropDownList.selectedIndex = index;
-                _applyingCategoryUi = false;
 
                 currentCategory = list[index];
             }
@@ -4865,10 +4934,21 @@ THE SOFTWARE.
                         break;
                     }
                 }
-                var matched:Boolean = items.length > 0 && String(items[idx].data) == want;
-                _applyingCategoryUi = true;
-                subCategoryDropDown.selectedIndex = matched ? idx : -1;
-                _applyingCategoryUi = false;
+                var matched:Boolean = items.length > 0 && items[idx].enabled && String(items[idx].data) == want;
+                if (!matched)
+                {
+                    idx = 0;
+                    for (var j:int = 0; j < items.length; j++)
+                    {
+                        if (items[j].enabled && items[j].data)
+                        {
+                            idx = j;
+                            break;
+                        }
+                    }
+                }
+                holdCategoryUi();
+                subCategoryDropDown.selectedIndex = items.length > 0 ? idx : -1;
                 _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
             }
 
