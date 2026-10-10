@@ -4975,6 +4975,8 @@ THE SOFTWARE.
                     return;
                 }
                 _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
+                if (String(item.data) == _category)
+                    return;
                 currentCategory = String(item.data);
                 if (!clientLoaded)
                     return;
