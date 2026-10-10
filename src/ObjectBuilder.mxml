@@ -2083,8 +2083,7 @@ THE SOFTWARE.
                 if (thingPreview)
                     thingPreview.clear();
                 infoPanel.clear();
-                holdCategoryUi();
-                categoryDropDownList.selectedIndex = 0;
+                refreshLibraryTree();
                 thingStepper.value = 0;
                 _logs.removeAll();
             }
@@ -2224,11 +2223,10 @@ THE SOFTWARE.
                     {
                         _category = ThingCategory.ITEM;
                         _categoryChanged = false;
-                        refreshSubCategoryDropDown();
+                        refreshLibraryTree();
                     }
                     else
                     {
-                        refreshSubCategoryDropDown();
                         onSetCategory(_category);
                         _categoryChanged = false;
                     }
@@ -2473,7 +2471,7 @@ THE SOFTWARE.
                 thingGridList.pokeMythDatEnabled = pokeMyth;
                 foundThingsList.pokeMythDatEnabled = pokeMyth;
 
-                refreshCategoryDropDown();
+                refreshLibraryTree();
                 infoPanel.setFilesInfo(info);
                 thingTypeEditor.filesInfo = info;
 
@@ -3437,8 +3435,7 @@ THE SOFTWARE.
                 _categoryChanged = false;
                 _pendingEditId = 0;
 
-                refreshCategoryDropDown();
-                selectCategoryTab(ThingCategory.ITEM);
+                refreshLibraryTree();
 
                 var minId:uint = getMinThingIdForCategory(ThingCategory.ITEM);
                 var maxId:uint = getCategoryMaxId(ThingCategory.ITEM);
@@ -3530,7 +3527,7 @@ THE SOFTWARE.
             {
                 if (clientLoaded)
                 {
-                    refreshCategoryDropDown();
+                    refreshLibraryTree();
                     selectCategoryTab(category);
 
                     var targetId:uint = _pendingEditId > 0 ? _pendingEditId : getMinThingId();
@@ -4199,77 +4196,37 @@ THE SOFTWARE.
                 else
                     sendCommand(new GetThingCommand(_pendingThingId, _pendingThingCategory));
             }
-            protected function categoryDropDownListChangeHandler(event:IndexChangeEvent):void
+            private function assetLibraryPickedHandler(event:Event):void
             {
-                if (_applyingCategoryUi)
+                if (!assetLibraryTree)
                     return;
-                // Dock reparent/validation commits CHANGE after the programmatic guard.
-                if (!_categoryUiFromUser)
+                if (_startupListPending || _applyingCategoryUi)
                 {
-                    holdCategoryUi();
-                    selectCategoryTab(_category);
+                    refreshLibraryTree();
                     return;
                 }
-                _categoryUiFromUser = false;
-                selectCategoryTabByIndex(event.newIndex);
+                var key:String = assetLibraryTree.selectedCategory;
+                if (!key || key == _category)
+                    return;
+                currentCategory = key;
             }
 
             private function selectCategoryTab(category:String):void
             {
-                refreshCategoryDropDown();
-                var sidebar:String = ThingCategory.sidebarRootFor(category);
-                var list:Vector.<String> = getCurrentCategoryList();
-                for (var i:uint = 0; i < list.length; i++)
-                {
-                    if (list[i] == sidebar)
-                    {
-                        holdCategoryUi();
-                        if (categoryDropDownList.selectedIndex != int(i))
-                            categoryDropDownList.selectedIndex = int(i);
-                        currentCategory = category;
-                        refreshSubCategoryDropDown();
-                        updateSubCategoryVisibility();
-                        return;
-                    }
-                }
+                if (!category)
+                    category = ThingCategory.ITEM;
+                if (assetLibraryTree)
+                    assetLibraryTree.showCategory(category);
+                currentCategory = category;
+                updateSubCategoryVisibility();
             }
 
-            private function getCurrentCategoryList():Vector.<String>
+            private function refreshLibraryTree():void
             {
-                return ThingCategory.getAuthoringSidebarCategories();
-            }
-
-            private function refreshCategoryDropDown():void
-            {
-                if (!categoryDropDownList)
+                if (!assetLibraryTree)
                     return;
-
-                var list:Vector.<String> = getCurrentCategoryList();
-                var labels:Array = [];
-                for (var i:uint = 0; i < list.length; i++)
-                    labels.push(ThingCategory.sidebarLabel(list[i]));
-
-                var previous:int = categoryDropDownList.selectedIndex;
-                holdCategoryUi();
-                categoryDropDownList.dataProvider = new ArrayList(labels);
-                if (previous >= 0 && previous < labels.length)
-                    categoryDropDownList.selectedIndex = previous;
-                else
-                    categoryDropDownList.selectedIndex = 0;
-            }
-
-            private function selectCategoryTabByIndex(index:int):void
-            {
-                refreshCategoryDropDown();
-                var list:Vector.<String> = getCurrentCategoryList();
-                if (index < 0 || index >= list.length)
-                    index = 0;
-
-                holdCategoryUi();
-                if (categoryDropDownList.selectedIndex != index)
-                    categoryDropDownList.selectedIndex = index;
-
-                currentCategory = list[index];
+                var query:String = catalogSearchInput ? catalogSearchInput.text : null;
+                assetLibraryTree.refresh(countOfSubCategory, _category ? _category : ThingCategory.ITEM, query);
             }
             
             protected function thingChangedHandler(event:ThingEditorEvent):void
@@ -5229,7 +5186,7 @@ THE SOFTWARE.
 
             private function catalogSearchChangeHandler(event:Event):void
             {
-                refreshSubCategoryDropDown();
+                refreshLibraryTree();
             }
 
             private function catalogSearchKeyHandler(event:KeyboardEvent):void
@@ -5275,117 +5232,11 @@ THE SOFTWARE.
 
             private function refreshSubCategoryDropDown():void
             {
-                if (!subCategoryDropDown)
-                    return;
-                var rootKey:String = ThingCategory.sidebarRootFor(currentCategory);
-                var query:String = catalogSearchInput ? catalogSearchInput.text : null;
-                var items:Array = ItemSubCategory.dropdownData(countOfSubCategory, rootKey, null, query);
-                subCategoryDropDown.dataProvider = new ArrayList(items);
-                subCategoryDropDown.maxHeight = ItemSubCategory.DROPDOWN_MAX_HEIGHT;
-                ItemSubCategory.applyOpenListHeight(subCategoryDropDown);
-                var want:String = currentCategory;
-                var idx:int = 0;
-                for (var i:int = 0; i < items.length; i++)
-                {
-                    if (items[i].enabled && String(items[i].data) == want)
-                    {
-                        idx = i;
-                        break;
-                    }
-                }
-                var matched:Boolean = items.length > 0 && items[idx].enabled && String(items[idx].data) == want;
-                if (!matched)
-                {
-                    idx = 0;
-                    for (var j:int = 0; j < items.length; j++)
-                    {
-                        if (items[j].enabled && items[j].data)
-                        {
-                            idx = j;
-                            break;
-                        }
-                    }
-                }
-                holdCategoryUi();
-                subCategoryDropDown.selectedIndex = items.length > 0 ? idx : -1;
-                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
+                refreshLibraryTree();
             }
 
             private function updateSubCategoryVisibility():void
             {
-                var show:Boolean = clientLoaded && ThingCategory.hasSubcategoryTree(currentCategory) && !_dualMode;
-                if (subCategoryRow)
-                {
-                    subCategoryRow.visible = show;
-                    subCategoryRow.includeInLayout = show;
-                }
-            }
-
-            private function subCategoryChangeHandler(event:Event):void
-            {
-                if (_startupListPending)
-                {
-                    restoreSubCategorySelection();
-                    return;
-                }
-                if (_applyingCategoryUi)
-                    return;
-                if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
-                    return;
-                var item:Object = subCategoryDropDown.selectedItem;
-                if (!item.enabled || !item.data)
-                {
-                    restoreSubCategorySelection();
-                    return;
-                }
-                if (String(item.data) == _category)
-                {
-                    _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
-                    return;
-                }
-                // Layout validation is not a user pick. Put the leaf combo back.
-                if (!_categoryUiFromUser)
-                {
-                    restoreSubCategorySelection();
-                    return;
-                }
-                _categoryUiFromUser = false;
-                _subCategoryDropIndex = subCategoryDropDown.selectedIndex;
-                currentCategory = String(item.data);
-                if (!clientLoaded)
-                    return;
-                var minId:uint = getMinThingId();
-                var maxId:uint = getMaxThingId();
-                if (maxId < minId)
-                    maxId = minId;
-                if (thingStepper)
-                {
-                    thingStepper.minimum = minId;
-                    thingStepper.maximum = maxId;
-                }
-                requestThingList(minId, currentCategory, false, true);
-            }
-
-            /** Point the leaf combo at _category without requesting a list. */
-            private function restoreSubCategorySelection():void
-            {
-                if (!subCategoryDropDown || !subCategoryDropDown.dataProvider)
-                    return;
-                var dp:Object = subCategoryDropDown.dataProvider;
-                var length:int = int(dp.length);
-                var idx:int = 0;
-                for (var i:int = 0; i < length; i++)
-                {
-                    var row:Object = dp.getItemAt(i);
-                    if (row && row.enabled && String(row.data) == _category)
-                    {
-                        idx = i;
-                        break;
-                    }
-                }
-                holdCategoryUi();
-                subCategoryDropDown.selectedIndex = idx;
-                _subCategoryDropIndex = idx;
             }
 
             private function moveToSubcategoryHandler(event:ThingListEvent):void
@@ -7208,18 +7059,6 @@ THE SOFTWARE.
                 <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
                 <s:HGroup width="100%"
                     height="22">
-                    <s:DropDownList id="categoryDropDownList"
-                        selectedIndex="0"
-                        width="100%" height="20"
-                        mouseDown="noteCategoryUserGesture()"
-                        keyDown="noteCategoryUserGesture()"
-                        open="noteCategoryUserGesture()"
-                        close="noteCategoryUserGestureClosed()"
-                        change="categoryDropDownListChangeHandler(event)">
-                        <s:dataProvider>
-                            <s:ArrayList/>
-                        </s:dataProvider>
-                    </s:DropDownList>
                     <s:ToggleButton id="showThingsPanelButton"
                         toolTip="Show or hide the objects list (F3)"
                         width="20" height="20"
@@ -7297,18 +7136,10 @@ THE SOFTWARE.
                             keyDown="catalogSearchKeyHandler(event)"/>
                     </s:HGroup>
 
-                    <s:HGroup id="subCategoryRow" width="100%" paddingLeft="5" paddingRight="5"
-                        verticalAlign="middle" gap="4" visible="false" includeInLayout="false">
-                        <s:DropDownList id="subCategoryDropDown"
-                            width="100%" height="22"
-                            maxHeight="520"
-                            labelField="label"
-                            mouseDown="noteCategoryUserGesture()"
-                            keyDown="noteCategoryUserGesture()"
-                            open="ItemSubCategory.applyOpenListHeight(subCategoryDropDown); noteCategoryUserGesture();"
-                            close="noteCategoryUserGestureClosed()"
-                            change="subCategoryChangeHandler(event)"/>
-                    </s:HGroup>
+                    <ob:AssetLibraryTree id="assetLibraryTree"
+                        width="100%" height="160" minWidth="1" minHeight="80"
+                        toolTip="Asset library"
+                        categoryPicked="assetLibraryPickedHandler(event)"/>
 
                     <!-- ViewStack switches between List/Grid/Found -->
                     <mx:ViewStack id="objectsViewStack" width="100%" height="100%" selectedIndex="0"
