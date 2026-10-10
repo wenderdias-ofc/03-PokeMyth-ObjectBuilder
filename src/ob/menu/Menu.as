@@ -284,6 +284,11 @@ package ob.menu
             addPanelItem(windowMenu, Resources.getString("sprites"), WINDOW_SHOW_SPRITES);
             addPanelItem(windowMenu, "Log", WINDOW_SHOW_LOG);
 
+            var windowResetLayout:MenuItem = new MenuItem();
+            windowResetLayout.label = "Reset Layout";
+            windowResetLayout.data = WINDOW_RESET_LAYOUT;
+            windowMenu.addMenuItem(windowResetLayout);
+
             var windowVersionsMenu:MenuItem = new MenuItem();
             windowVersionsMenu.label = Resources.getString("menu.versions");
             windowVersionsMenu.data = WINDOW_VERSIONS;
@@ -519,6 +524,7 @@ package ob.menu
         public static const WINDOW_SHOW_EDITOR:String = "windowShowEditor";
         public static const WINDOW_SHOW_SPRITES:String = "windowShowSprites";
         public static const WINDOW_SHOW_LOG:String = "windowShowLog";
+        public static const WINDOW_RESET_LAYOUT:String = "windowResetLayout";
         public static const WINDOW_VERSIONS:String = "windowVersions";
         public static const HELP_ABOUT:String = "helpAbout";
     }

@@ -1,0 +1,405 @@
+package ob.dock
+{
+    import flash.utils.Dictionary;
+
+    /**
+     * Single-mode dock document. Fractions and weights are normalized.
+     * fromJson never throws; a bad document returns null.
+     */
+    public class DockLayoutModel
+    {
+        public static const PROFILE:String = "single";
+        public static const COLUMN_COUNT:int = 4;
+
+        public static const INFO:String = "info";
+        public static const PREVIEW:String = "preview";
+        public static const OBJECTS:String = "objects";
+        public static const EDITOR:String = "editor";
+        public static const SPRITES:String = "sprites";
+        public static const LOG:String = "log";
+
+        public var columns:Vector.<Number> = new Vector.<Number>(COLUMN_COUNT, true);
+        public var stacks:Vector.<Vector.<String>> = new Vector.<Vector.<String>>(COLUMN_COUNT, true);
+        public var weights:Vector.<Vector.<Number>> = new Vector.<Vector.<Number>>(COLUMN_COUNT, true);
+        public var footer:Vector.<String> = new Vector.<String>();
+        public var footerWeight:Number = 0.18;
+
+        private var _hidden:Dictionary = new Dictionary();
+
+        public function DockLayoutModel()
+        {
+            var i:int;
+            for (i = 0; i < COLUMN_COUNT; i++)
+            {
+                columns[i] = 0.25;
+                stacks[i] = new Vector.<String>();
+                weights[i] = new Vector.<Number>();
+            }
+        }
+
+        public static function createDefault():DockLayoutModel
+        {
+            var model:DockLayoutModel = new DockLayoutModel();
+            model.columns[0] = 0.14;
+            model.columns[1] = 0.24;
+            model.columns[2] = 0.46;
+            model.columns[3] = 0.16;
+            model.stacks[0].push(INFO, PREVIEW);
+            model.weights[0].push(0.28, 0.72);
+            model.stacks[1].push(OBJECTS);
+            model.weights[1].push(1);
+            model.stacks[2].push(EDITOR);
+            model.weights[2].push(1);
+            model.stacks[3].push(SPRITES);
+            model.weights[3].push(1);
+            model.footer.push(LOG);
+            model.footerWeight = 0.18;
+            model.normalize();
+            return model;
+        }
+
+        public static function fromJson(text:String):DockLayoutModel
+        {
+            if (!text || text.length == 0)
+                return null;
+            var data:Object;
+            try
+            {
+                data = JSON.parse(text);
+            }
+            catch (error:Error)
+            {
+                return null;
+            }
+            if (!data)
+                return null;
+            var model:DockLayoutModel = new DockLayoutModel();
+            readNumbers(data.columns, model.columns, COLUMN_COUNT);
+            var stackSource:Object = data.stacks;
+            var weightSource:Object = data.weights;
+            var c:int;
+            for (c = 0; c < COLUMN_COUNT; c++)
+            {
+                var ids:Array = stackSource is Array ? stackSource[c] as Array : null;
+                if (ids)
+                {
+                    for (var k:int = 0; k < ids.length; k++)
+                    {
+                        var id:String = String(ids[k]);
+                        if (isKnown(id) && id != LOG)
+                            model.stacks[c].push(id);
+                    }
+                }
+                var wlist:Array = null;
+                if (weightSource)
+                {
+                    if (weightSource is Array)
+                        wlist = weightSource[c] as Array;
+                    else
+                        wlist = weightSource[String(c)] as Array;
+                }
+                if (wlist)
+                {
+                    for (var w:int = 0; w < wlist.length; w++)
+                        model.weights[c].push(numberOr(wlist[w], 0));
+                }
+            }
+            var foot:Array = data.footer as Array;
+            if (foot)
+            {
+                for (var f:int = 0; f < foot.length; f++)
+                {
+                    var fid:String = String(foot[f]);
+                    if (fid == LOG)
+                        model.footer.push(LOG);
+                }
+            }
+            model.footerWeight = numberOr(data.footerWeight, 0.18);
+            var hidden:Array = data.hidden as Array;
+            if (hidden)
+            {
+                for (var h:int = 0; h < hidden.length; h++)
+                {
+                    var hid:String = String(hidden[h]);
+                    if (isKnown(hid))
+                        model._hidden[hid] = true;
+                }
+            }
+            model.ensurePlaced();
+            model.normalize();
+            return model;
+        }
+
+        public function toJson():String
+        {
+            normalize();
+            var stackOut:Array = [];
+            var weightOut:Array = [];
+            for (var c:int = 0; c < COLUMN_COUNT; c++)
+            {
+                stackOut.push(vectorToArray(stacks[c]));
+                weightOut.push(vectorToArray(weights[c]));
+            }
+            var hiddenOut:Array = [];
+            for each (var id:String in knownIds())
+            {
+                if (_hidden[id])
+                    hiddenOut.push(id);
+            }
+            var doc:Object = {
+                v: 1,
+                profile: PROFILE,
+                columns: vectorToArray(columns),
+                stacks: stackOut,
+                weights: weightOut,
+                footer: vectorToArray(footer),
+                footerWeight: footerWeight,
+                hidden: hiddenOut
+            };
+            return JSON.stringify(doc);
+        }
+
+        public function isHidden(id:String):Boolean
+        {
+            return _hidden[id] == true;
+        }
+
+        public function setHidden(id:String, value:Boolean):void
+        {
+            if (!isKnown(id))
+                return;
+            if (value)
+                _hidden[id] = true;
+            else
+                delete _hidden[id];
+        }
+
+        public function columnOf(id:String):int
+        {
+            for (var c:int = 0; c < COLUMN_COUNT; c++)
+            {
+                if (stacks[c].indexOf(id) >= 0)
+                    return c;
+            }
+            return -1;
+        }
+
+        public static function minWidth(id:String):Number
+        {
+            switch (id)
+            {
+                case INFO:
+                case PREVIEW:
+                    return 165;
+                case OBJECTS:
+                case SPRITES:
+                    return 190;
+                case EDITOR:
+                    return 310;
+                case LOG:
+                    return 200;
+            }
+            return 0;
+        }
+
+        public static function minHeight(id:String):Number
+        {
+            switch (id)
+            {
+                case INFO:
+                    return 80;
+                case PREVIEW:
+                    return 180;
+                case OBJECTS:
+                    return 160;
+                case EDITOR:
+                    return 200;
+                case SPRITES:
+                    return 160;
+                case LOG:
+                    return 30;
+            }
+            return 0;
+        }
+
+        public function columnMinWidth(column:int, scale:Number = 1):Number
+        {
+            if (column < 0 || column >= COLUMN_COUNT)
+                return 0;
+            if (!columnHasVisible(column))
+                return 0;
+            var maxMin:Number = 0;
+            for (var i:int = 0; i < stacks[column].length; i++)
+            {
+                var id:String = stacks[column][i];
+                if (isHidden(id))
+                    continue;
+                var w:Number = minWidth(id) * scale;
+                if (w > maxMin)
+                    maxMin = w;
+            }
+            return maxMin;
+        }
+
+        public function columnHasVisible(column:int):Boolean
+        {
+            if (column < 0 || column >= COLUMN_COUNT)
+                return false;
+            for (var i:int = 0; i < stacks[column].length; i++)
+            {
+                if (!isHidden(stacks[column][i]))
+                    return true;
+            }
+            return false;
+        }
+
+        public function footerVisible():Boolean
+        {
+            for (var i:int = 0; i < footer.length; i++)
+            {
+                if (!isHidden(footer[i]))
+                    return true;
+            }
+            return false;
+        }
+
+        public function summary():String
+        {
+            var cols:Array = [];
+            for (var c:int = 0; c < COLUMN_COUNT; c++)
+                cols.push(round3(columns[c]));
+            var stackText:Array = [];
+            for (c = 0; c < COLUMN_COUNT; c++)
+                stackText.push(stacks[c].join("+"));
+            var hiddenText:Array = [];
+            for each (var id:String in knownIds())
+            {
+                if (isHidden(id))
+                    hiddenText.push(id);
+            }
+            return "columns=" + cols.join(",")
+                + " stacks=" + stackText.join("|")
+                + " footer=" + footer.join("+")
+                + " footerWeight=" + round3(footerWeight)
+                + " hidden=" + hiddenText.join(",");
+        }
+
+        public function normalize():void
+        {
+            normalizeFractions(columns);
+            var c:int;
+            for (c = 0; c < COLUMN_COUNT; c++)
+            {
+                while (weights[c].length < stacks[c].length)
+                    weights[c].push(1);
+                if (weights[c].length > stacks[c].length)
+                    weights[c].length = stacks[c].length;
+                normalizeFractions(weights[c]);
+            }
+            if (footerWeight < 0.05)
+                footerWeight = 0.05;
+            if (footerWeight > 0.6)
+                footerWeight = 0.6;
+        }
+
+        private function ensurePlaced():void
+        {
+            var seen:Dictionary = new Dictionary();
+            var c:int;
+            var i:int;
+            for (c = 0; c < COLUMN_COUNT; c++)
+            {
+                var kept:Vector.<String> = new Vector.<String>();
+                var keptW:Vector.<Number> = new Vector.<Number>();
+                for (i = 0; i < stacks[c].length; i++)
+                {
+                    var id:String = stacks[c][i];
+                    if (seen[id] || id == LOG)
+                        continue;
+                    seen[id] = true;
+                    kept.push(id);
+                    keptW.push(i < weights[c].length ? weights[c][i] : 1);
+                }
+                stacks[c] = kept;
+                weights[c] = keptW;
+            }
+            var defaults:DockLayoutModel = createDefault();
+            var ids:Array = [INFO, PREVIEW, OBJECTS, EDITOR, SPRITES];
+            for (i = 0; i < ids.length; i++)
+            {
+                if (seen[ids[i]])
+                    continue;
+                var col:int = defaults.columnOf(ids[i]);
+                if (col < 0)
+                    col = 0;
+                stacks[col].push(ids[i]);
+                weights[col].push(1);
+            }
+            if (footer.length == 0)
+                footer.push(LOG);
+        }
+
+        private static function normalizeFractions(values:Vector.<Number>):void
+        {
+            if (!values || values.length == 0)
+                return;
+            var sum:Number = 0;
+            var i:int;
+            for (i = 0; i < values.length; i++)
+            {
+                if (isNaN(values[i]) || values[i] < 0)
+                    values[i] = 0;
+                sum += values[i];
+            }
+            if (sum <= 0)
+            {
+                var even:Number = 1 / values.length;
+                for (i = 0; i < values.length; i++)
+                    values[i] = even;
+                return;
+            }
+            for (i = 0; i < values.length; i++)
+                values[i] = values[i] / sum;
+        }
+
+        private static function readNumbers(source:Object, dest:Vector.<Number>, count:int):void
+        {
+            var list:Array = source as Array;
+            for (var i:int = 0; i < count; i++)
+                dest[i] = (list && i < list.length) ? numberOr(list[i], 0) : 0;
+        }
+
+        private static function numberOr(value:Object, fallback:Number):Number
+        {
+            var n:Number = Number(value);
+            if (isNaN(n))
+                return fallback;
+            return n;
+        }
+
+        private static function isKnown(id:String):Boolean
+        {
+            return id == INFO || id == PREVIEW || id == OBJECTS
+                || id == EDITOR || id == SPRITES || id == LOG;
+        }
+
+        private static function knownIds():Array
+        {
+            return [INFO, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
+        }
+
+        private static function vectorToArray(values:Object):Array
+        {
+            var out:Array = [];
+            var n:int = values.length;
+            for (var i:int = 0; i < n; i++)
+                out.push(values[i]);
+            return out;
+        }
+
+        private static function round3(n:Number):Number
+        {
+            return Math.round(n * 1000) / 1000;
+        }
+    }
+}
