@@ -30,6 +30,7 @@ THE SOFTWARE.
     xmlns:menu="ob.menu.*"
     xmlns:shell="ob.shell.*"
     xmlns:ui="ob.ui.*"
+    xmlns:dock="ob.dock.*"
     xmlns:mg="library://ns.mignari.com/mg"
     implements="ob.core.IObjectBuilder"
     minWidth="1200"
@@ -196,6 +197,7 @@ THE SOFTWARE.
             import ob.components.PreferencesWindow;
             import ob.components.SplashScreen;
             import ob.components.SpritesOptimizerWindow;
+            import ob.dock.DockLayoutModel;
             import ob.settings.ObjectBuilderSettings;
             import otlib.utils.OtlibUtils;
             import otlib.utils.OutfitData;
@@ -327,6 +329,8 @@ THE SOFTWARE.
             private var _showSpritesPanel:Boolean = true;
             private var _showInfoPanel:Boolean = true;
             private var _showEditorPanel:Boolean = true;
+            private var _dockModel:DockLayoutModel;
+            private var _dockJsonWarned:Boolean = false;
             [Bindable]
             private var _statusText:String = "Ready";
             [Bindable]
@@ -582,6 +586,10 @@ THE SOFTWARE.
             {
                 if (logPanel && logPanel.expanded != value)
                     logPanel.expanded = value;
+                if (_dockModel)
+                    _dockModel.setHidden(DockLayoutModel.LOG, !value);
+                if (dockHost)
+                    dockHost.invalidateDisplayList();
             }
 
             public function get dualMode():Boolean
@@ -2112,9 +2120,6 @@ THE SOFTWARE.
             
                 if (_showPanelChanged)
                 {
-                    var showColumn:Boolean = _showPreviewPanel || _showInfoPanel;
-                    previewPanel.visible = showColumn;
-                    previewPanel.includeInLayout = showColumn;
                     if (infoBlock)
                     {
                         infoBlock.visible = _showInfoPanel;
@@ -2134,8 +2139,21 @@ THE SOFTWARE.
                         editorPanel.visible = _showEditorPanel;
                         editorPanel.includeInLayout = _showEditorPanel;
                     }
+                    if (_dockModel)
+                    {
+                        _dockModel.setHidden(DockLayoutModel.INFO, !_showInfoPanel);
+                        _dockModel.setHidden(DockLayoutModel.PREVIEW, !_showPreviewPanel);
+                        _dockModel.setHidden(DockLayoutModel.OBJECTS, !_showThingsPanel);
+                        _dockModel.setHidden(DockLayoutModel.EDITOR, !_showEditorPanel);
+                        _dockModel.setHidden(DockLayoutModel.SPRITES, !_showSpritesPanel);
+                    }
+                    if (singleDock)
+                        singleDock.invalidateDisplayList();
+                    if (dockHost)
+                        dockHost.invalidateDisplayList();
                     showThingsPanelButton.selected = _showThingsPanel;
                     _showPanelChanged = false;
+                    updateDockMinWidth();
                 }
             
                     if (_categoryChanged)
@@ -2162,22 +2180,9 @@ THE SOFTWARE.
                 else if (_settings.maximized)
                     maximize();
 
-                previewPanel.width = Math.max(previewPanel.minWidth, _settings.previewContainerWidth);
-                thingsPanel.width = Math.max(thingsPanel.minWidth, _settings.thingListContainerWidth);
-                spritesPanel.width = Math.max(spritesPanel.minWidth, _settings.spritesContainerWidth);
-
-                if (_settings.largerWindowsFor4K)
-                {
-                    var scaleFactor:Number = 1.5;
-                    if (previewPanel.width == previewPanel.minWidth)
-                        previewPanel.width = Math.round(previewPanel.minWidth * scaleFactor);
-                    if (thingsPanel.width == thingsPanel.minWidth)
-                        thingsPanel.width = Math.round(thingsPanel.minWidth * scaleFactor);
-                    if (spritesPanel.width == spritesPanel.minWidth)
-                        spritesPanel.width = Math.round(spritesPanel.minWidth * scaleFactor);
-                    thingsPanel.maxWidth = Math.round(thingsPanel.maxWidth * scaleFactor);
-                    spritesPanel.maxWidth = Math.round(spritesPanel.maxWidth * scaleFactor);
-                }
+                if (singleDock && _settings.largerWindowsFor4K)
+                    singleDock.minScale = 1.5;
+                applySavedDock(false);
                 showPreviewPanel = _settings.showPreviewPanel;
                 showThingsPanel = _settings.showThingsPanel;
                 showSpritesPanel = _settings.showSpritesPanel;
@@ -3010,16 +3015,146 @@ THE SOFTWARE.
                     requestThingList(id, thingData.category);
             }
             
+            private function applySavedDock(reset:Boolean):void
+            {
+                var parsed:DockLayoutModel = null;
+                var corrupt:Boolean = false;
+                if (!reset && _settings && _settings.dockLayoutJson && _settings.dockLayoutJson.length > 0)
+                {
+                    parsed = DockLayoutModel.fromJson(_settings.dockLayoutJson);
+                    corrupt = (parsed == null);
+                }
+                var model:DockLayoutModel = parsed ? parsed : DockLayoutModel.createDefault();
+                if (!parsed && _settings && !reset)
+                {
+                    model.setHidden(DockLayoutModel.INFO, !_settings.showInfoPanel);
+                    model.setHidden(DockLayoutModel.PREVIEW, !_settings.showPreviewPanel);
+                    model.setHidden(DockLayoutModel.OBJECTS, !_settings.showThingsPanel);
+                    model.setHidden(DockLayoutModel.EDITOR, !_settings.showEditorPanel);
+                    model.setHidden(DockLayoutModel.SPRITES, !_settings.showSpritesPanel);
+                    model.setHidden(DockLayoutModel.LOG, !_settings.showLogPanel);
+                }
+                _dockModel = model;
+                _showInfoPanel = !model.isHidden(DockLayoutModel.INFO);
+                _showPreviewPanel = !model.isHidden(DockLayoutModel.PREVIEW);
+                _showThingsPanel = !model.isHidden(DockLayoutModel.OBJECTS);
+                _showEditorPanel = !model.isHidden(DockLayoutModel.EDITOR);
+                _showSpritesPanel = !model.isHidden(DockLayoutModel.SPRITES);
+                if (_settings)
+                {
+                    _settings.showInfoPanel = _showInfoPanel;
+                    _settings.showPreviewPanel = _showPreviewPanel;
+                    _settings.showThingsPanel = _showThingsPanel;
+                    _settings.showEditorPanel = _showEditorPanel;
+                    _settings.showSpritesPanel = _showSpritesPanel;
+                    _settings.showLogPanel = !model.isHidden(DockLayoutModel.LOG);
+                    _settings.dockLayoutJson = model.toJson();
+                }
+                if (infoBlock)
+                {
+                    infoBlock.visible = _showInfoPanel;
+                    infoBlock.includeInLayout = _showInfoPanel;
+                }
+                if (previewBlock)
+                {
+                    previewBlock.visible = _showPreviewPanel;
+                    previewBlock.includeInLayout = _showPreviewPanel;
+                }
+                if (thingsPanel)
+                {
+                    thingsPanel.visible = _showThingsPanel;
+                    thingsPanel.includeInLayout = _showThingsPanel;
+                }
+                if (editorPanel)
+                {
+                    editorPanel.visible = _showEditorPanel;
+                    editorPanel.includeInLayout = _showEditorPanel;
+                }
+                if (spritesPanel)
+                {
+                    spritesPanel.visible = _showSpritesPanel;
+                    spritesPanel.includeInLayout = _showSpritesPanel;
+                }
+                if (logPanel)
+                    logPanel.expanded = !model.isHidden(DockLayoutModel.LOG);
+                if (showThingsPanelButton)
+                    showThingsPanelButton.selected = _showThingsPanel;
+                if (singleDock)
+                {
+                    singleDock.adoptPanels();
+                    singleDock.model = model;
+                }
+                if (dockHost)
+                    dockHost.model = model;
+                updateDockMinWidth();
+                if (corrupt && !_dockJsonWarned)
+                {
+                    _dockJsonWarned = true;
+                    if (_logTarget)
+                        _logTarget.write("WARN Dock layout JSON ignored; using the default layout");
+                }
+                var line:String = "Dock layout applied: " + (reset ? "reset " : "") + model.summary();
+                if (_logTarget)
+                    _logTarget.write(line);
+            }
+
+            private function resetDockLayout():void
+            {
+                applySavedDock(true);
+                mirrorDockWidths();
+            }
+
+            private function dockChanged():void
+            {
+                if (!_dockModel || !_settings)
+                    return;
+                _settings.dockLayoutJson = _dockModel.toJson();
+                mirrorDockWidths();
+                updateDockMinWidth();
+            }
+
+            private function mirrorDockWidths():void
+            {
+                if (!_settings)
+                    return;
+                if (singleDock)
+                {
+                    _settings.previewContainerWidth = singleDock.columnPixelWidth(0);
+                    _settings.thingListContainerWidth = singleDock.columnPixelWidth(1);
+                    _settings.spritesContainerWidth = singleDock.columnPixelWidth(3);
+                }
+                if (_dockModel)
+                    _settings.dockLayoutJson = _dockModel.toJson();
+            }
+
+            private function updateDockMinWidth():void
+            {
+                if (!singleDock)
+                    return;
+                var needed:Number = singleDock.minimumChromeWidth() + 48;
+                if (needed < 800)
+                    needed = 800;
+                if (minWidth != needed)
+                    minWidth = needed;
+            }
+
+            private function holdGridMetrics(hold:Boolean):void
+            {
+                if (thingGridList)
+                    thingGridList.suppressMetrics = hold;
+                if (spritesGridList)
+                    spritesGridList.suppressMetrics = hold;
+            }
+
             private function saveWindowState():void
             {
-                _settings.previewContainerWidth = previewPanel.width;
-                _settings.thingListContainerWidth = thingsPanel.width;
-                _settings.spritesContainerWidth = spritesPanel.width;
+                mirrorDockWidths();
                 _settings.showPreviewPanel = showPreviewPanel;
                 _settings.showThingsPanel = showThingsPanel;
                 _settings.showSpritesPanel = showSpritesPanel;
                 _settings.showInfoPanel = showInfoPanel;
                 _settings.showEditorPanel = showEditorPanel;
+                _settings.showLogPanel = showLogPanel;
                 _settings.previewZoom = _previewZoom;
                 if (spritesViewStack)
                     _settings.spritesActiveTab = spritesViewStack.selectedIndex;
@@ -6368,6 +6503,10 @@ THE SOFTWARE.
                     case Menu.WINDOW_SHOW_LOG:
                         showLogPanel = !showLogPanel;
                         break;
+
+                    case Menu.WINDOW_RESET_LAYOUT:
+                        resetDockLayout();
+                        break;
             
                     case Menu.WINDOW_VERSIONS:
                         openVersionsWindow();
@@ -6756,7 +6895,8 @@ THE SOFTWARE.
 
     <ob:Toolbar id="toobar" width="100%" height="32" top="64"/>
 
-    <mx:VDividedBox width="100%" top="96" bottom="28">
+    <dock:DockHost id="dockHost" width="100%" top="96" bottom="28"
+        change="dockChanged()">
 
         <mx:ViewStack id="mainPageStack"
             width="100%"
@@ -6770,28 +6910,21 @@ THE SOFTWARE.
 
                 <!-- Single-file mode -->
                 <s:NavigatorContent width="100%" height="100%">
-                <mx:HDividedBox width="100%" height="100%">
+                <dock:DockLayout id="singleDock" width="100%" height="100%"
+                    creationComplete="singleDock.adoptPanels()"
+                    change="dockChanged()"
+                    metricsHold="holdGridMetrics(true)"
+                    metricsRelease="holdGridMetrics(false)">
 
-            <!-- info/view container -->
-            <s:BorderContainer id="previewPanel"
-                minWidth="165"
-                maxWidth="280"
-                width="165"
-                height="100%"
-                fontSize="11"
-               >
-                <s:layout>
-                    <s:VerticalLayout horizontalAlign="center" padding="5" gap="5"/>
-                </s:layout>
-
-                <s:VGroup id="infoBlock" width="100%" gap="4">
+            <dock:DockPanel panelId="info" width="100%" height="100%">
+                <s:VGroup id="infoBlock" width="100%" height="100%" gap="4">
                     <ui:PanelHeader iconName="circle-info" title="Info" close="showInfoPanel = false"/>
                     <otlib:FilesInfoPanel id="infoPanel" width="100%"/>
                 </s:VGroup>
+            </dock:DockPanel>
 
+            <dock:DockPanel panelId="preview" width="100%" height="100%">
                 <s:VGroup id="previewBlock" width="100%" height="100%" gap="5">
-                <nail:ShadowLine width="100%"/>
-
                 <s:HGroup width="100%"
                     height="22">
                     <s:DropDownList id="categoryDropDownList"
@@ -6820,11 +6953,11 @@ THE SOFTWARE.
                     minPreviewSize="160"
                     zoomChanged="thingPreviewZoomChangedHandler(event)"/>
                 </s:VGroup>
-            </s:BorderContainer>
+            </dock:DockPanel>
 
-            <!-- thing list container -->
+            <dock:DockPanel panelId="objects" width="100%" height="100%">
             <s:BorderContainer id="thingsPanel"
-                minWidth="190" maxWidth="1340" width="290" height="100%"
+                width="100%" height="100%"
                 fontSize="11"
                >
                 <s:layout>
@@ -7054,9 +7187,10 @@ THE SOFTWARE.
                         click="openFindWindowHandler(event)"/>
                 </s:Group>
             </s:BorderContainer>
+            </dock:DockPanel>
 
-            <!-- ThingType editor -->
-            <s:Group id="editorPanel" minWidth="310" width="100%" height="100%">
+            <dock:DockPanel panelId="editor" width="100%" height="100%">
+            <s:Group id="editorPanel" width="100%" height="100%">
                 <s:layout>
                     <s:VerticalLayout gap="-1"/>
                 </s:layout>
@@ -7102,13 +7236,11 @@ THE SOFTWARE.
                         click="cancelButtonClickHandler(event)"/>
                 </s:BorderContainer>
             </s:Group>
+            </dock:DockPanel>
 
-            <!-- sprites container -->
+            <dock:DockPanel panelId="sprites" width="100%" height="100%">
             <s:BorderContainer id="spritesPanel"
-                minWidth="190"
-                maxWidth="900"
-                width="190"
-                height="100%"
+                width="100%" height="100%"
                >
                 <s:layout>
                     <s:VerticalLayout horizontalAlign="center" padding="5" gap="5"/>
@@ -7238,7 +7370,8 @@ THE SOFTWARE.
                         click="removeSpriteHandler(event)"/>
                 </s:Group>
             </s:BorderContainer>
-                </mx:HDividedBox>
+            </dock:DockPanel>
+                </dock:DockLayout>
                 </s:NavigatorContent>
 
                 <!-- Dual-file mode: Reference | Destination -->
@@ -7300,8 +7433,9 @@ THE SOFTWARE.
             width="100%" height="150"
             minHeight="30"
             dataProvider="{_logs}"
+            close="showLogPanel = false"
             clear="logPanelClearHandler(event)"/>
-    </mx:VDividedBox>
+    </dock:DockHost>
 
     <s:Group left="0" right="0" bottom="0" height="28">
         <s:Rect left="0" right="0" top="0" bottom="0">

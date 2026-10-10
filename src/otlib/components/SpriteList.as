@@ -73,6 +73,7 @@ package otlib.components
         private var _appliedIconSize:uint = 0;
         private var _appliedAvailableWidth:Number = -1;
         private var _appliedAvailableHeight:Number = -1;
+        private var _suppressMetricsEvent:Boolean = false;
 
         // --------------------------------------
         // Getters / Setters
@@ -96,6 +97,12 @@ package otlib.components
             if (n > MAX_VIEWPORT_PAGE)
                 n = MAX_VIEWPORT_PAGE;
             return n;
+        }
+
+        /** While true, a viewport change does not dispatch gridMetricsChanged. */
+        public function set suppressMetrics(value:Boolean):void
+        {
+            _suppressMetricsEvent = value;
         }
 
         public function get listViewportRowCount():uint
@@ -293,7 +300,7 @@ package otlib.components
             this.dataGroup.invalidateSize();
             this.dataGroup.invalidateDisplayList();
 
-            if (metricsChanged)
+            if (metricsChanged && !_suppressMetricsEvent)
                 dispatchEvent(new Event(EVENT_GRID_METRICS_CHANGED));
         }
 

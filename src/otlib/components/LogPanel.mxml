@@ -29,6 +29,7 @@ THE SOFTWARE.
 
     <fx:Metadata>
         [Event(name="clear", type="flash.events.Event")]
+        [Event(name="close", type="flash.events.Event")]
         [ResourceBundle("strings")]
     </fx:Metadata>
 
@@ -38,6 +39,7 @@ THE SOFTWARE.
             import mx.events.CollectionEvent;
             import nail.logging.Log;
             import flash.system.System;
+            import flash.events.Event;
             import flash.events.KeyboardEvent;
             import flash.ui.Keyboard;
             
@@ -87,6 +89,12 @@ THE SOFTWARE.
             {
                 return _expanded;
             }
+            private function headerClose():void
+            {
+                expanded = false;
+                dispatchEvent(new Event(Event.CLOSE));
+            }
+
             public function set expanded(value:Boolean):void
             {
                 if (_expanded == value)
@@ -238,7 +246,7 @@ THE SOFTWARE.
         </s:itemRenderer>
     </s:List>
 
-    <ui:PanelHeader left="0" right="0" top="0" iconName="rectangle-list" title="Log" close="expanded = false">
+    <ui:PanelHeader left="0" right="0" top="0" iconName="rectangle-list" title="Log" close="headerClose()">
         <ui:actions>
             <s:HGroup gap="4" verticalAlign="middle">
                 <s:Button id="exportButton" label="@Resource(key='export', bundle='strings')" width="70" height="18" enabled="false" click="exportButtonClickHandler(event)"/>

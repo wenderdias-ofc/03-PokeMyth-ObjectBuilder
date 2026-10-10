@@ -97,6 +97,8 @@ package ob.settings
         public var swapRecentIds:String = "";
         public var duplicateCopiesServerItem:Boolean = true;
         public var showLogPanel:Boolean = true;
+        /** Single-mode dock. Empty or corrupt falls back to the default layout. */
+        public var dockLayoutJson:String = "";
         public var largerWindowsFor4K:Boolean = false;
         public var previewZoom:Number = 1.0;
         // Ignored by Grid tabs (viewport fill). Kept for settings compatibility.

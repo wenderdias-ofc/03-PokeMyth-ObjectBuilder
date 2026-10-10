@@ -167,6 +167,12 @@ package otlib.components
             _wholeCategory = true;
         }
 
+        /** While true, a viewport change does not dispatch gridMetricsChanged. */
+        public function set suppressMetrics(value:Boolean):void
+        {
+            _suppressMetricsEvent = value;
+        }
+
         // --------------------------------------------------------------------------
         // CONSTRUCTOR
         // --------------------------------------------------------------------------
