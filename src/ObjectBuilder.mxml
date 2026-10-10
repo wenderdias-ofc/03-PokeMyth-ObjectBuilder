@@ -198,6 +198,7 @@ THE SOFTWARE.
             import ob.components.SplashScreen;
             import ob.components.SpritesOptimizerWindow;
             import ob.dock.DockLayoutModel;
+            import ob.dock.DockMoveEvent;
             import ob.settings.ObjectBuilderSettings;
             import otlib.utils.OtlibUtils;
             import otlib.utils.OutfitData;
@@ -934,6 +935,33 @@ THE SOFTWARE.
                 setDualMode(false);
             }
 
+            private function dockPanelMovedHandler(event:DockMoveEvent):void
+            {
+                if (!_logTarget || !event)
+                    return;
+                var fromName:String = event.fromColumn < 0 ? "footer" : String(event.fromColumn);
+                var toName:String = event.toColumn < 0 ? "footer" : String(event.toColumn);
+                _logTarget.write("Dock panel moved: " + event.panelId
+                        + " from column " + fromName + " index " + event.fromIndex
+                        + " to column " + toName + " index " + event.toIndex);
+            }
+
+            private function dockDragCancelledHandler(event:Event):void
+            {
+                if (_logTarget)
+                    _logTarget.write("Dock drag cancelled");
+            }
+
+            private function syncDockLogPark():void
+            {
+                var park:Boolean = _dualMode
+                        || (mainPageStack && mainPageStack.selectedIndex == 1);
+                if (singleDock)
+                    singleDock.parkLogInFooter = park;
+                if (dockHost)
+                    dockHost.forceLog = park;
+            }
+
             public function setDualMode(enabled:Boolean):void
             {
                 _dualMode = enabled;
@@ -956,6 +984,7 @@ THE SOFTWARE.
                     _refClientInfo = null;
                     refreshSubCategoryDropDown();
                 }
+                syncDockLogPark();
             }
 
             private function dualHideEmptyChangedHandler(event:Event):void
@@ -1630,6 +1659,7 @@ THE SOFTWARE.
                     mainPageStack.selectedIndex = 0;
                 if (toobar)
                     toobar.setActivePage(0);
+                syncDockLogPark();
             }
 
             public function showItemEditorPage():void
@@ -1658,6 +1688,7 @@ THE SOFTWARE.
                     mainPageStack.selectedIndex = 1;
                 if (toobar)
                     toobar.setActivePage(1);
+                syncDockLogPark();
 
                 if (!itemEditorPage)
                     return;
@@ -2505,6 +2536,9 @@ THE SOFTWARE.
                     throw new NullArgumentError("thingData");
                 }
 
+                if (_startupListPending && thingData.category != ThingCategory.ITEM)
+                    return;
+
                 // Item Editor Client ID preview:
                 // 1) Explicit preview flag (single in-flight request)
                 // 2) Structural detect: OTB row still has old clientId while DAT id is the new one
@@ -3005,6 +3039,19 @@ THE SOFTWARE.
 
             private function setThingData(thingData:ThingData):void
             {
+                if (_startupListPending)
+                {
+                    if (!thingData || thingData.category != ThingCategory.ITEM)
+                        return;
+                    _thingData = thingData;
+                    if (infoPanel)
+                        infoPanel.setSelectedThing(thingData);
+                    if (thingPreview)
+                        thingPreview.applyThingData(thingData);
+                    updatePreviewGroupLabel(thingData);
+                    return;
+                }
+
                 _thingData = thingData;
 
                 if (infoPanel)
@@ -3110,6 +3157,9 @@ THE SOFTWARE.
                 if (singleDock)
                 {
                     singleDock.adoptPanels();
+                    singleDock.host = dockHost;
+                    if (logPanel)
+                        singleDock.attachLog(logPanel);
                     singleDock.model = model;
                 }
                 if (dockHost)
@@ -3350,6 +3400,9 @@ THE SOFTWARE.
              */
             private function applyInitialDatSelection():void
             {
+                _startupListPending = true;
+                _initialSelectionDropLogged = false;
+                cancelThingSelectionDebounce();
                 holdCategoryUi();
                 _syncingStepper = true;
                 _category = ThingCategory.ITEM;
@@ -3380,8 +3433,6 @@ THE SOFTWARE.
 
                 // One request after the dock has given the grid its real size.
                 // Until that request, list entry points must not send another category.
-                _startupListPending = true;
-                _initialSelectionDropLogged = false;
                 _startupListWaits = 0;
                 _syncingStepper = true;
                 armStartupList();
@@ -7096,8 +7147,10 @@ THE SOFTWARE.
                 <!-- Single-file mode -->
                 <s:NavigatorContent width="100%" height="100%">
                 <dock:DockLayout id="singleDock" width="100%" height="100%"
-                    creationComplete="singleDock.adoptPanels()"
+                    creationComplete="singleDock.adoptPanels(); singleDock.host = dockHost; singleDock.attachLog(logPanel)"
                     change="dockChanged()"
+                    panelMoved="dockPanelMovedHandler(event)"
+                    panelDragCancelled="dockDragCancelledHandler(event)"
                     metricsHold="holdGridMetrics(true)"
                     metricsRelease="holdGridMetrics(false)">
 
