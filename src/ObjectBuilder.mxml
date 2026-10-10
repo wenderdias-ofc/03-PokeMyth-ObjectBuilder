@@ -346,6 +346,8 @@ THE SOFTWARE.
             private var _startupListPending:Boolean;
             private var _startupListWaits:int;
             private var _startupListTimer:Timer;
+            private var _sendingStartupList:Boolean;
+            private var _initialSelectionDropLogged:Boolean;
             private var _listWindowStart:int;
             private var _listWindowCount:int;
             private var _listReloadStopped:Boolean;
@@ -2163,9 +2165,19 @@ THE SOFTWARE.
             
                     if (_categoryChanged)
                 {
-                    refreshSubCategoryDropDown();
-                    onSetCategory(_category);
-                    _categoryChanged = false;
+                    // Initial DAT selection owns the category until its one list request.
+                    if (_startupListPending)
+                    {
+                        _category = ThingCategory.ITEM;
+                        _categoryChanged = false;
+                        refreshSubCategoryDropDown();
+                    }
+                    else
+                    {
+                        refreshSubCategoryDropDown();
+                        onSetCategory(_category);
+                        _categoryChanged = false;
+                    }
                 }
             }
             
@@ -2648,6 +2660,17 @@ THE SOFTWARE.
                 if (!things)
                 {
                     throw new NullArgumentError("things");
+                }
+
+                if (_startupListPending)
+                    return;
+
+                if (!_dualMode && selectedIds.length > 0)
+                {
+                    var pageMin:uint = getMinThingId();
+                    var pageMax:uint = getMaxThingId();
+                    if (selectedIds[0] < pageMin || (pageMax >= pageMin && selectedIds[0] > pageMax))
+                        return;
                 }
             
                 _currentPrevPageId = prevPageId;
@@ -3356,8 +3379,11 @@ THE SOFTWARE.
                     _logTarget.write("Initial selection: category=item leaf=Uncategorized");
 
                 // One request after the dock has given the grid its real size.
+                // Until that request, list entry points must not send another category.
                 _startupListPending = true;
+                _initialSelectionDropLogged = false;
                 _startupListWaits = 0;
+                _syncingStepper = true;
                 armStartupList();
             }
 
@@ -3393,8 +3419,14 @@ THE SOFTWARE.
 
             private function startupListTimerHandler(event:TimerEvent):void
             {
-                if (!_startupListPending || !clientLoaded)
+                if (!_startupListPending)
                     return;
+                if (!clientLoaded)
+                {
+                    _startupListPending = false;
+                    _syncingStepper = false;
+                    return;
+                }
                 if (objectsViewStack && objectsViewStack.selectedIndex == 1 && thingGridList)
                 {
                     var page:uint = thingGridList.viewportPageSize;
@@ -3405,9 +3437,12 @@ THE SOFTWARE.
                         return;
                     }
                 }
+                _sendingStartupList = true;
                 _startupListPending = false;
+                _syncingStepper = false;
                 var id:uint = getMinThingIdForCategory(ThingCategory.ITEM);
                 requestThingList(id, ThingCategory.ITEM, false, true);
+                _sendingStartupList = false;
             }
 
             private function onSetCategory(category:String):void
@@ -4235,7 +4270,7 @@ THE SOFTWARE.
             
             protected function thingStepperChangeHandler(event:Event):void
             {
-                if (!clientLoaded || _syncingStepper)
+                if (!clientLoaded || _syncingStepper || _startupListPending)
                     return;
                 var id:uint = uint(thingStepper.value);
                 if (objectsViewStack && objectsViewStack.selectedIndex == 2)
@@ -4998,8 +5033,51 @@ THE SOFTWARE.
                 return 0;
             }
 
+            private function listRequestCaller():String
+            {
+                var stack:String = new Error().getStackTrace();
+                if (!stack)
+                    return "unknown";
+                var lines:Array = stack.split(/\r?\n/);
+                for (var i:int = 0; i < lines.length; i++)
+                {
+                    var line:String = String(lines[i]);
+                    if (line.indexOf("listRequestCaller") >= 0 || line.indexOf("requestThingList") >= 0)
+                        continue;
+                    var at:int = line.indexOf("at ");
+                    if (at < 0)
+                        continue;
+                    var rest:String = line.substring(at + 3);
+                    var paren:int = rest.indexOf("(");
+                    if (paren > 0)
+                        rest = rest.substring(0, paren);
+                    var slash:int = rest.lastIndexOf("/");
+                    if (slash >= 0)
+                        rest = rest.substring(slash + 1);
+                    slash = rest.lastIndexOf(":");
+                    if (slash >= 0)
+                        rest = rest.substring(slash + 1);
+                    return rest.length > 0 ? rest : "unknown";
+                }
+                return "unknown";
+            }
+
             private function requestThingList(id:uint, category:String, fromLayout:Boolean = false, userAction:Boolean = false):void
             {
+                if (_startupListPending && !_sendingStartupList)
+                {
+                    if (category != ThingCategory.ITEM)
+                    {
+                        if (!_initialSelectionDropLogged && _logTarget)
+                        {
+                            _initialSelectionDropLogged = true;
+                            _logTarget.write("Dropped unexpected list request category=" + category
+                                    + " during initial selection (caller=" + listRequestCaller() + ")");
+                        }
+                        return;
+                    }
+                    return;
+                }
                 var now:int = getTimer();
                 if (userAction || now - _listWindowStart > 2000)
                 {
@@ -5164,6 +5242,11 @@ THE SOFTWARE.
 
             private function subCategoryChangeHandler(event:Event):void
             {
+                if (_startupListPending)
+                {
+                    restoreSubCategorySelection();
+                    return;
+                }
                 if (_applyingCategoryUi)
                     return;
                 if (!subCategoryDropDown || !subCategoryDropDown.selectedItem)
@@ -5611,7 +5694,7 @@ THE SOFTWARE.
 
             private function objectsViewportTimerHandler(event:TimerEvent):void
             {
-                if (!clientLoaded)
+                if (!clientLoaded || _startupListPending)
                     return;
                 var id:uint = 0;
                 var active:ThingList = getActiveThingList();
@@ -5742,7 +5825,7 @@ THE SOFTWARE.
                 {
                     applyFoundPage(true);
                 }
-                else if (clientLoaded)
+                else if (clientLoaded && !_startupListPending)
                 {
                     var active:ThingList = getActiveThingList();
                     var id:uint = (active && active.selectedId != 0) ? active.selectedId : uint(thingStepper.value);
