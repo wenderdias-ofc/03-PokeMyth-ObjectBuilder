@@ -307,7 +307,7 @@ package ob.dock
                 stage.removeEventListener(MouseEvent.MOUSE_MOVE, dragMove);
                 stage.removeEventListener(MouseEvent.MOUSE_UP, dragEnd);
             }
-            dispatchEvent(new Event(Event.CHANGE, true));
+            dispatchEvent(new Event(Event.CHANGE));
         }
     }
 }

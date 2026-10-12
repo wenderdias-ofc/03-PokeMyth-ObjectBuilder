@@ -62,6 +62,7 @@ package ob.core
         function set animationsEnabled(value:Boolean):void;
         function get showObjectsGrid():Boolean;
         function get dualMode():Boolean;
+        function dualPanelOpen(id:String):Boolean;
 
         function get clientInfo():ClientInfo;
         function get clientExtendedEnabled():Boolean;

@@ -8,6 +8,7 @@ package ob.dock
      */
     public class DockLayoutModel
     {
+        public static const SCHEMA:int = 2;
         public static const PROFILE:String = "single";
         public static const COLUMN_COUNT:int = 4;
 
@@ -17,8 +18,12 @@ package ob.dock
         public static const EDITOR:String = "editor";
         public static const SPRITES:String = "sprites";
         public static const LOG:String = "log";
-        public static const REFERENCE:String = "reference";
-        public static const DESTINATION:String = "destination";
+        public static const REF_LIBRARY:String = "refLibrary";
+        public static const REF_PREVIEW:String = "refPreview";
+        public static const REF_OBJECTS:String = "refObjects";
+        public static const DEST_LIBRARY:String = "destLibrary";
+        public static const DEST_PREVIEW:String = "destPreview";
+        public static const DEST_OBJECTS:String = "destObjects";
         public static const DUAL_PROFILE:String = "dual";
 
         public var columns:Vector.<Number> = new Vector.<Number>(COLUMN_COUNT, true);
@@ -44,12 +49,12 @@ package ob.dock
         public static function createDefault():DockLayoutModel
         {
             var model:DockLayoutModel = new DockLayoutModel();
-            model.columns[0] = 0.14;
-            model.columns[1] = 0.24;
-            model.columns[2] = 0.46;
+            model.columns[0] = 0.18;
+            model.columns[1] = 0.40;
+            model.columns[2] = 0.26;
             model.columns[3] = 0.16;
             model.stacks[0].push(LIBRARY, PREVIEW);
-            model.weights[0].push(0.45, 0.55);
+            model.weights[0].push(0.40, 0.60);
             model.stacks[1].push(OBJECTS);
             model.weights[1].push(1);
             model.stacks[2].push(EDITOR);
@@ -62,19 +67,23 @@ package ob.dock
             return model;
         }
 
-        /** Two columns: Reference and Destination. Log stays in the footer. */
+        /** Four columns: each side has a library over its preview, then its object list. */
         public static function createDual():DockLayoutModel
         {
             var model:DockLayoutModel = new DockLayoutModel();
             model._dual = true;
-            model.columns[0] = 0.5;
-            model.columns[1] = 0.5;
-            model.columns[2] = 0;
-            model.columns[3] = 0;
-            model.stacks[0].push(REFERENCE);
-            model.weights[0].push(1);
-            model.stacks[1].push(DESTINATION);
+            model.columns[0] = 0.22;
+            model.columns[1] = 0.28;
+            model.columns[2] = 0.22;
+            model.columns[3] = 0.28;
+            model.stacks[0].push(REF_LIBRARY, REF_PREVIEW);
+            model.weights[0].push(0.40, 0.60);
+            model.stacks[1].push(REF_OBJECTS);
             model.weights[1].push(1);
+            model.stacks[2].push(DEST_LIBRARY, DEST_PREVIEW);
+            model.weights[2].push(0.40, 0.60);
+            model.stacks[3].push(DEST_OBJECTS);
+            model.weights[3].push(1);
             model.footer.push(LOG);
             model.footerWeight = 0.18;
             model.normalize();
@@ -110,6 +119,8 @@ package ob.dock
                 return null;
             }
             if (!data)
+                return null;
+            if (int(data.v) != SCHEMA)
                 return null;
             var profile:String = data.profile ? String(data.profile) : "";
             if (!dual && profile == DUAL_PROFILE)
@@ -191,7 +202,7 @@ package ob.dock
                     hiddenOut.push(id);
             }
             var doc:Object = {
-                v: 1,
+                v: SCHEMA,
                 profile: _dual ? DUAL_PROFILE : PROFILE,
                 columns: vectorToArray(columns),
                 stacks: stackOut,
@@ -346,9 +357,14 @@ package ob.dock
                     return 310;
                 case LOG:
                     return 200;
-                case REFERENCE:
-                case DESTINATION:
-                    return 280;
+                case REF_LIBRARY:
+                case DEST_LIBRARY:
+                case REF_PREVIEW:
+                case DEST_PREVIEW:
+                    return 165;
+                case REF_OBJECTS:
+                case DEST_OBJECTS:
+                    return 190;
             }
             return 0;
         }
@@ -369,9 +385,15 @@ package ob.dock
                     return 160;
                 case LOG:
                     return 30;
-                case REFERENCE:
-                case DESTINATION:
-                    return 200;
+                case REF_LIBRARY:
+                case DEST_LIBRARY:
+                    return 120;
+                case REF_PREVIEW:
+                case DEST_PREVIEW:
+                    return 180;
+                case REF_OBJECTS:
+                case DEST_OBJECTS:
+                    return 160;
             }
             return 0;
         }
@@ -487,7 +509,9 @@ package ob.dock
             }
             footer = keptFooter;
             var defaults:DockLayoutModel = _dual ? createDual() : createDefault();
-            var ids:Array = _dual ? [REFERENCE, DESTINATION, LOG] : [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
+            var ids:Array = _dual
+                ? [REF_LIBRARY, REF_PREVIEW, REF_OBJECTS, DEST_LIBRARY, DEST_PREVIEW, DEST_OBJECTS, LOG]
+                : [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
             for (i = 0; i < ids.length; i++)
             {
                 if (seen[ids[i]])
@@ -500,10 +524,10 @@ package ob.dock
                 var col:int = defaults.columnOf(ids[i]);
                 if (col < 0)
                     col = 0;
-                if (!_dual && ids[i] == LIBRARY)
+                if (ids[i] == LIBRARY || ids[i] == REF_LIBRARY || ids[i] == DEST_LIBRARY)
                 {
-                    stacks[col].splice(0, 0, LIBRARY);
-                    weights[col].splice(0, 0, 0.45);
+                    stacks[col].splice(0, 0, ids[i]);
+                    weights[col].splice(0, 0, 0.40);
                 }
                 else
                 {
@@ -554,7 +578,9 @@ package ob.dock
         private function isKnown(id:String):Boolean
         {
             if (_dual)
-                return id == REFERENCE || id == DESTINATION || id == LOG;
+                return id == REF_LIBRARY || id == REF_PREVIEW || id == REF_OBJECTS
+                    || id == DEST_LIBRARY || id == DEST_PREVIEW || id == DEST_OBJECTS
+                    || id == LOG;
             return id == LIBRARY || id == PREVIEW || id == OBJECTS
                 || id == EDITOR || id == SPRITES || id == LOG;
         }
@@ -562,7 +588,7 @@ package ob.dock
         private function idList():Array
         {
             if (_dual)
-                return [REFERENCE, DESTINATION, LOG];
+                return [REF_LIBRARY, REF_PREVIEW, REF_OBJECTS, DEST_LIBRARY, DEST_PREVIEW, DEST_OBJECTS, LOG];
             return [LIBRARY, PREVIEW, OBJECTS, EDITOR, SPRITES, LOG];
         }
 

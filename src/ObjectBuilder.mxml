@@ -630,6 +630,26 @@ THE SOFTWARE.
                     dockHost.invalidateDisplayList();
             }
 
+            public function dualPanelOpen(id:String):Boolean
+            {
+                if (!_dualDockModel)
+                    return true;
+                return !_dualDockModel.isHidden(id);
+            }
+
+            private function toggleDualPanel(id:String):void
+            {
+                if (!_dualDockModel)
+                    _dualDockModel = DockLayoutModel.createDual();
+                _dualDockModel.setHidden(id, !_dualDockModel.isHidden(id));
+                if (dualModeView && dualModeView.dock)
+                {
+                    dualModeView.dock.model = _dualDockModel;
+                    dualModeView.dock.invalidateDisplayList();
+                }
+                dualDockChanged();
+            }
+
             public function get dualMode():Boolean
             {
                 return _dualMode;
@@ -1045,8 +1065,6 @@ THE SOFTWARE.
                     {
                         dualModeView.refPane.viewIndex = int(_settings.dualReferenceView);
                         dualModeView.destPane.viewIndex = int(_settings.dualDestinationView);
-                        dualModeView.refPane.treeFraction = _settings.dualReferenceTree;
-                        dualModeView.destPane.treeFraction = _settings.dualDestinationTree;
                     }
                     dualModeView.refPane.startupHold = _dualStartup;
                     dualModeView.destPane.startupHold = _dualStartup;
@@ -5414,8 +5432,6 @@ THE SOFTWARE.
                     return;
                 _settings.dualReferenceView = uint(dualModeView.refPane.viewIndex);
                 _settings.dualDestinationView = uint(dualModeView.destPane.viewIndex);
-                _settings.dualReferenceTree = dualModeView.refPane.treeFraction;
-                _settings.dualDestinationTree = dualModeView.destPane.treeFraction;
                 dualDockChanged();
             }
 
@@ -6884,6 +6900,25 @@ THE SOFTWARE.
 
                     case Menu.WINDOW_SHOW_LOG:
                         showLogPanel = !showLogPanel;
+                        break;
+
+                    case Menu.WINDOW_SHOW_REF_LIBRARY:
+                        toggleDualPanel(DockLayoutModel.REF_LIBRARY);
+                        break;
+                    case Menu.WINDOW_SHOW_REF_PREVIEW:
+                        toggleDualPanel(DockLayoutModel.REF_PREVIEW);
+                        break;
+                    case Menu.WINDOW_SHOW_REF_OBJECTS:
+                        toggleDualPanel(DockLayoutModel.REF_OBJECTS);
+                        break;
+                    case Menu.WINDOW_SHOW_DEST_LIBRARY:
+                        toggleDualPanel(DockLayoutModel.DEST_LIBRARY);
+                        break;
+                    case Menu.WINDOW_SHOW_DEST_PREVIEW:
+                        toggleDualPanel(DockLayoutModel.DEST_PREVIEW);
+                        break;
+                    case Menu.WINDOW_SHOW_DEST_OBJECTS:
+                        toggleDualPanel(DockLayoutModel.DEST_OBJECTS);
                         break;
 
                     case Menu.WINDOW_RESET_LAYOUT:

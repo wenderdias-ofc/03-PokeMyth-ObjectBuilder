@@ -600,7 +600,7 @@ package ob.dock
             }
             _drag = null;
             setSuppress(false);
-            dispatchEvent(new Event(Event.CHANGE, true));
+            dispatchEvent(new Event(Event.CHANGE));
         }
 
         private function setSuppress(on:Boolean):void
@@ -946,7 +946,7 @@ package ob.dock
                 return;
             if (!zone)
             {
-                dispatchEvent(new Event("panelDragCancelled", true));
+                dispatchEvent(new Event("panelDragCancelled"));
                 finishPanelDrag();
                 setSuppress(false);
                 return;
@@ -962,7 +962,7 @@ package ob.dock
             endPanelTracking();
             if (started)
             {
-                dispatchEvent(new Event("panelDragCancelled", true));
+                dispatchEvent(new Event("panelDragCancelled"));
                 finishPanelDrag();
                 setSuppress(false);
             }
@@ -1006,7 +1006,7 @@ package ob.dock
             landed.swapped = swapped;
             landed.otherId = zone.targetId;
             dispatchEvent(landed);
-            dispatchEvent(new Event(Event.CHANGE, true));
+            dispatchEvent(new Event(Event.CHANGE));
             var panel:DisplayObject = id == DockLayoutModel.LOG ? _logBody : _panels[id] as DisplayObject;
             callLater(afterDrop, [panel, _focusWasInside, shots]);
         }
