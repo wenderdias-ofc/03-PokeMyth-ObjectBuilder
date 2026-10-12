@@ -44,6 +44,9 @@ public class AssetLibraryTree extends List
         rows.gap = 0;
         rows.rowHeight = 28;
         rows.variableRowHeight = false;
+        // Default align is "left", which sizes each row to its measured width.
+        // maxDisplayedLines measures the name as an ellipsis, so the row stayed ~70px.
+        rows.horizontalAlign = "justify";
         layout = rows;
         minWidth = 1;
         minHeight = 1;
