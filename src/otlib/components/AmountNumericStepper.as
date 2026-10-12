@@ -251,6 +251,36 @@ package otlib.components
             return maximum;
         }
 
+        public function goFirst():void
+        {
+            fistButtonDownHandler(null);
+        }
+
+        public function goPreviousPage():void
+        {
+            previousAmountButtonDownHandler(null);
+        }
+
+        public function goNextPage():void
+        {
+            nextAmountButtonButtonDownHandler(null);
+        }
+
+        public function goLast():void
+        {
+            lastButtonDownHandler(null);
+        }
+
+        public function get atFirstPage():Boolean
+        {
+            return value <= minimum;
+        }
+
+        public function get atLastPage():Boolean
+        {
+            return value >= maximum;
+        }
+
         protected function fistButtonDownHandler(event:FlexEvent):void
         {
             var current:Number = this.value;

@@ -291,6 +291,17 @@ s|ToggleButton {
     color: #E8E8EA;
 }
 
+s|ToggleButton.viewToggle {
+    fontSize: 12;
+    fontWeight: normal;
+    color: #E8E8EA;
+}
+
+s|CheckBox.viewToggle {
+    fontSize: 12;
+    color: #E8E8EA;
+}
+
 s|ButtonBar {
     skinClass: ClassReference("ob.skins.ObButtonBarSkin");
 }
