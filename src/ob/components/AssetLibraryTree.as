@@ -9,6 +9,7 @@ import flash.ui.Keyboard;
 import flash.utils.Dictionary;
 
 import mx.core.DragSource;
+import mx.core.IVisualElement;
 import mx.events.DragEvent;
 import mx.events.FlexEvent;
 import mx.managers.DragManager;
@@ -18,7 +19,6 @@ import mx.core.ClassFactory;
 
 import spark.components.IItemRenderer;
 import spark.components.List;
-import spark.core.IVisualElement;
 import spark.layouts.VerticalLayout;
 import spark.events.RendererExistenceEvent;
 
