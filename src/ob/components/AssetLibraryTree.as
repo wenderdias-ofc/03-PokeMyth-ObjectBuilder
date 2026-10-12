@@ -35,6 +35,8 @@ public class AssetLibraryTree extends List
     private var _countOf:Function;
     private var _query:String = "";
     private var _selectedKey:String = ThingCategory.ITEM;
+    private var _highlightKey:String = ThingCategory.ITEM;
+    private var _ignoreListChange:Boolean = false;
     private var _expanded:Dictionary = new Dictionary();
     private var _syncing:Boolean = false;
     private var _scrollY:Number = 0;
@@ -88,9 +90,20 @@ public class AssetLibraryTree extends List
         Log.info("Tree list change key=" + (row ? row.key : "")
             + " index=" + selectedIndex
             + " kind=" + (row ? (row.familyRoot ? "family" : (row.selectable ? "leaf" : "group")) : "empty"));
+        if (_ignoreListChange)
+        {
+            _ignoreListChange = false;
+            Log.info("Tree list change ignored reason=chevron");
+            return;
+        }
         if (!row)
             return;
         notifyClick(row, false);
+    }
+
+    public function get highlightKey():String
+    {
+        return _highlightKey ? _highlightKey : _selectedKey;
     }
 
     public function get selectedCategory():String
@@ -104,11 +117,14 @@ public class AssetLibraryTree extends List
     public function refresh(countOf:Function, selectedKey:String, query:String):void
     {
         _countOf = countOf;
-        if (selectedKey && selectedKey.length > 0)
-            _selectedKey = selectedKey;
-        _query = query ? query : "";
-        expandTo(_selectedKey);
-        rebuild(false);
+        var nextQuery:String = query ? query : "";
+        var queryChanged:Boolean = nextQuery != (_query ? _query : "");
+        _query = nextQuery;
+        noteSelection(selectedKey);
+        if (queryChanged || !(dataProvider is ArrayList))
+            rebuild(false);
+        else
+            syncInPlace();
     }
 
     /** Highlight a DAT section without telling the host. */
@@ -116,56 +132,66 @@ public class AssetLibraryTree extends List
     {
         if (!key || key.length == 0)
             key = ThingCategory.ITEM;
-        _selectedKey = key;
-        expandTo(key);
-        rebuild(false);
+        noteSelection(key);
+        if (!(dataProvider is ArrayList) || normalizedQuery().length > 0)
+            rebuild(false);
+        else
+            syncInPlace();
     }
 
-    /** Chevron toggles. A DAT-section row notifies the host once. */
+    /**
+     * Group and root: toggle and select. Leaf: select only.
+     * The chevron is the same toggle.
+     */
     public function notifyClick(row:AssetLibraryRow, chevron:Boolean, reveal:Boolean = false):void
     {
         if (!row)
             return;
         var kind:String = row.familyRoot ? "family" : (row.selectable ? "leaf" : "group");
-        if (chevron)
-        {
-            if (row.expandable)
-            {
-                _expanded[row.key] = !row.expanded;
-                rebuild(false);
-            }
-            Log.info("Tree selection key=" + row.key + " kind=" + kind + " dropped reason=chevron");
-            return;
-        }
-        if (!row.selectable)
-        {
-            if (row.expandable)
-            {
-                _expanded[row.key] = !row.expanded;
-                rebuild(false);
-            }
-            Log.info("Tree selection key=" + row.key + " kind=group dropped reason=group");
-            return;
-        }
-        var pick:String = row.key;
-        if (row.familyRoot)
-            pick = ThingCategory.resolveDatSection(row.key) || row.key;
-        Log.info("Tree selection key=" + row.key + " kind=" + kind + " pick=" + pick);
-        if (pick == _selectedKey)
-        {
-            Log.info("Tree selection key=" + pick + " dropped reason=same");
-            return;
-        }
-        var opened:String = expansionSignature();
+        if (row.expandable && !reveal)
+            _expanded[row.key] = !row.expanded;
+        var pick:String = ThingCategory.resolveDatSection(row.key) || row.key;
+        Log.info("Tree selection key=" + row.key + " kind=" + kind
+            + " pick=" + pick + (chevron ? " via=chevron" : ""));
+        var previousHighlight:String = highlightKey;
+        var previousPick:String = _selectedKey;
+        _highlightKey = row.key;
         _selectedKey = pick;
-        expandTo(pick);
         if (reveal)
-            _revealKey = pick;
-        if (opened != expansionSignature())
+            _revealKey = row.key;
+        if (!(dataProvider is ArrayList))
             rebuild(false);
         else
-            restyleRows();
-        dispatchEvent(new Event("categoryPicked"));
+            syncInPlace();
+        if (pick != previousPick)
+            dispatchEvent(new Event("categoryPicked"));
+        else if (previousHighlight != row.key)
+            Log.info("Tree selection key=" + pick + " kept reason=same-section");
+    }
+
+    public function holdListChange():void
+    {
+        _ignoreListChange = true;
+        callLater(clearListHold);
+    }
+
+    private function clearListHold():void
+    {
+        _ignoreListChange = false;
+    }
+
+    /** Keep the clicked row when the host echoes the same DAT section. */
+    private function noteSelection(key:String):void
+    {
+        if (!key || key.length == 0)
+            return;
+        var incoming:String = ThingCategory.resolveDatSection(key) || key;
+        var current:String = ThingCategory.resolveDatSection(_selectedKey) || _selectedKey;
+        if (incoming == current)
+            return;
+        _selectedKey = incoming;
+        _highlightKey = key;
+        expandTo(key);
     }
 
     private function onTreeKeyDown(event:KeyboardEvent):void
@@ -206,7 +232,7 @@ public class AssetLibraryTree extends List
         var dp:ArrayList = dataProvider as ArrayList;
         if (!dp || dp.length == 0)
             return;
-        var index:int = indexOfKey(_selectedKey);
+        var index:int = indexOfKey(highlightKey);
         if (index < 0)
             index = selectedIndex;
         var i:int = index;
@@ -216,7 +242,7 @@ public class AssetLibraryTree extends List
             if (i < 0 || i >= dp.length)
                 return;
             var row:AssetLibraryRow = dp.getItemAt(i) as AssetLibraryRow;
-            if (row && row.selectable)
+            if (row)
             {
                 notifyClick(row, false, true);
                 return;
@@ -260,11 +286,11 @@ public class AssetLibraryTree extends List
         for (var i:uint = 0; i < roots.length; i++)
         {
             if (roots[i] && roots[i].showInSidebar)
-                appendNode(rows, roots[i], 0, q, _selectedKey);
+                appendNode(rows, roots[i], 0, q, highlightKey);
         }
         _syncing = true;
         dataProvider = new ArrayList(rows);
-        var index:int = indexOfKey(_selectedKey);
+        var index:int = indexOfKey(highlightKey);
         selectedIndex = index;
         writeScroll(_scrollY);
         _syncing = false;
@@ -285,7 +311,7 @@ public class AssetLibraryTree extends List
         _scrollPending = false;
         _syncing = true;
         writeScroll(_scrollY);
-        var index:int = indexOfKey(_selectedKey);
+        var index:int = indexOfKey(highlightKey);
         if (selectedIndex != index)
             selectedIndex = index;
         if (_revealKey && index >= 0)
@@ -313,8 +339,8 @@ public class AssetLibraryTree extends List
         dataGroup.verticalScrollPosition = y;
     }
 
-    /** Selection color and folder icon. The flattened rows stay put. */
-    private function restyleRows():void
+    /** Insert or remove child rows. Does not replace dataProvider. */
+    private function syncInPlace():void
     {
         var dp:ArrayList = dataProvider as ArrayList;
         if (!dp)
@@ -322,19 +348,32 @@ public class AssetLibraryTree extends List
             rebuild(false);
             return;
         }
-        for (var i:int = 0; i < dp.length; i++)
+        _syncing = true;
+        var i:int = 0;
+        while (i < dp.length)
         {
             var row:AssetLibraryRow = dp.getItemAt(i) as AssetLibraryRow;
             if (!row)
+            {
+                i++;
                 continue;
+            }
+            var want:Boolean = wantsOpen(row);
             var node:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, row.key);
-            row.ancestor = _selectedKey && row.key != _selectedKey && nodeContains(node, _selectedKey);
-            if (node)
-                row.iconName = iconFor(node, row.expanded);
-            dp.itemUpdated(row);
+            var next:AssetLibraryRow = (i + 1 < dp.length) ? dp.getItemAt(i + 1) as AssetLibraryRow : null;
+            var hasChild:Boolean = next != null && next.depth > row.depth;
+            if (want && row.expandable && !hasChild)
+            {
+                paintRow(dp, row, node, false);
+                i += insertChildRows(dp, i, row) + 1;
+                continue;
+            }
+            if (!want && hasChild)
+                removeDescendants(dp, i, row.depth);
+            paintRow(dp, row, node, false);
+            i++;
         }
-        _syncing = true;
-        var index:int = indexOfKey(_selectedKey);
+        var index:int = indexOfKey(highlightKey);
         if (selectedIndex != index)
             selectedIndex = index;
         if (_revealKey && index >= 0)
@@ -343,16 +382,63 @@ public class AssetLibraryTree extends List
         _syncing = false;
     }
 
-    private function expansionSignature():String
+    private function wantsOpen(row:AssetLibraryRow):Boolean
     {
-        var parts:Array = [];
-        for (var key:String in _expanded)
+        if (!row || !row.expandable)
+            return false;
+        if (normalizedQuery().length > 0)
+            return true;
+        if (_expanded[row.key] !== undefined)
+            return _expanded[row.key] == true;
+        return row.key == ThingCategory.ITEM;
+    }
+
+    private function insertChildRows(dp:ArrayList, index:int, row:AssetLibraryRow):int
+    {
+        var node:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, row.key);
+        if (!node || !node.children)
+            return 0;
+        var childRows:Array = [];
+        var q:String = normalizedQuery();
+        for (var i:uint = 0; i < node.children.length; i++)
+            appendNode(childRows, node.children[i], row.depth + 1, q, highlightKey);
+        for (var c:int = 0; c < childRows.length; c++)
+            dp.addItemAt(childRows[c], index + 1 + c);
+        return childRows.length;
+    }
+
+    private function removeDescendants(dp:ArrayList, index:int, depth:int):void
+    {
+        var at:int = index + 1;
+        while (at < dp.length)
         {
-            if (_expanded[key] == true)
-                parts.push(key);
+            var child:AssetLibraryRow = dp.getItemAt(at) as AssetLibraryRow;
+            if (!child || child.depth <= depth)
+                break;
+            dp.removeItemAt(at);
         }
-        parts.sort();
-        return parts.join("|");
+    }
+
+    private function paintRow(dp:ArrayList, row:AssetLibraryRow, node:CategoryNode, force:Boolean):void
+    {
+        var open:Boolean = wantsOpen(row);
+        var ancestor:Boolean = false;
+        var icon:String = row.iconName;
+        var count:uint = row.count;
+        if (node)
+        {
+            ancestor = highlightKey && row.key != highlightKey && nodeContains(node, highlightKey);
+            icon = iconFor(node, open);
+            count = countFor(node);
+        }
+        var changed:Boolean = force || row.expanded != open || row.ancestor != ancestor
+            || row.iconName != icon || row.count != count;
+        row.expanded = open;
+        row.ancestor = ancestor;
+        row.iconName = icon;
+        row.count = count;
+        if (changed)
+            dp.itemUpdated(row);
     }
 
     private function appendNode(rows:Array, node:CategoryNode, depth:int, query:String, selectedKey:String):uint
@@ -408,6 +494,22 @@ public class AssetLibraryTree extends List
         return shown;
     }
 
+    private function countFor(node:CategoryNode):uint
+    {
+        if (!node)
+            return 0;
+        var childCount:uint = 0;
+        if (node.children)
+        {
+            for (var i:uint = 0; i < node.children.length; i++)
+                childCount += countFor(node.children[i]);
+        }
+        var own:uint = 0;
+        if (node.isDatSection && _countOf != null)
+            own = uint(_countOf(node.key));
+        return node.isGroup ? childCount : own;
+    }
+
     private function rowLabel(node:CategoryNode):String
     {
         if (node.showInSidebar)
@@ -443,7 +545,7 @@ public class AssetLibraryTree extends List
             || (node.children != null && node.children.length > 0);
         if (!branch)
             return "file";
-        var open:Boolean = expanded || (node.key == _selectedKey);
+        var open:Boolean = expanded || (node.key == highlightKey);
         return open ? "folder-open" : "folder";
     }
 

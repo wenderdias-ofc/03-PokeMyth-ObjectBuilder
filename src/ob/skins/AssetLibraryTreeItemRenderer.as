@@ -246,8 +246,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
     private function isSelectedRow():Boolean
     {
         var tree:AssetLibraryTree = libraryTree();
-        return tree != null && _row != null && _row.selectable && ! _row.familyRoot
-            && tree.selectedCategory == _row.key;
+        return tree != null && _row != null && tree.highlightKey == _row.key;
     }
 
     private function hoverOn(event:MouseEvent):void
@@ -278,6 +277,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             + " target=" + (event.target ? event.target : ""));
         event.stopImmediatePropagation();
         var tree:AssetLibraryTree = libraryTree();
+        if (tree)
+            tree.holdListChange();
         if (!tree || !_row)
         {
             Log.info("Tree chevron mouseDown key=" + key + " dropped reason=no-list");
