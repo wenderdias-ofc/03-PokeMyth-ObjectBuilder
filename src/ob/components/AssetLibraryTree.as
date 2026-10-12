@@ -1,17 +1,24 @@
 package ob.components
 {
 
+import flash.display.DisplayObject;
 import flash.events.Event;
 import flash.events.KeyboardEvent;
+import flash.geom.Point;
 import flash.ui.Keyboard;
 import flash.utils.Dictionary;
 
+import mx.core.DragSource;
+import mx.events.DragEvent;
 import mx.events.FlexEvent;
+import mx.managers.DragManager;
 
 import mx.collections.ArrayList;
 import mx.core.ClassFactory;
 
+import spark.components.IItemRenderer;
 import spark.components.List;
+import spark.core.IVisualElement;
 import spark.layouts.VerticalLayout;
 import spark.events.RendererExistenceEvent;
 
@@ -19,6 +26,7 @@ import nail.logging.Log;
 
 import ob.theme.Theme;
 import ob.skins.AssetLibraryTreeItemRenderer;
+import otlib.components.ThingList;
 import otlib.things.CategoryNode;
 import otlib.things.CategoryRegistry;
 import otlib.things.DatProfile;
@@ -30,6 +38,7 @@ import otlib.things.ThingCategory;
  * Rebuilds do not dispatch categoryPicked.
  */
 [Event(name="categoryPicked", type="flash.events.Event")]
+[Event(name="dropHint", type="flash.events.Event")]
 public class AssetLibraryTree extends List
 {
     private var _countOf:Function;
@@ -42,6 +51,25 @@ public class AssetLibraryTree extends List
     private var _scrollY:Number = 0;
     private var _scrollPending:Boolean = false;
     private var _revealKey:String = null;
+    /** Reference sets this false. Single and Destination accept drops. */
+    public var acceptsThingDrop:Boolean = true;
+    private var _dropKey:String = "";
+    private var _dropValid:Boolean = false;
+    private var _dropHint:String = "";
+    private var _dropNoted:Boolean = false;
+
+    public function get dropHint():String
+    {
+        return _dropHint ? _dropHint : "";
+    }
+
+    /** 1 gold, 2 red, 0 none. Read by the row renderer. */
+    public function dropMark(row:AssetLibraryRow):int
+    {
+        if (!row || !_dropKey || row.key != _dropKey)
+            return 0;
+        return _dropValid ? 1 : 2;
+    }
 
     public function AssetLibraryTree()
     {
@@ -60,6 +88,11 @@ public class AssetLibraryTree extends List
         dragEnabled = false;
         dragMoveEnabled = false;
         dropEnabled = false;
+        acceptsThingDrop = true;
+        addEventListener(DragEvent.DRAG_ENTER, dragEnter);
+        addEventListener(DragEvent.DRAG_OVER, dragOver);
+        addEventListener(DragEvent.DRAG_EXIT, dragExit);
+        addEventListener(DragEvent.DRAG_DROP, dragDrop);
         allowMultipleSelection = false;
         requireSelection = false;
         setStyle("contentBackgroundColor", Theme.FIELD);
@@ -594,6 +627,156 @@ public class AssetLibraryTree extends List
         if (!value || !query)
             return false;
         return value.toLowerCase().indexOf(query) >= 0;
+    }
+
+    private function dragEnter(event:DragEvent):void
+    {
+        _dropNoted = false;
+        if (!hasThingDrag(event))
+            return;
+        DragManager.acceptDragDrop(this);
+        showDrop(event);
+    }
+
+    private function dragOver(event:DragEvent):void
+    {
+        if (!hasThingDrag(event))
+            return;
+        showDrop(event);
+    }
+
+    private function dragExit(event:DragEvent):void
+    {
+        callLater(clearDropIfLeft);
+    }
+
+    private function clearDropIfLeft():void
+    {
+        if (stage && hitTestPoint(stage.mouseX, stage.mouseY, true))
+            return;
+        paintDrop("", false);
+        if (_dropNoted)
+        {
+            _dropNoted = false;
+            return;
+        }
+        publishHint("");
+    }
+
+    private function dragDrop(event:DragEvent):void
+    {
+        if (!hasThingDrag(event))
+            return;
+        var row:AssetLibraryRow = rowUnder(event);
+        var payload:Object = event.dragSource.dataForFormat(ThingList.DRAG_FORMAT);
+        var reason:String = dropReason(row, payload ? String(payload.family) : "");
+        paintDrop(row ? row.key : "", reason.length == 0);
+        if (reason.length > 0)
+        {
+            publishHint(reason);
+            DragManager.showFeedback(DragManager.NONE);
+            return;
+        }
+        var ids:Vector.<uint> = payload.ids as Vector.<uint>;
+        var listed:String = ids ? ids.join(",") : "";
+        Log.info("Thing drop ids=" + listed + " target=" + row.key);
+        _dropNoted = true;
+        publishHint("Noted " + (ids ? ids.length : 0) + " for " + row.label);
+        paintDrop("", false);
+    }
+
+    private function showDrop(event:DragEvent):void
+    {
+        var row:AssetLibraryRow = rowUnder(event);
+        var payload:Object = event.dragSource.dataForFormat(ThingList.DRAG_FORMAT);
+        var family:String = payload ? String(payload.family) : "";
+        var reason:String = dropReason(row, family);
+        var valid:Boolean = reason.length == 0;
+        paintDrop(row ? row.key : "", valid);
+        publishHint(reason);
+        DragManager.showFeedback(valid ? DragManager.COPY : DragManager.NONE);
+    }
+
+    private function dropReason(row:AssetLibraryRow, family:String):String
+    {
+        if (!acceptsThingDrop)
+            return "Reference is read-only";
+        if (!row)
+            return "Drop on a category";
+        if (row.group || row.familyRoot || !row.selectable)
+            return "Drop on a category, not a group";
+        var targetFamily:String = ThingCategory.sidebarRootFor(row.key);
+        if (family && targetFamily != family)
+            return "Different category family";
+        var targetKey:String = ThingCategory.resolveDatSection(row.key) || row.key;
+        var sourceKey:String = ThingCategory.resolveDatSection(_selectedKey) || _selectedKey;
+        if (targetKey == sourceKey)
+            return "Already in this category";
+        return "";
+    }
+
+    private function paintDrop(key:String, valid:Boolean):void
+    {
+        if (_dropKey == key && _dropValid == valid)
+            return;
+        _dropKey = key ? key : "";
+        _dropValid = valid;
+        if (!dataGroup)
+            return;
+        var count:int = dataGroup.numElements;
+        for (var i:int = 0; i < count; i++)
+        {
+            var element:IVisualElement = dataGroup.getElementAt(i);
+            if (element)
+                element.invalidateDisplayList();
+        }
+    }
+
+    private function publishHint(reason:String):void
+    {
+        var next:String = reason ? reason : "";
+        if (next == _dropHint)
+            return;
+        _dropHint = next;
+        dispatchEvent(new Event("dropHint", true));
+    }
+
+    private function hasThingDrag(event:DragEvent):Boolean
+    {
+        var source:DragSource = event ? event.dragSource : null;
+        return source != null && source.hasFormat(ThingList.DRAG_FORMAT);
+    }
+
+    private function rowUnder(event:DragEvent):AssetLibraryRow
+    {
+        if (!stage)
+            return null;
+        var stack:Array = stage.getObjectsUnderPoint(new Point(event.stageX, event.stageY));
+        if (!stack)
+            return null;
+        for (var i:int = stack.length - 1; i >= 0; i--)
+        {
+            var node:DisplayObject = stack[i] as DisplayObject;
+            while (node)
+            {
+                if (node is IItemRenderer && rendererBelongs(DisplayObject(node)))
+                    return IItemRenderer(node).data as AssetLibraryRow;
+                node = node.parent;
+            }
+        }
+        return null;
+    }
+
+    private function rendererBelongs(node:DisplayObject):Boolean
+    {
+        var current:DisplayObject = node;
+        while (current)
+        {
+            if (current == this)
+                return true;
+            current = current.parent;
+        }
+        return false;
     }
 }
 }

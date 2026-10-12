@@ -187,6 +187,7 @@ THE SOFTWARE.
             import ob.commands.things.UpdateThingPropertiesCommand;
             
             import ob.components.AboutWindow;
+            import ob.components.AssetLibraryTree;
             import ob.components.CompileAssetsWindow;
             import ob.components.CreateAssetsWindow;
             import ob.components.DualModeViewUI;
@@ -3533,6 +3534,14 @@ THE SOFTWARE.
                 _statusText = label ? label : "Ready";
             }
 
+            private function libraryDropHint(event:Event):void
+            {
+                var tree:AssetLibraryTree = event.target as AssetLibraryTree;
+                if (!tree)
+                    return;
+                _statusText = tree.dropHint && tree.dropHint.length > 0 ? tree.dropHint : "Ready";
+            }
+
             private function refreshClientCounts():void
             {
                 if (!_clientInfo || !_clientInfo.loaded)
@@ -3825,6 +3834,7 @@ THE SOFTWARE.
             
             protected function creationCompleteHandler(event:FlexEvent):void
             {
+                addEventListener("dropHint", libraryDropHint);
                 try
                 {
                 toobar.communicator = _communicator;
