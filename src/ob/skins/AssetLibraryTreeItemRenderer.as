@@ -128,6 +128,20 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             graphics.drawRect(0, 0, w, h);
             graphics.endFill();
         }
+        var mark:int = libraryTree() ? libraryTree().dropMark(_row) : 0;
+        if (mark == 1)
+        {
+            graphics.beginFill(Theme.ACCENT, 0.28);
+            graphics.drawRect(0, 0, w, h);
+            graphics.endFill();
+            graphics.lineStyle(2, Theme.ACCENT, 1);
+            graphics.drawRect(1, 1, Math.max(0, w - 2), Math.max(0, h - 2));
+        }
+        else if (mark == 2)
+        {
+            graphics.lineStyle(2, 0xE23B3B, 1);
+            graphics.drawRect(1, 1, Math.max(0, w - 2), Math.max(0, h - 2));
+        }
         var depth:int = _row ? _row.depth : 0;
         if (ancestor && depth > 0)
         {
