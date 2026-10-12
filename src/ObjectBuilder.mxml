@@ -7503,6 +7503,7 @@ THE SOFTWARE.
 
                         <s:NavigatorContent width="100%" height="100%">
                             <otlib:ThingList id="foundThingsList"
+                                thingDragEnabled="false"
                                 width="100%"
                                 height="100%"
                                 fontSize="11"
