@@ -760,15 +760,16 @@
     <s:VGroup id="listColumn" width="100%" height="100%" gap="3" minWidth="1" minHeight="1">
         <s:HGroup width="100%" gap="4" verticalAlign="middle">
             <s:ToggleButton id="listViewButton" label="@Resource(key='list', bundle='strings')"
-                width="50%" height="22" selected="true" click="setObjectsView(0)"/>
+                width="50%" height="24" selected="true" styleName="viewToggle" click="setObjectsView(0)"/>
             <s:ToggleButton id="gridViewButton" label="@Resource(key='grid', bundle='strings')"
-                width="50%" height="22" click="setObjectsView(1)"/>
+                width="50%" height="24" styleName="viewToggle" click="setObjectsView(1)"/>
         </s:HGroup>
 
         <s:HGroup width="100%" paddingLeft="5" verticalAlign="middle">
             <s:CheckBox id="hideEmptyObjectsCheckbox"
                 label="@Resource(key='hideEmptyObjects', bundle='strings')"
                 selected="false"
+                styleName="viewToggle"
                 change="hideEmptyChangeHandler(event)"/>
             <s:Label id="pageSizeLabel"
                 fontSize="10" color="0xAAAAAA"
@@ -855,6 +856,8 @@
                     doubleClick="doubleClickHandler(event)"/>
             </s:NavigatorContent>
         </mx:ViewStack>
+
+        <ob:ObjectPageBar id="objectPageBar" stepper="{idStepper}"/>
 
         <otlib:AmountNumericStepper id="idStepper"
             width="100%"

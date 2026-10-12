@@ -7386,18 +7386,21 @@ THE SOFTWARE.
                     </nail:layout>
 
                     <!-- List/Grid/Found toggle -->
-                    <s:HGroup width="100%" horizontalAlign="left" verticalAlign="middle" paddingLeft="5" paddingRight="5">
+                    <s:HGroup width="100%" horizontalAlign="left" verticalAlign="middle" paddingLeft="5" paddingRight="5" gap="4">
                         <s:ToggleButton id="listViewButton"
                             label="{resourceManager.getString('strings', 'list')}"
-                            width="33%" height="22" selected="true"
+                            width="33%" height="24" selected="true"
+                            styleName="viewToggle"
                             click="setObjectsView(0)"/>
                         <s:ToggleButton id="gridViewButton"
                             label="{resourceManager.getString('strings', 'grid')}"
-                            width="33%" height="22" selected="false"
+                            width="33%" height="24" selected="false"
+                            styleName="viewToggle"
                             click="setObjectsView(1)"/>
                         <s:ToggleButton id="foundViewButton"
                             label="@Resource(key='found', bundle='strings')"
-                            width="34%" height="22" selected="false"
+                            width="34%" height="24" selected="false"
+                            styleName="viewToggle"
                             click="setObjectsView(2)"/>
                     </s:HGroup>
 
@@ -7411,6 +7414,7 @@ THE SOFTWARE.
                         <s:CheckBox id="hideEmptyObjectsCheckbox"
                             label="@Resource(key='hideEmptyObjects', bundle='strings')"
                             selected="false"
+                            styleName="viewToggle"
                             change="hideEmptyObjectsChangeHandler(event)"/>
                         <s:Label id="objectsPageSizeLabel"
                             fontSize="10" color="0xAAAAAA"
@@ -7534,6 +7538,7 @@ THE SOFTWARE.
                                 undoSwapWithId="undoSwapWithIdHandler(event)"/>
                         </s:NavigatorContent>
                     </mx:ViewStack>
+                    <ob:ObjectPageBar id="objectPageBar" stepper="{thingStepper}"/>
                 </nail:GroupBox>
 
                 <otlib:AmountNumericStepper id="thingStepper"
