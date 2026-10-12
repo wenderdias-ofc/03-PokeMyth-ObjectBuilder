@@ -8,7 +8,7 @@ package ob.dock
      */
     public class DockLayoutModel
     {
-        public static const SCHEMA:int = 2;
+        public static const SCHEMA:int = 3;
         public static const PROFILE:String = "single";
         public static const COLUMN_COUNT:int = 4;
 
@@ -49,8 +49,8 @@ package ob.dock
         public static function createDefault():DockLayoutModel
         {
             var model:DockLayoutModel = new DockLayoutModel();
-            model.columns[0] = 0.18;
-            model.columns[1] = 0.40;
+            model.columns[0] = 0.14;
+            model.columns[1] = 0.44;
             model.columns[2] = 0.26;
             model.columns[3] = 0.16;
             model.stacks[0].push(LIBRARY, PREVIEW);
@@ -72,10 +72,10 @@ package ob.dock
         {
             var model:DockLayoutModel = new DockLayoutModel();
             model._dual = true;
-            model.columns[0] = 0.22;
-            model.columns[1] = 0.28;
-            model.columns[2] = 0.22;
-            model.columns[3] = 0.28;
+            model.columns[0] = 0.15;
+            model.columns[1] = 0.35;
+            model.columns[2] = 0.15;
+            model.columns[3] = 0.35;
             model.stacks[0].push(REF_LIBRARY, REF_PREVIEW);
             model.weights[0].push(0.40, 0.60);
             model.stacks[1].push(REF_OBJECTS);

@@ -3,8 +3,6 @@ package ob.skins
 
 import flash.display.DisplayObject;
 import flash.events.MouseEvent;
-import flash.geom.Rectangle;
-
 import mx.graphics.SolidColor;
 
 import spark.components.Label;
@@ -134,18 +132,15 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var x:Number = 4 + depth * 14;
         if (x < 0)
             x = 0;
-        scrollRect = new Rectangle(0, 0, w, h);
         layoutLabel(_chevron, x, 0, 16, h);
         x += 16;
         layoutLabel(_icon, x, 0, 18, h);
         x += 18;
-        var countW:Number = 64;
-        var countX:Number = 176;
-        if (countX + countW > w - 4)
-            countX = Math.max(x + 24, w - 4 - countW);
-        if (countX < x)
-            countX = x;
-        var nameW:Number = countX - x - 8;
+        var countW:Number = 48;
+        var countX:Number = w - 4 - countW;
+        if (countX < x + 24)
+            countX = x + 24;
+        var nameW:Number = countX - x - 6;
         if (nameW < 1)
             nameW = 1;
         layoutLabel(_nameLabel, x, 0, nameW, h);
