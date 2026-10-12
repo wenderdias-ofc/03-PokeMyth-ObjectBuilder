@@ -41,6 +41,8 @@ package otlib.components.renders
 
     import nail.logging.Log;
 
+    import ob.theme.Theme;
+
     import otlib.components.ListBase;
     import otlib.components.ThingList;
     import otlib.core.otlib_internal;
@@ -260,19 +262,19 @@ package otlib.components.renders
             super.createChildren();
 
             _fill = new Rect();
-            _fill.left = 1;
-            _fill.right = 1;
-            _fill.top = 1;
-            _fill.bottom = 1;
+            _fill.left = 2;
+            _fill.right = 2;
+            _fill.top = 2;
+            _fill.bottom = 2;
             _fill.fill = new SolidColor(COLOR_NORMAL);
             addElement(_fill);
 
             _border = new Rect();
-            _border.left = 0;
+            _border.left = 1;
             _border.right = 1;
-            _border.top = 0;
-            _border.bottom = 0;
-            _border.stroke = new SolidColorStroke(COLOR_BORDER, 0.1);
+            _border.top = 1;
+            _border.bottom = 1;
+            _border.stroke = new SolidColorStroke(COLOR_BORDER, 1, 1);
             addElement(_border);
 
             _imageBackground = new Rect();
@@ -294,8 +296,11 @@ package otlib.components.renders
 
             _idLabel = new Label();
             _idLabel.horizontalCenter = 0;
-            _idLabel.bottom = 2;
+            _idLabel.bottom = 1;
             _idLabel.maxWidth = _iconSize + OUTER_WIDTH_PADDING - 2;
+            _idLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
+            _idLabel.setStyle("fontSize", 11);
+            _idLabel.setStyle("color", Theme.TEXT_SECONDARY);
             _idLabel.setStyle("textAlign", "center");
             _idLabel.mouseChildren = false;
             _idLabel.mouseEnabled = false;
@@ -375,8 +380,9 @@ package otlib.components.renders
             if (_border && _border.stroke is SolidColorStroke)
             {
                 var stroke:SolidColorStroke = SolidColorStroke(_border.stroke);
-                stroke.color = selected ? 0xF5C518 : COLOR_BORDER;
-                stroke.weight = 1;
+                stroke.color = selected ? Theme.ACCENT : COLOR_BORDER;
+                stroke.weight = selected ? 2 : 1;
+                stroke.alpha = selected ? 1 : 0.45;
             }
         }
 
@@ -401,7 +407,7 @@ package otlib.components.renders
                 if (item.hasOtbEntry && item.serverId > 0)
                 {
                     _idLabel.text = thing.id + " [" + item.serverId + "]";
-                    _idLabel.setStyle("color", item.otbOutOfSync ? 0xFF6666 : 0xCCCCCC);
+                    _idLabel.setStyle("color", item.otbOutOfSync ? 0xFF6666 : Theme.TEXT_SECONDARY);
                 }
                 else if (item.otbLoaded)
                 {
@@ -409,7 +415,7 @@ package otlib.components.renders
                 }
                 else
                 {
-                    _idLabel.setStyle("color", 0xCCCCCC);
+                    _idLabel.setStyle("color", Theme.TEXT_SECONDARY);
                 }
 
                 try
