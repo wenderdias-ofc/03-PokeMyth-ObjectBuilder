@@ -57,6 +57,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         if (!_chevron)
             return;
         applyRow();
+        invalidateDisplayList();
     }
 
     override protected function createChildren():void
@@ -138,8 +139,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         x += 18;
         var countW:Number = 48;
         var countX:Number = w - 4 - countW;
-        if (countX < x + 24)
-            countX = x + 24;
+        if (countX < 0)
+            countX = 0;
         var nameW:Number = countX - x - 6;
         if (nameW < 1)
             nameW = 1;
@@ -171,8 +172,14 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             h = 1;
         if (!(x >= 0))
             x = 0;
-        label.move(x, 0);
-        label.setActualSize(w, h);
+        // explicit width, not setActualSize: Label composes from explicitWidth.
+        // setActualSize leaves explicitWidth NaN, so the next measure collapses to "...".
+        label.x = x;
+        label.y = 0;
+        if (label.width != w)
+            label.width = w;
+        if (label.height != h)
+            label.height = h;
     }
 
     private function applyRow():void

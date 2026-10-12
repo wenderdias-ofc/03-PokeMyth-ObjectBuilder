@@ -8,7 +8,7 @@ package ob.dock
      */
     public class DockLayoutModel
     {
-        public static const SCHEMA:int = 3;
+        public static const SCHEMA:int = 4;
         public static const PROFILE:String = "single";
         public static const COLUMN_COUNT:int = 4;
 
@@ -49,10 +49,10 @@ package ob.dock
         public static function createDefault():DockLayoutModel
         {
             var model:DockLayoutModel = new DockLayoutModel();
-            model.columns[0] = 0.14;
-            model.columns[1] = 0.44;
-            model.columns[2] = 0.26;
-            model.columns[3] = 0.16;
+            model.columns[0] = 0;
+            model.columns[1] = 0.50;
+            model.columns[2] = 0.32;
+            model.columns[3] = 0.18;
             model.stacks[0].push(LIBRARY, PREVIEW);
             model.weights[0].push(0.40, 0.60);
             model.stacks[1].push(OBJECTS);
@@ -72,10 +72,10 @@ package ob.dock
         {
             var model:DockLayoutModel = new DockLayoutModel();
             model._dual = true;
-            model.columns[0] = 0.15;
-            model.columns[1] = 0.35;
-            model.columns[2] = 0.15;
-            model.columns[3] = 0.35;
+            model.columns[0] = 0;
+            model.columns[1] = 0.50;
+            model.columns[2] = 0;
+            model.columns[3] = 0.50;
             model.stacks[0].push(REF_LIBRARY, REF_PREVIEW);
             model.weights[0].push(0.40, 0.60);
             model.stacks[1].push(REF_OBJECTS);
@@ -348,6 +348,7 @@ package ob.dock
             switch (id)
             {
                 case LIBRARY:
+                    return 220;
                 case PREVIEW:
                     return 165;
                 case OBJECTS:
@@ -359,6 +360,7 @@ package ob.dock
                     return 200;
                 case REF_LIBRARY:
                 case DEST_LIBRARY:
+                    return 220;
                 case REF_PREVIEW:
                 case DEST_PREVIEW:
                     return 165;
