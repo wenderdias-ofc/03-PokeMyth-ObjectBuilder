@@ -9,7 +9,7 @@ import flash.ui.Keyboard;
 import flash.utils.Dictionary;
 
 import mx.core.DragSource;
-import mx.core.IVisualElement;
+import mx.core.IInvalidating;
 import mx.events.DragEvent;
 import mx.events.FlexEvent;
 import mx.managers.DragManager;
@@ -26,6 +26,7 @@ import nail.logging.Log;
 
 import ob.theme.Theme;
 import ob.skins.AssetLibraryTreeItemRenderer;
+import otlib.components.ThingDrag;
 import otlib.components.ThingList;
 import otlib.things.CategoryNode;
 import otlib.things.CategoryRegistry;
@@ -667,9 +668,11 @@ public class AssetLibraryTree extends List
     {
         if (!hasThingDrag(event))
             return;
+        var payload:ThingDrag = dragPayload(event);
+        if (!payload)
+            return;
         var row:AssetLibraryRow = rowUnder(event);
-        var payload:Object = event.dragSource.dataForFormat(ThingList.DRAG_FORMAT);
-        var reason:String = dropReason(row, payload ? String(payload.family) : "");
+        var reason:String = dropReason(row, payload.family);
         paintDrop(row ? row.key : "", reason.length == 0);
         if (reason.length > 0)
         {
@@ -677,7 +680,7 @@ public class AssetLibraryTree extends List
             DragManager.showFeedback(DragManager.NONE);
             return;
         }
-        var ids:Vector.<uint> = payload.ids as Vector.<uint>;
+        var ids:Vector.<uint> = payload.ids;
         var listed:String = ids ? ids.join(",") : "";
         Log.info("Thing drop ids=" + listed + " target=" + row.key);
         _dropNoted = true;
@@ -688,8 +691,8 @@ public class AssetLibraryTree extends List
     private function showDrop(event:DragEvent):void
     {
         var row:AssetLibraryRow = rowUnder(event);
-        var payload:Object = event.dragSource.dataForFormat(ThingList.DRAG_FORMAT);
-        var family:String = payload ? String(payload.family) : "";
+        var payload:ThingDrag = dragPayload(event);
+        var family:String = payload ? payload.family : "";
         var reason:String = dropReason(row, family);
         var valid:Boolean = reason.length == 0;
         paintDrop(row ? row.key : "", valid);
@@ -726,9 +729,9 @@ public class AssetLibraryTree extends List
         var count:int = dataGroup.numElements;
         for (var i:int = 0; i < count; i++)
         {
-            var element:IVisualElement = dataGroup.getElementAt(i);
-            if (element)
-                element.invalidateDisplayList();
+            var invalidating:IInvalidating = dataGroup.getElementAt(i) as IInvalidating;
+            if (invalidating)
+                invalidating.invalidateDisplayList();
         }
     }
 
@@ -739,6 +742,13 @@ public class AssetLibraryTree extends List
             return;
         _dropHint = next;
         dispatchEvent(new Event("dropHint", true));
+    }
+
+    private function dragPayload(event:DragEvent):ThingDrag
+    {
+        if (!event || !event.dragSource)
+            return null;
+        return event.dragSource.dataForFormat(ThingList.DRAG_FORMAT) as ThingDrag;
     }
 
     private function hasThingDrag(event:DragEvent):Boolean

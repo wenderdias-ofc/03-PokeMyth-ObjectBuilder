@@ -26,6 +26,7 @@ package otlib.components
     import flash.desktop.ClipboardFormats;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
+    import flash.display.DisplayObject;
     import flash.display.NativeMenu;
     import flash.display.NativeMenuItem;
     import flash.events.Event;
@@ -1028,7 +1029,9 @@ package otlib.components
             clearDragGesture();
             if (!ids || ids.length == 0 || !family)
                 return;
-            var payload:Object = { ids: ids, family: family };
+            var payload:ThingDrag = new ThingDrag();
+            payload.ids = ids;
+            payload.family = family;
             var source:DragSource = new DragSource();
             source.addData(payload, DRAG_FORMAT);
             var proxy:IUIComponent = dragProxy(ids);
@@ -1054,7 +1057,7 @@ package otlib.components
 
         private function indexUnderMouse(event:MouseEvent):int
         {
-            var node:Object = event.target;
+            var node:DisplayObject = event.target as DisplayObject;
             while (node)
             {
                 if (node is IItemRenderer)
