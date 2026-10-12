@@ -77,6 +77,9 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _nameLabel.setStyle("fontFamily", Theme.FONT_FAMILY);
         _nameLabel.setStyle("fontSize", 12);
         _nameLabel.setStyle("color", Theme.TEXT_PRIMARY);
+        _nameLabel.setStyle("verticalAlign", "middle");
+        _nameLabel.setStyle("paddingTop", 0);
+        _nameLabel.setStyle("paddingBottom", 0);
         _nameLabel.maxDisplayedLines = 1;
         _nameLabel.mouseEnabled = false;
         _nameLabel.mouseChildren = false;
@@ -86,6 +89,9 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         _countLabel.setStyle("fontSize", 11);
         _countLabel.setStyle("color", Theme.TEXT_SECONDARY);
         _countLabel.setStyle("textAlign", "right");
+        _countLabel.setStyle("verticalAlign", "middle");
+        _countLabel.setStyle("paddingTop", 0);
+        _countLabel.setStyle("paddingBottom", 0);
         _countLabel.maxDisplayedLines = 1;
         _countLabel.mouseEnabled = false;
         _countLabel.mouseChildren = false;
@@ -133,9 +139,13 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var x:Number = 4 + depth * 14;
         if (x < 0)
             x = 0;
-        layoutLabel(_chevron, x, 0, 16, h);
+        var line:Number = lineHeight(_icon, h);
+        var y:Number = (h - line) * 0.5;
+        if (y < 0)
+            y = 0;
+        layoutLabel(_chevron, x, y, 16, line);
         x += 16;
-        layoutLabel(_icon, x, 0, 18, h);
+        layoutLabel(_icon, x, y, 18, line);
         x += 18;
         var countW:Number = 48;
         var countX:Number = w - 4 - countW;
@@ -144,8 +154,17 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var nameW:Number = countX - x - 6;
         if (nameW < 1)
             nameW = 1;
-        layoutLabel(_nameLabel, x, 0, nameW, h);
-        layoutLabel(_countLabel, countX, 0, countW, h);
+        layoutLabel(_nameLabel, x, y, nameW, line);
+        layoutLabel(_countLabel, countX, y, countW, line);
+    }
+
+    /** Shared line box so name, count, chevron and icon share one vertical center. */
+    private function lineHeight(sample:Label, rowHeight:Number):Number
+    {
+        var measured:Number = sample ? sample.measuredHeight : 0;
+        if (!(measured >= 1) || measured > rowHeight)
+            measured = rowHeight;
+        return measured;
     }
 
     private function faLabel(tips:Boolean):Label
@@ -154,6 +173,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         label.setStyle("fontFamily", Theme.FONT_AWESOME);
         label.setStyle("fontSize", 14);
         label.setStyle("verticalAlign", "middle");
+        label.setStyle("paddingTop", 0);
+        label.setStyle("paddingBottom", 0);
         label.maxDisplayedLines = 1;
         label.setStyle("color", Theme.TEXT_SECONDARY);
         label.mouseEnabled = tips;
@@ -175,7 +196,7 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         // explicit width, not setActualSize: Label composes from explicitWidth.
         // setActualSize leaves explicitWidth NaN, so the next measure collapses to "...".
         label.x = x;
-        label.y = 0;
+        label.y = y;
         if (label.width != w)
             label.width = w;
         if (label.height != h)

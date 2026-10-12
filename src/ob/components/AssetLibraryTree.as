@@ -6,6 +6,8 @@ import flash.events.KeyboardEvent;
 import flash.ui.Keyboard;
 import flash.utils.Dictionary;
 
+import mx.events.FlexEvent;
+
 import mx.collections.ArrayList;
 import mx.core.ClassFactory;
 
@@ -35,6 +37,9 @@ public class AssetLibraryTree extends List
     private var _selectedKey:String = ThingCategory.ITEM;
     private var _expanded:Dictionary = new Dictionary();
     private var _syncing:Boolean = false;
+    private var _scrollY:Number = 0;
+    private var _scrollPending:Boolean = false;
+    private var _revealKey:String = null;
 
     public function AssetLibraryTree()
     {
@@ -117,7 +122,7 @@ public class AssetLibraryTree extends List
     }
 
     /** Chevron toggles. A DAT-section row notifies the host once. */
-    public function notifyClick(row:AssetLibraryRow, chevron:Boolean):void
+    public function notifyClick(row:AssetLibraryRow, chevron:Boolean, reveal:Boolean = false):void
     {
         if (!row)
             return;
@@ -149,12 +154,17 @@ public class AssetLibraryTree extends List
         if (pick == _selectedKey)
         {
             Log.info("Tree selection key=" + pick + " dropped reason=same");
-            rebuild(false);
             return;
         }
+        var opened:String = expansionSignature();
         _selectedKey = pick;
         expandTo(pick);
-        rebuild(false);
+        if (reveal)
+            _revealKey = pick;
+        if (opened != expansionSignature())
+            rebuild(false);
+        else
+            restyleRows();
         dispatchEvent(new Event("categoryPicked"));
     }
 
@@ -208,7 +218,7 @@ public class AssetLibraryTree extends List
             var row:AssetLibraryRow = dp.getItemAt(i) as AssetLibraryRow;
             if (row && row.selectable)
             {
-                notifyClick(row, false);
+                notifyClick(row, false, true);
                 return;
             }
         }
@@ -238,6 +248,14 @@ public class AssetLibraryTree extends List
 
     private function rebuild(dispatch:Boolean):void
     {
+        if (!_scrollPending)
+        {
+            _scrollY = verticalScrollPosition;
+            if (isNaN(_scrollY) || _scrollY < 0)
+                _scrollY = 0;
+            _scrollPending = true;
+            addEventListener(FlexEvent.UPDATE_COMPLETE, restoreScrollOnce);
+        }
         var rows:Array = [];
         var roots:Vector.<CategoryNode> = CategoryRegistry.tree(DatProfile.POKEMYTH_333);
         var q:String = normalizedQuery();
@@ -248,31 +266,69 @@ public class AssetLibraryTree extends List
         }
         _syncing = true;
         dataProvider = new ArrayList(rows);
-        revealSelection();
+        var index:int = indexOfKey(_selectedKey);
+        selectedIndex = index;
+        verticalScrollPosition = _scrollY;
         _syncing = false;
         if (dispatch)
             dispatchEvent(new Event("categoryPicked"));
     }
 
-    private function revealSelection():void
+    private function restoreScrollOnce(event:Event):void
     {
-        var index:int = -1;
-        var dp:ArrayList = dataProvider as ArrayList;
-        if (dp)
-        {
-            for (var i:int = 0; i < dp.length; i++)
-            {
-                var row:AssetLibraryRow = dp.getItemAt(i) as AssetLibraryRow;
-                if (row && row.key == _selectedKey)
-                {
-                    index = i;
-                    break;
-                }
-            }
-        }
-        selectedIndex = index;
-        if (index >= 0 && skin)
+        removeEventListener(FlexEvent.UPDATE_COMPLETE, restoreScrollOnce);
+        _scrollPending = false;
+        _syncing = true;
+        verticalScrollPosition = _scrollY;
+        var index:int = indexOfKey(_selectedKey);
+        if (selectedIndex != index)
+            selectedIndex = index;
+        if (_revealKey && index >= 0)
             ensureIndexIsVisible(index);
+        _revealKey = null;
+        _syncing = false;
+    }
+
+    /** Selection color and folder icon. The flattened rows stay put. */
+    private function restyleRows():void
+    {
+        var dp:ArrayList = dataProvider as ArrayList;
+        if (!dp)
+        {
+            rebuild(false);
+            return;
+        }
+        for (var i:int = 0; i < dp.length; i++)
+        {
+            var row:AssetLibraryRow = dp.getItemAt(i) as AssetLibraryRow;
+            if (!row)
+                continue;
+            var node:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, row.key);
+            row.ancestor = _selectedKey && row.key != _selectedKey && nodeContains(node, _selectedKey);
+            if (node)
+                row.iconName = iconFor(node, row.expanded);
+            dp.itemUpdated(row);
+        }
+        _syncing = true;
+        var index:int = indexOfKey(_selectedKey);
+        if (selectedIndex != index)
+            selectedIndex = index;
+        if (_revealKey && index >= 0)
+            ensureIndexIsVisible(index);
+        _revealKey = null;
+        _syncing = false;
+    }
+
+    private function expansionSignature():String
+    {
+        var parts:Array = [];
+        for (var key:String in _expanded)
+        {
+            if (_expanded[key] == true)
+                parts.push(key);
+        }
+        parts.sort();
+        return parts.join("|");
     }
 
     private function appendNode(rows:Array, node:CategoryNode, depth:int, query:String, selectedKey:String):uint
