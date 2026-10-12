@@ -250,9 +250,7 @@ public class AssetLibraryTree extends List
     {
         if (!_scrollPending)
         {
-            _scrollY = verticalScrollPosition;
-            if (isNaN(_scrollY) || _scrollY < 0)
-                _scrollY = 0;
+            _scrollY = readScroll();
             _scrollPending = true;
             addEventListener(FlexEvent.UPDATE_COMPLETE, restoreScrollOnce);
         }
@@ -268,7 +266,7 @@ public class AssetLibraryTree extends List
         dataProvider = new ArrayList(rows);
         var index:int = indexOfKey(_selectedKey);
         selectedIndex = index;
-        verticalScrollPosition = _scrollY;
+        writeScroll(_scrollY);
         _syncing = false;
         if (dispatch)
             dispatchEvent(new Event("categoryPicked"));
@@ -277,9 +275,16 @@ public class AssetLibraryTree extends List
     private function restoreScrollOnce(event:Event):void
     {
         removeEventListener(FlexEvent.UPDATE_COMPLETE, restoreScrollOnce);
+        callLater(applyScrollLater);
+    }
+
+    private function applyScrollLater():void
+    {
+        if (dataGroup)
+            dataGroup.validateNow();
         _scrollPending = false;
         _syncing = true;
-        verticalScrollPosition = _scrollY;
+        writeScroll(_scrollY);
         var index:int = indexOfKey(_selectedKey);
         if (selectedIndex != index)
             selectedIndex = index;
@@ -287,6 +292,25 @@ public class AssetLibraryTree extends List
             ensureIndexIsVisible(index);
         _revealKey = null;
         _syncing = false;
+    }
+
+    private function readScroll():Number
+    {
+        if (!dataGroup)
+            return 0;
+        var y:Number = dataGroup.verticalScrollPosition;
+        if (isNaN(y) || y < 0)
+            return 0;
+        return y;
+    }
+
+    private function writeScroll(y:Number):void
+    {
+        if (!dataGroup)
+            return;
+        if (isNaN(y) || y < 0)
+            y = 0;
+        dataGroup.verticalScrollPosition = y;
     }
 
     /** Selection color and folder icon. The flattened rows stay put. */
