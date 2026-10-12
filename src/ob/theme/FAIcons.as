@@ -34,6 +34,7 @@ public final class FAIcons
         if (_map)
             return;
         _map = new Dictionary();
+        _map["file"] = 0xF15B;
         _map["folder"] = 0xF07B;
         _map["folder-open"] = 0xF07C;
         _map["chevron-left"] = 0xF053;

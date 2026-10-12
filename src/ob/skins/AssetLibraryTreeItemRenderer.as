@@ -3,6 +3,7 @@ package ob.skins
 
 import flash.display.DisplayObject;
 import flash.events.MouseEvent;
+import flash.geom.Rectangle;
 
 import mx.graphics.SolidColor;
 
@@ -41,7 +42,9 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         mouseEnabled = true;
         mouseChildren = true;
         minWidth = 1;
-        minHeight = 1;
+        height = 28;
+        minHeight = 28;
+        maxHeight = 28;
         _created++;
         Log.info("Tree renderer created n=" + _created);
         addEventListener(MouseEvent.ROLL_OVER, hoverOn);
@@ -131,9 +134,10 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var x:Number = 4 + depth * 14;
         if (x < 0)
             x = 0;
+        scrollRect = new Rectangle(0, 0, w, h);
         layoutLabel(_chevron, x, 0, 16, h);
         x += 16;
-        layoutLabel(_icon, x, 0, 16, h);
+        layoutLabel(_icon, x, 0, 18, h);
         x += 18;
         var countW:Number = 64;
         var countX:Number = 176;
@@ -153,6 +157,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
         var label:Label = new Label();
         label.setStyle("fontFamily", Theme.FONT_AWESOME);
         label.setStyle("fontSize", 14);
+        label.setStyle("verticalAlign", "middle");
+        label.maxDisplayedLines = 1;
         label.setStyle("color", Theme.TEXT_SECONDARY);
         label.mouseEnabled = tips;
         label.mouseChildren = false;
@@ -170,8 +176,8 @@ public class AssetLibraryTreeItemRenderer extends ItemRenderer
             h = 1;
         if (!(x >= 0))
             x = 0;
-        label.move(x, Math.max(0, (h - 16) * 0.5));
-        label.setActualSize(w, 16);
+        label.move(x, 0);
+        label.setActualSize(w, h);
     }
 
     private function applyRow():void

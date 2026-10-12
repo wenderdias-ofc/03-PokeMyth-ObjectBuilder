@@ -65,6 +65,16 @@
                 dualDock.adoptPanels();
                 if (!dualDock.model || !dualDock.model.dual)
                     dualDock.model = DockLayoutModel.createDual();
+                if (referencePane)
+                {
+                    referencePane.bindTree(refTree);
+                    referencePane.bindPreview(refPreview);
+                }
+                if (destinationPane)
+                {
+                    destinationPane.bindTree(destTree);
+                    destinationPane.bindPreview(destPreview);
+                }
             }
 
             private function hideDockPanel(id:String):void
@@ -129,9 +139,23 @@
         metricsHold="dispatchEvent(new Event('metricsHold'))"
         metricsRelease="dispatchEvent(new Event('metricsRelease'))">
 
-        <dock:DockPanel panelId="reference" width="100%" height="100%">
+        <dock:DockPanel panelId="refLibrary" width="100%" height="100%">
             <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
-                <ui:PanelHeader iconName="folder" title="Reference" close="hideDockPanel('reference')"/>
+                <ui:PanelHeader iconName="folder" title="Reference Library" close="hideDockPanel('refLibrary')"/>
+                <ob:AssetLibraryTree id="refTree" width="100%" height="100%" minWidth="1" minHeight="1"
+                    toolTip="Reference library"/>
+            </s:VGroup>
+        </dock:DockPanel>
+        <dock:DockPanel panelId="refPreview" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="eye" title="Reference Preview" close="hideDockPanel('refPreview')"/>
+                <ob:ThingPreviewPanel id="refPreview" width="100%" height="100%" minWidth="1" minHeight="1"
+                    showZoom="true" showColorize="false" minPreviewSize="160"/>
+            </s:VGroup>
+        </dock:DockPanel>
+        <dock:DockPanel panelId="refObjects" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="cubes" title="Reference Objects" close="hideDockPanel('refObjects')"/>
         <ob:AssetBrowserPane id="referencePane"
             width="100%" height="100%"
             sideLabel="@Resource(key='referenceFile', bundle='strings')"
@@ -146,14 +170,27 @@
             clearMigrated="bubble('clearMigrated')"
             hideEmptyChanged="onHideEmptyChanged(event)"
             subCategoryChanged="bubble('refSubCategoryChanged')"
-            viewChanged="bubble('paneLayoutChanged')"
-            treeSized="bubble('paneLayoutChanged')"/>
+            viewChanged="bubble('paneLayoutChanged')"/>
             </s:VGroup>
         </dock:DockPanel>
 
-        <dock:DockPanel panelId="destination" width="100%" height="100%">
+        <dock:DockPanel panelId="destLibrary" width="100%" height="100%">
             <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
-                <ui:PanelHeader iconName="cubes" title="Destination" close="hideDockPanel('destination')"/>
+                <ui:PanelHeader iconName="folder" title="Destination Library" close="hideDockPanel('destLibrary')"/>
+                <ob:AssetLibraryTree id="destTree" width="100%" height="100%" minWidth="1" minHeight="1"
+                    toolTip="Destination library"/>
+            </s:VGroup>
+        </dock:DockPanel>
+        <dock:DockPanel panelId="destPreview" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="eye" title="Destination Preview" close="hideDockPanel('destPreview')"/>
+                <ob:ThingPreviewPanel id="destPreview" width="100%" height="100%" minWidth="1" minHeight="1"
+                    showZoom="true" showColorize="true" minPreviewSize="160"/>
+            </s:VGroup>
+        </dock:DockPanel>
+        <dock:DockPanel panelId="destObjects" width="100%" height="100%">
+            <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
+                <ui:PanelHeader iconName="cubes" title="Destination Objects" close="hideDockPanel('destObjects')"/>
         <ob:AssetBrowserPane id="destinationPane"
             width="100%" height="100%"
             sideLabel="@Resource(key='destinationFile', bundle='strings')"
@@ -163,7 +200,6 @@
             pageRequested="bubble('destPageRequested')"
             hideEmptyChanged="onHideEmptyChanged(event)"
             viewChanged="bubble('paneLayoutChanged')"
-            treeSized="bubble('paneLayoutChanged')"
             subCategoryChanged="bubble('destSubCategoryChanged')"
             newObject="bubble('newObject')"
             replace="bubbleThingList(event)"

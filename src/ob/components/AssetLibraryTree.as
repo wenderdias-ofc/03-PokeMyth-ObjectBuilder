@@ -10,6 +10,7 @@ import mx.collections.ArrayList;
 import mx.core.ClassFactory;
 
 import spark.components.List;
+import spark.layouts.VerticalLayout;
 import spark.events.RendererExistenceEvent;
 
 import nail.logging.Log;
@@ -39,6 +40,11 @@ public class AssetLibraryTree extends List
     {
         super();
         itemRenderer = new ClassFactory(AssetLibraryTreeItemRenderer);
+        var rows:VerticalLayout = new VerticalLayout();
+        rows.gap = 0;
+        rows.rowHeight = 28;
+        rows.variableRowHeight = false;
+        layout = rows;
         minWidth = 1;
         minHeight = 1;
         dragEnabled = false;
@@ -350,51 +356,12 @@ public class AssetLibraryTree extends List
 
     private function iconFor(node:CategoryNode, expanded:Boolean):String
     {
-        switch (node.key)
-        {
-            case ThingCategory.ITEM:
-                return "box-open";
-            case ThingCategory.OUTFITS:
-                return "shirt";
-            case ThingCategory.OUTFIT:
-                return "user";
-            case ThingCategory.NPC:
-                return "person-chalkboard";
-            case ThingCategory.POKEMON_FAMILY:
-                return "paw";
-            case "pokemonSprites":
-                return "image";
-            case "pokemonAddons":
-                return "puzzle-piece";
-            case "pokemonActions":
-                return "bolt";
-            case "movement":
-                return "person-running";
-            case ThingCategory.POKEMON_FLY:
-                return "feather";
-            case ThingCategory.POKEMON_SURF:
-                return "water";
-            case ThingCategory.POKEMON_RIDE:
-                return "horse";
-            case ThingCategory.POKEMON_COMBAT:
-            case ThingCategory.POKEMON_ABILITY:
-                return "swords";
-            case ThingCategory.EFFECTS:
-            case ThingCategory.VISUAL_EFFECT:
-            case ThingCategory.EFFECT_POKEBALL:
-                return "sparkles";
-            case ThingCategory.MISSILES:
-            case ThingCategory.MISSILE:
-            case ThingCategory.MISSILE_POKEBALL:
-                return "bullseye-arrow";
-        }
-        if (node.parentKey == "pokemonSprites")
-            return "image";
-        if (node.parentKey == "pokemonAddons")
-            return "puzzle-piece";
-        if (node.isGroup)
-            return expanded ? "folder-open" : "folder";
-        return "circle";
+        var branch:Boolean = node.showInSidebar || node.isGroup
+            || (node.children != null && node.children.length > 0);
+        if (!branch)
+            return "file";
+        var open:Boolean = expanded || (node.key == _selectedKey);
+        return open ? "folder-open" : "folder";
     }
 
     private function nodeContains(node:CategoryNode, key:String):Boolean

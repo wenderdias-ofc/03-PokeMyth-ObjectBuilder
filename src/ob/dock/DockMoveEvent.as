@@ -17,7 +17,7 @@ package ob.dock
         public function DockMoveEvent(panelId:String, fromColumn:int, fromIndex:int,
                 toColumn:int, toIndex:int)
         {
-            super(MOVED, true);
+            super(MOVED, false);
             this.panelId = panelId;
             this.fromColumn = fromColumn;
             this.fromIndex = fromIndex;

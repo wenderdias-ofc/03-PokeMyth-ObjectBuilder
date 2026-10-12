@@ -289,6 +289,12 @@ package ob.menu
             addPanelItem(windowMenu, "Editor", WINDOW_SHOW_EDITOR);
             addPanelItem(windowMenu, Resources.getString("sprites"), WINDOW_SHOW_SPRITES);
             addPanelItem(windowMenu, "Log", WINDOW_SHOW_LOG);
+            addPanelItem(windowMenu, "Reference Library", WINDOW_SHOW_REF_LIBRARY);
+            addPanelItem(windowMenu, "Reference Preview", WINDOW_SHOW_REF_PREVIEW);
+            addPanelItem(windowMenu, "Reference Objects", WINDOW_SHOW_REF_OBJECTS);
+            addPanelItem(windowMenu, "Destination Library", WINDOW_SHOW_DEST_LIBRARY);
+            addPanelItem(windowMenu, "Destination Preview", WINDOW_SHOW_DEST_PREVIEW);
+            addPanelItem(windowMenu, "Destination Objects", WINDOW_SHOW_DEST_OBJECTS);
             addPanelItem(windowMenu, "Animations", WINDOW_ANIMATIONS);
 
             var windowResetLayout:MenuItem = new MenuItem();
@@ -429,6 +435,12 @@ package ob.menu
             setMenuChecked(WINDOW_SHOW_EDITOR, m_application.showEditorPanel);
             setMenuChecked(WINDOW_SHOW_SPRITES, m_application.showSpritesPanel);
             setMenuChecked(WINDOW_SHOW_LOG, m_application.showLogPanel);
+            setMenuChecked(WINDOW_SHOW_REF_LIBRARY, m_application.dualPanelOpen("refLibrary"));
+            setMenuChecked(WINDOW_SHOW_REF_PREVIEW, m_application.dualPanelOpen("refPreview"));
+            setMenuChecked(WINDOW_SHOW_REF_OBJECTS, m_application.dualPanelOpen("refObjects"));
+            setMenuChecked(WINDOW_SHOW_DEST_LIBRARY, m_application.dualPanelOpen("destLibrary"));
+            setMenuChecked(WINDOW_SHOW_DEST_PREVIEW, m_application.dualPanelOpen("destPreview"));
+            setMenuChecked(WINDOW_SHOW_DEST_OBJECTS, m_application.dualPanelOpen("destObjects"));
             setMenuChecked(WINDOW_ANIMATIONS, m_application.animationsEnabled);
             Motion.skip("native menu items");
         }
@@ -534,6 +546,12 @@ package ob.menu
         public static const WINDOW_SHOW_EDITOR:String = "windowShowEditor";
         public static const WINDOW_SHOW_SPRITES:String = "windowShowSprites";
         public static const WINDOW_SHOW_LOG:String = "windowShowLog";
+        public static const WINDOW_SHOW_REF_LIBRARY:String = "windowShowRefLibrary";
+        public static const WINDOW_SHOW_REF_PREVIEW:String = "windowShowRefPreview";
+        public static const WINDOW_SHOW_REF_OBJECTS:String = "windowShowRefObjects";
+        public static const WINDOW_SHOW_DEST_LIBRARY:String = "windowShowDestLibrary";
+        public static const WINDOW_SHOW_DEST_PREVIEW:String = "windowShowDestPreview";
+        public static const WINDOW_SHOW_DEST_OBJECTS:String = "windowShowDestObjects";
         public static const WINDOW_RESET_LAYOUT:String = "windowResetLayout";
         public static const WINDOW_ANIMATIONS:String = "windowAnimations";
         public static const WINDOW_VERSIONS:String = "windowVersions";

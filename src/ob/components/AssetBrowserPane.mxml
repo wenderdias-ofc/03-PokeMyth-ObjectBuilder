@@ -5,7 +5,6 @@
     xmlns:nail="library://ns.nail.com/naillib"
     xmlns:otlib="otlib.components.*"
     xmlns:ob="ob.components.*"
-    xmlns:dock="ob.dock.*"
     width="100%" height="100%"
     fontSize="11"
    
@@ -46,7 +45,6 @@
         [Event(name="swapWithId", type="otlib.events.ThingListEvent")]
         [Event(name="undoSwapWithId", type="otlib.events.ThingListEvent")]
         [Event(name="viewChanged", type="flash.events.Event")]
-        [Event(name="treeSized", type="flash.events.Event")]
     </fx:Metadata>
 
     <s:layout>
@@ -64,8 +62,6 @@
             import mx.collections.ArrayList;
             import mx.events.FlexEvent;
 
-            import flash.events.IEventDispatcher;
-
             import otlib.assets.Assets;
             import otlib.components.ThingList;
             import otlib.core.ClientVersion;
@@ -75,7 +71,9 @@
             import otlib.things.ItemSubCategory;
             import otlib.utils.ClientInfo;
             import otlib.utils.ThingListItem;
+            import ob.components.AssetLibraryTree;
             import ob.components.ListViewPager;
+            import ob.components.ThingPreviewPanel;
             import ob.settings.ObjectBuilderSettings;
 
             // --------------------------------------------------------------------------
@@ -96,11 +94,9 @@
             private var _listPageSize:uint = 100;
             private var _pageRequestTimer:Timer;
             private var _startupHold:Boolean = false;
-            private var _treeFraction:Number = 0.35;
             private var _pageFromLayout:Boolean = false;
-            private var _splitDrag:Boolean = false;
-            private var _splitStartY:Number = 0;
-            private var _splitStartFraction:Number = 0.35;
+            private var _boundTree:AssetLibraryTree;
+            private var _boundPreview:ThingPreviewPanel;
 
             [Bindable]
             public function get sideLabel():String { return _sideLabel; }
@@ -218,21 +214,23 @@
                 syncPageSizeDisplay();
             }
 
-            public function get treeFraction():Number
+            public function bindTree(tree:AssetLibraryTree):void
             {
-                return _treeFraction;
+                if (_boundTree)
+                    _boundTree.removeEventListener("categoryPicked", treePicked);
+                _boundTree = tree;
+                if (_boundTree)
+                {
+                    _boundTree.addEventListener("categoryPicked", treePicked);
+                    refreshLibrary();
+                }
             }
 
-            public function set treeFraction(value:Number):void
+            public function bindPreview(preview:ThingPreviewPanel):void
             {
-                if (isNaN(value))
-                    value = 0.35;
-                if (value < 0.15)
-                    value = 0.15;
-                if (value > 0.7)
-                    value = 0.7;
-                _treeFraction = value;
-                applyTreeFraction();
+                _boundPreview = preview;
+                if (_boundPreview && _thingData)
+                    _boundPreview.applyThingData(_thingData);
             }
 
             public function get pageFromLayout():Boolean
@@ -276,6 +274,8 @@
             public function setThingData(data:ThingData):void
             {
                 _thingData = data;
+                if (_boundPreview)
+                    _boundPreview.applyThingData(data);
             }
 
             public function clear():void
@@ -286,6 +286,8 @@
                     thingList.dataProvider = new ArrayList();
                 if (thingGridList)
                     thingGridList.dataProvider = new ArrayList();
+                if (_boundPreview)
+                    _boundPreview.clear();
                 refreshLibrary();
             }
 
@@ -468,7 +470,7 @@
 
             private function gridMetricsChangedHandler(event:Event):void
             {
-                if (_applyInProgress || _startupHold || _splitDrag)
+                if (_applyInProgress || _startupHold)
                     return;
                 syncPageSizeDisplay();
                 if (objectsViewStack && objectsViewStack.selectedIndex == 1)
@@ -725,15 +727,15 @@
 
             private function refreshLibrary():void
             {
-                if (libraryTree)
-                    libraryTree.refresh(countOfSubCategory, _category, "");
+                if (_boundTree)
+                    _boundTree.refresh(countOfSubCategory, _category, "");
             }
 
             private function treePicked(event:Event):void
             {
-                if (_startupHold || !libraryTree)
+                if (_startupHold || !_boundTree)
                     return;
-                var key:String = libraryTree.selectedCategory;
+                var key:String = _boundTree.selectedCategory;
                 if (!key || key == _category)
                     return;
                 _category = key;
@@ -741,63 +743,6 @@
                 if (idStepper && _clientInfo && _clientInfo.loaded)
                     idStepper.value = idStepper.minimum;
                 dispatchEvent(new Event("categoryChanged"));
-            }
-
-            private function applyTreeFraction():void
-            {
-                if (libraryTree)
-                    libraryTree.percentHeight = _treeFraction * 100;
-                if (listColumn)
-                    listColumn.percentHeight = (1 - _treeFraction) * 100;
-            }
-
-            private function splitRoot():IEventDispatcher
-            {
-                if (systemManager && systemManager.getSandboxRoot())
-                    return systemManager.getSandboxRoot();
-                return stage;
-            }
-
-            private function splitterDown(event:MouseEvent):void
-            {
-                _splitDrag = true;
-                _splitStartY = event.stageY;
-                _splitStartFraction = _treeFraction;
-                if (thingGridList)
-                    thingGridList.suppressMetrics = true;
-                var root:IEventDispatcher = splitRoot();
-                if (!root)
-                    return;
-                root.addEventListener(MouseEvent.MOUSE_MOVE, splitterMove, true);
-                root.addEventListener(MouseEvent.MOUSE_UP, splitterUp, true);
-            }
-
-            private function splitterMove(event:MouseEvent):void
-            {
-                var h:Number = height;
-                if (!(h >= 1))
-                    return;
-                var next:Number = _splitStartFraction + (event.stageY - _splitStartY) / h;
-                treeFraction = next;
-            }
-
-            private function splitterUp(event:MouseEvent):void
-            {
-                var root:IEventDispatcher = splitRoot();
-                if (root)
-                {
-                    root.removeEventListener(MouseEvent.MOUSE_MOVE, splitterMove, true);
-                    root.removeEventListener(MouseEvent.MOUSE_UP, splitterUp, true);
-                }
-                _splitDrag = false;
-                if (thingGridList && !_startupHold)
-                    thingGridList.suppressMetrics = false;
-                dispatchEvent(new Event("treeSized"));
-                if (objectsViewStack && objectsViewStack.selectedIndex == 1)
-                {
-                    _pageFromLayout = true;
-                    schedulePageRequest();
-                }
             }
 
             private function refreshSubCategoryDropDown():void
@@ -812,13 +757,7 @@
         ]]>
     </fx:Script>
 
-    <ob:AssetLibraryTree id="libraryTree" width="100%" minWidth="1" minHeight="80"
-        percentHeight="35"
-        toolTip="Asset library"
-        categoryPicked="treePicked(event)"/>
-    <dock:DockSplitter width="100%" height="6" minHeight="6" vertical="false"
-        mouseDown="splitterDown(event)"/>
-    <s:VGroup id="listColumn" width="100%" percentHeight="65" gap="3" minWidth="1" minHeight="1">
+    <s:VGroup id="listColumn" width="100%" height="100%" gap="3" minWidth="1" minHeight="1">
         <s:HGroup width="100%" gap="4" verticalAlign="middle">
             <s:ToggleButton id="listViewButton" label="@Resource(key='list', bundle='strings')"
                 width="50%" height="22" selected="true" click="setObjectsView(0)"/>
