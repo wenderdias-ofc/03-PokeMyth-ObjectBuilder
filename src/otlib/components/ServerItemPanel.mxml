@@ -50,11 +50,6 @@
             public static const ACTION_PREVIEW_CLIENT_ID:String = "previewClientId";
             public static const VIEW_CHANGED:String = "viewChanged";
 
-            private static const LUA_SECTIONS:Array = [
-                "fields", "pokemon", "corpses", "containers", "equipment",
-                "structures", "consumables", "loot", "ambient", "misc"
-            ];
-
             private var _serverItemData:ServerItemData;
             private var _thingData:ThingData;
             private var _otbLoaded:Boolean;
@@ -66,6 +61,10 @@
             private var _previewSpriteHashMatch:Boolean = true;
             private var _hasPreviewSpriteHash:Boolean;
             private var _settings:ObjectBuilderSettings;
+            /** Root keys from items.lua, in file order. Empty when the file is not loaded. */
+            private var _luaSections:Array = [];
+            /** True after the user changes the Lua section dropdown. */
+            private var _sectionTouched:Boolean;
             private var _autoAnimSid:uint;
 
             public function set settings(value:ObjectBuilderSettings):void
@@ -324,13 +323,9 @@
                         desc = String(_editing.xmlAttributes["description"]);
                     descriptionInput.text = desc;
                 }
+                _sectionTouched = false;
+                applySectionSelection();
                 _suppressDefsSync = false;
-                if (sectionDropDown)
-                {
-                    var sec:String = _editing.luaSection || "misc";
-                    var secIdx:int = LUA_SECTIONS.indexOf(sec);
-                    sectionDropDown.selectedIndex = secIdx >= 0 ? secIdx : LUA_SECTIONS.indexOf("misc");
-                }
                 tradeAsStepper.value = _editing.tradeAs;
                 groundSpeedStepper.value = _editing.groundSpeed;
                 lightLevelStepper.value = _editing.lightLevel;
@@ -507,10 +502,13 @@
                 }
                 var topDescription:String = descriptionInput ? (descriptionInput.text || "") : "";
 
-                if (sectionDropDown && sectionDropDown.selectedItem)
-                    _editing.luaSection = String(sectionDropDown.selectedItem);
-                else
-                    _editing.luaSection = "misc";
+                if (sectionDropDown && _luaSections.length > 0)
+                {
+                    if (sectionDropDown.selectedIndex >= 0 && sectionDropDown.selectedItem != null)
+                        _editing.luaSection = String(sectionDropDown.selectedItem);
+                    else if (_sectionTouched)
+                        _editing.luaSection = "";
+                }
 
                 // Push top defs into AttributesEditor first so collect uses updated name/article/plural/description,
                 // then keep top as authoritative after collect (fixes Apply overwriting top with stale basics).
@@ -603,6 +601,83 @@
             protected function topDefsChangeHandler(event:Event):void
             {
                 pushTopDefsToAttributes();
+            }
+
+            /** Replaces the Lua section dropdown with the root keys from items.lua. */
+            public function setLuaSections(names:Array):void
+            {
+                var next:Array = [];
+                if (names)
+                {
+                    for each (var name:* in names)
+                    {
+                        var section:String = name == null ? "" : String(name);
+                        if (section.length > 0)
+                            next.push(section);
+                    }
+                }
+                if (!sectionDropDown)
+                {
+                    _luaSections = next;
+                    return;
+                }
+                if (sameSectionNames(next))
+                {
+                    applySectionSelection();
+                    return;
+                }
+                _luaSections = next;
+
+                var list:ArrayList = new ArrayList();
+                for each (var shown:String in _luaSections)
+                    list.addItem(shown);
+                sectionDropDown.dataProvider = list;
+
+                var loaded:Boolean = _luaSections.length > 0;
+                sectionDropDown.alpha = loaded ? 1 : 0.35;
+                sectionDropDown.toolTip = loaded ? null : "items.lua is not loaded";
+                applySectionSelection();
+            }
+
+            private function sameSectionNames(next:Array):Boolean
+            {
+                if (next.length != _luaSections.length)
+                    return false;
+                var i:int = 0;
+                var n:int = next.length;
+                while (i < n)
+                {
+                    if (next[i] != _luaSections[i])
+                        return false;
+                    i++;
+                }
+                return true;
+            }
+
+            private function applySectionSelection():void
+            {
+                if (!sectionDropDown)
+                    return;
+                if (!_editing || !_editing.luaSection || _editing.luaSection.length == 0)
+                {
+                    sectionDropDown.selectedIndex = -1;
+                    return;
+                }
+                sectionDropDown.selectedIndex = _luaSections.indexOf(_editing.luaSection);
+            }
+
+            protected function sectionChangeHandler(event:Event):void
+            {
+                if (_suppressDefsSync)
+                    return;
+                _sectionTouched = true;
+                if (_editing && sectionDropDown)
+                {
+                    if (sectionDropDown.selectedIndex >= 0 && sectionDropDown.selectedItem != null)
+                        _editing.luaSection = String(sectionDropDown.selectedItem);
+                    else
+                        _editing.luaSection = "";
+                }
             }
 
             protected function attributesEditorChangeHandler(event:Event):void
@@ -962,22 +1037,9 @@
             </s:VGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label text="Lua section" width="140"/>
-                <s:DropDownList id="sectionDropDown" width="180" requireSelection="true">
-                    <s:dataProvider>
-                        <s:ArrayList>
-                            <fx:String>fields</fx:String>
-                            <fx:String>pokemon</fx:String>
-                            <fx:String>corpses</fx:String>
-                            <fx:String>containers</fx:String>
-                            <fx:String>equipment</fx:String>
-                            <fx:String>structures</fx:String>
-                            <fx:String>consumables</fx:String>
-                            <fx:String>loot</fx:String>
-                            <fx:String>ambient</fx:String>
-                            <fx:String>misc</fx:String>
-                        </s:ArrayList>
-                    </s:dataProvider>
-                </s:DropDownList>
+                <s:DropDownList id="sectionDropDown" width="180" requireSelection="false"
+                    alpha="0.35" toolTip="items.lua is not loaded"
+                    change="sectionChangeHandler(event)"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="tradeAsLabel" text="@Resource(key='wareId', bundle='strings')" width="140"/>

@@ -33,15 +33,14 @@ package otlib.items
 
     /**
      * Writes PokeMyth items.lua from ServerItemList.
-     * Preserves luaSection grouping; unknown / new items go to "misc".
+     * Emits the sections recorded from the file, in that order, including empty ones.
+     * A luaSection that is not in that list is appended. Items with no section are
+     * written into an existing "misc" section when the file has one; otherwise a
+     * "misc" section is appended so the item is not dropped. The item's luaSection
+     * field is left unchanged.
      */
     public class ItemsLuaWriter
     {
-        private static const SECTION_ORDER:Array = [
-            "fields", "pokemon", "corpses", "containers", "equipment",
-            "structures", "consumables", "loot", "ambient", "misc"
-        ];
-
         private var _tagAttributeKeys:Array;
         private var _supportsFromToId:Boolean;
         private var _attributePriority:Object;
@@ -85,11 +84,20 @@ package otlib.items
                 for each (var tk:String in _tagAttributeKeys)
                     tagAttrsLookup[tk] = true;
 
-                // Group items by section (stable order within section by id)
+                // File order first, including empty sections. Extra item sections append.
                 var sections:Object = {};
-                var sectionNames:Array = SECTION_ORDER.concat();
-                for each (var sn:String in SECTION_ORDER)
-                    sections[sn] = [];
+                var seen:Object = {};
+                var sectionNames:Array = [];
+                var recorded:Array = items.luaSections;
+                for each (var recordedName:* in recorded)
+                {
+                    var known:String = recordedName == null ? "" : String(recordedName);
+                    if (known.length == 0 || seen[known])
+                        continue;
+                    seen[known] = true;
+                    sectionNames.push(known);
+                    sections[known] = [];
+                }
 
                 var itemsArray:Array = items.toArray();
                 itemsArray.sortOn("id", Array.NUMERIC);
@@ -101,11 +109,19 @@ package otlib.items
 
                     var section:String = item.luaSection;
                     if (!section || section.length == 0)
+                    {
+                        if (!seen["misc"])
+                        {
+                            seen["misc"] = true;
+                            sectionNames.push("misc");
+                            sections["misc"] = [];
+                        }
                         section = "misc";
-
-                    if (!sections[section])
+                    }
+                    else if (!sections[section])
                     {
                         sections[section] = [];
+                        seen[section] = true;
                         sectionNames.push(section);
                     }
                     sections[section].push(item);
@@ -343,7 +359,7 @@ package otlib.items
                 if (!areAttributesEqual(startItem, nextItem))
                     break;
                 // Ranges keep one section
-                if ((startItem.luaSection || "misc") != (nextItem.luaSection || "misc"))
+                if ((startItem.luaSection || "") != (nextItem.luaSection || ""))
                     break;
                 var catA:String = startItem.datCategory || "item";
                 var catB:String = nextItem.datCategory || "item";

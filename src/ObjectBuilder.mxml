@@ -2589,6 +2589,7 @@ THE SOFTWARE.
                 {
                     itemEditorPage.otbLoaded = _otbLoaded;
                     itemEditorPage.clientInfo = info;
+                    itemEditorPage.setLuaSections(info.otbLoaded ? info.luaSections : null);
                 }
             }
 

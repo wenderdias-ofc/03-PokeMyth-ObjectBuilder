@@ -74,6 +74,7 @@
             private var _pendingRemoveIds:Vector.<uint>;
             private var _pendingCount:uint;
             private var _pendingDuplicateServerId:uint;
+            private var _luaSections:Array;
 
             [Bindable]
             public function get otbLoaded():Boolean { return _otbLoaded; }
@@ -117,6 +118,23 @@
             public function get pendingRemoveIds():Vector.<uint> { return _pendingRemoveIds; }
             public function get pendingCount():uint { return _pendingCount; }
             public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
+
+            /** Root keys from the loaded items.lua, in file order. Null clears the list. */
+            public function setLuaSections(names:Array):void
+            {
+                _luaSections = [];
+                if (names)
+                {
+                    for each (var name:* in names)
+                    {
+                        var section:String = name == null ? "" : String(name);
+                        if (section.length > 0)
+                            _luaSections.push(section);
+                    }
+                }
+                if (_created && serverItemPanel)
+                    serverItemPanel.setLuaSections(_luaSections);
+            }
 
             public function set settings(value:ObjectBuilderSettings):void
             {
@@ -325,6 +343,8 @@
                 _created = true;
                 applyOtbLoadedState();
                 applyClientInfo();
+                if (serverItemPanel)
+                    serverItemPanel.setLuaSections(_luaSections);
                 if (_thingData)
                     serverItemPanel.thingData = _thingData;
 

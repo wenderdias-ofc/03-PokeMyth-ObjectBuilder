@@ -45,6 +45,8 @@ package otlib.items
         private var _source:String;
         private var _pos:int;
         private var _len:int;
+        /** Root keys of items = { }, in file order, including empty tables. */
+        private var _sectionNames:Array;
 
         public function ItemsLuaReader()
         {
@@ -133,11 +135,14 @@ package otlib.items
                     return false;
                 }
 
-                var root:Object = parseTable();
+                _sectionNames = [];
+                var root:Object = parseTable(true);
                 if (!root)
                     return false;
 
-                for (var sectionName:String in root)
+                items.luaSections = _sectionNames;
+
+                for each (var sectionName:String in _sectionNames)
                 {
                     var sectionValue:* = root[sectionName];
                     if (!(sectionValue is Array))
@@ -305,12 +310,12 @@ package otlib.items
          * Parses `{ ... }` as either a map (key = value pairs) or array of entries.
          * Section tables are arrays of item tables; attribute tables are maps.
          */
-        private function parseTable():Object
+        private function parseTable(recordKeys:Boolean = false):Object
         {
-            return parseTableOrArray() as Object;
+            return parseTableOrArray(recordKeys) as Object;
         }
 
-        private function parseTableOrArray():*
+        private function parseTableOrArray(recordKeys:Boolean = false):*
         {
             if (!matchChar("{"))
             {
@@ -370,6 +375,8 @@ package otlib.items
                     if (_lastError)
                         return null;
                     map[key] = val;
+                    if (recordKeys && key && key.length > 0)
+                        _sectionNames.push(key);
 
                     skipWsAndComments();
                     matchChar(",");
