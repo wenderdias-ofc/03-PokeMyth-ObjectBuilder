@@ -4665,6 +4665,7 @@ package
                 info.changed = clientChanged;
                 info.isTemporary = clientIsTemporary;
                 info.otbLoaded = otbLoaded;
+                info.luaSections = [];
 
                 // Add OTB version info if loaded
                 if (info.otbLoaded && _items.items)
@@ -4674,6 +4675,7 @@ package
                     info.otbItemsCount = _items.items.count;
                     info.minServerId = _items.items.minId;
                     info.maxServerId = _items.items.maxId;
+                    info.luaSections = _items.items.luaSections;
                 }
 
                 info.categoryMaxIds = _things.getCategoryMaxIds();

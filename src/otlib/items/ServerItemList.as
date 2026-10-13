@@ -62,6 +62,9 @@ package otlib.items
         /** Maximum Server ID */
         private var _maxId:uint = 0;
 
+        /** Root section names from items.lua, in file order. */
+        private var _luaSections:Array;
+
         // --------------------------------------------------------------------------
         // CONSTRUCTOR
         // --------------------------------------------------------------------------
@@ -70,11 +73,39 @@ package otlib.items
         {
             _items = new Dictionary();
             _itemsByClientId = new Dictionary();
+            _luaSections = [];
         }
 
         // --------------------------------------------------------------------------
         // GETTERS / SETTERS
         // --------------------------------------------------------------------------
+
+        /**
+         * Section names from the last items.lua read, in file order.
+         * Includes empty sections. A copy is returned.
+         */
+        public function get luaSections():Array
+        {
+            return _luaSections ? _luaSections.concat() : [];
+        }
+
+        public function set luaSections(value:Array):void
+        {
+            var seen:Object = {};
+            var ordered:Array = [];
+            if (value)
+            {
+                for each (var name:* in value)
+                {
+                    var section:String = name == null ? "" : String(name);
+                    if (section.length == 0 || seen[section])
+                        continue;
+                    seen[section] = true;
+                    ordered.push(section);
+                }
+            }
+            _luaSections = ordered;
+        }
 
         public function get count():uint
         {
@@ -432,7 +463,6 @@ package otlib.items
             item.clientId = clientId > 0 ? clientId : PLACEHOLDER_CLIENT_ID;
             item.name = "";
             item.isCustomCreated = true;
-            item.luaSection = "misc";
             item.spriteHash = new ByteArray();
             item.spriteHash.length = 16;
             item.movable = true;

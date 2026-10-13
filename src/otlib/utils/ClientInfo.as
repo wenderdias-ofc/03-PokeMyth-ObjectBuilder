@@ -74,6 +74,9 @@ package otlib.utils
         [Bindable]
         public var otbLoaded:Boolean;
 
+        /** items.lua root keys in file order. Empty when items.lua is not loaded. */
+        public var luaSections:Array;
+
         // Convenience getters for backward compatibility
         public function get attributeServer():String
         {

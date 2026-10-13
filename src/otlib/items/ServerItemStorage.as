@@ -560,8 +560,6 @@ package otlib.items
             if (item)
             {
                 item.datCategory = thing.category ? thing.category : "item";
-                if (!item.luaSection || item.luaSection.length == 0)
-                    item.luaSection = "misc";
             }
             invalidate();
             return item;
@@ -596,8 +594,6 @@ package otlib.items
             copy.id = _items.getNextAvailableServerId();
             copy.clientId = clientId;
             copy.isCustomCreated = true;
-            if (!copy.luaSection || copy.luaSection.length == 0)
-                copy.luaSection = "misc";
             _items.add(copy);
             invalidate();
             return copy;
@@ -625,8 +621,6 @@ package otlib.items
                 return null;
             }
             copy.isCustomCreated = true;
-            if (!copy.luaSection || copy.luaSection.length == 0)
-                copy.luaSection = source.luaSection || "misc";
             _items.add(copy);
             invalidate();
             return copy;
