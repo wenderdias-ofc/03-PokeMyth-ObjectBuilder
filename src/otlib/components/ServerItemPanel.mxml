@@ -580,6 +580,9 @@
                     var color:uint = mismatched ? Theme.DANGER : Theme.TEXT_PRIMARY;
                     box.setStyle("color", color);
                     box.setStyle("symbolColor", color);
+                    var toggleLabel:UIComponent = box.labelDisplay as UIComponent;
+                    if (toggleLabel)
+                        toggleLabel.setStyle("color", color);
                 }
                 showDatButton(button, mismatched);
             }
