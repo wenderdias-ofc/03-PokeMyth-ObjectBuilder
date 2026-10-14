@@ -99,6 +99,7 @@ package
     import ob.commands.things.GetServerItemListCommand;
     import ob.commands.things.SetCreatedThingIdsCommand;
     import ob.commands.things.SetServerItemListCommand;
+    import ob.commands.things.SetServerItemRowCommand;
     import ob.commands.things.ImportThingsFromFilesCommand;
     import ob.commands.things.NewThingCommand;
     import ob.commands.things.RemoveThingCommand;
@@ -1605,6 +1606,9 @@ package
 
             var existing:ServerItem = _items.getItem(data.id);
             var oldClientId:uint = existing ? existing.clientId : 0;
+            var oldCat:String = (existing && existing.datCategory && existing.datCategory.length > 0)
+                    ? existing.datCategory
+                    : ThingCategory.ITEM;
 
             if (_items.updateServerItemData(data))
             {
@@ -1620,8 +1624,8 @@ package
                     }
                 }
 
-                // Always refresh by the NEW client id + this Server ID.
-                // Shared placeholder CIDs (many SID â†’ 100) make getItemByClientId ambiguous.
+                // Refresh the open form from the saved slot. The list row is patched
+                // in place; the objects list is sent only when the look changed.
                 var viewClientId:uint = (updated && updated.clientId > 0)
                         ? updated.clientId
                         : (data.clientId > 0 ? data.clientId : refreshClientId);
@@ -1630,24 +1634,26 @@ package
                         ? updated.datCategory
                         : (data.datCategory ? data.datCategory : ThingCategory.ITEM);
 
+                if (updated)
+                    sendCommand(new SetServerItemRowCommand(buildServerItemListItem(updated)));
+
+                if (viewClientId != oldClientId || viewCat != oldCat)
+                {
+                    var listIds:Vector.<uint> = new Vector.<uint>();
+                    if (oldClientId > 0)
+                        listIds.push(oldClientId);
+                    if (viewClientId > 0 && viewClientId != oldClientId)
+                        listIds.push(viewClientId);
+                    if (listIds.length == 0 && viewClientId > 0)
+                        listIds.push(viewClientId);
+                    if (listIds.length > 0)
+                        sendThingList(listIds, viewCat, true);
+                }
+
                 if (viewClientId > 0 && _things.getThingType(viewClientId, viewCat))
                     getThingCallback(viewClientId, viewCat, viewServerId);
                 else if (viewClientId > 0)
                     Log.error(Resources.getString("thingNotFound", Resources.getString(viewCat), viewClientId));
-
-                var listIds:Vector.<uint> = new Vector.<uint>();
-                if (oldClientId > 0)
-                    listIds.push(oldClientId);
-                if (viewClientId > 0 && viewClientId != oldClientId)
-                    listIds.push(viewClientId);
-                if (listIds.length == 0 && viewClientId > 0)
-                    listIds.push(viewClientId);
-                if (listIds.length > 0)
-                    sendThingList(listIds, viewCat, true);
-
-                // Always refresh the OTB list for this slot so the list CID matches storage
-                if (data.id > 0)
-                    sendServerItemList(Vector.<uint>([data.id]), true);
 
                 saveAppliedServerItems();
             }
