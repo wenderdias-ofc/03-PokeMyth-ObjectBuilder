@@ -357,5 +357,78 @@ package otlib.items
             mismatches.maxReadWriteChars = serverItem.maxReadWriteChars != expected.maxReadWriteChars;
             return mismatches;
         }
+
+        /**
+         * One row per differing fieldMismatches key, plus name and sprite hash.
+         * Each object has field:String, otb:String, dat:String.
+         * otbItem is the current form (or stored item). datThing is the client thing.
+         */
+        public static function collectSyncDiff(otbItem:ServerItem, datThing:ThingType, spriteHashMatch:Boolean):Array
+        {
+            var rows:Array = [];
+            if (!otbItem || !datThing)
+                return rows;
+
+            var expected:ServerItem = createFromThingType(datThing, otbItem.id, 0, null);
+            if (!expected)
+                return rows;
+
+            addDiff(rows, "unpassable", otbItem.unpassable, expected.unpassable);
+            addDiff(rows, "blockMissiles", otbItem.blockMissiles, expected.blockMissiles);
+            addDiff(rows, "blockPathfinder", otbItem.blockPathfinder, expected.blockPathfinder);
+            addDiff(rows, "hasElevation", otbItem.hasElevation, expected.hasElevation);
+            addDiff(rows, "forceUse", otbItem.forceUse, expected.forceUse);
+            addDiff(rows, "multiUse", otbItem.multiUse, expected.multiUse);
+            addDiff(rows, "pickupable", otbItem.pickupable, expected.pickupable);
+            addDiff(rows, "movable", otbItem.movable, expected.movable);
+            addDiff(rows, "stackable", otbItem.stackable, expected.stackable);
+            addDiff(rows, "readable", otbItem.readable, expected.readable);
+            addDiff(rows, "rotatable", otbItem.rotatable, expected.rotatable);
+            addDiff(rows, "hangable", otbItem.hangable, expected.hangable);
+            addDiff(rows, "hookEast", otbItem.hookEast, expected.hookEast);
+            addDiff(rows, "hookSouth", otbItem.hookSouth, expected.hookSouth);
+            addDiff(rows, "ignoreLook", otbItem.ignoreLook, expected.ignoreLook);
+            addDiff(rows, "isAnimation", otbItem.isAnimation, expected.isAnimation);
+            addDiff(rows, "fullGround", otbItem.fullGround, expected.fullGround);
+            addNumberDiff(rows, "groundSpeed", otbItem.groundSpeed, expected.groundSpeed);
+            addNumberDiff(rows, "lightLevel", otbItem.lightLevel, expected.lightLevel);
+            addNumberDiff(rows, "lightColor", otbItem.lightColor, expected.lightColor);
+            addNumberDiff(rows, "minimapColor", otbItem.minimapColor, expected.minimapColor);
+            addNumberDiff(rows, "tradeAs", otbItem.tradeAs, expected.tradeAs);
+            addNumberDiff(rows, "stackOrder", otbItem.stackOrder, expected.stackOrder);
+            addNumberDiff(rows, "type", otbItem.type, expected.type);
+            addNumberDiff(rows, "maxReadChars", otbItem.maxReadChars, expected.maxReadChars);
+            addNumberDiff(rows, "maxReadWriteChars", otbItem.maxReadWriteChars, expected.maxReadWriteChars);
+
+            var otbName:String = otbItem.name ? otbItem.name : "";
+            var datName:String = datThing.marketName ? datThing.marketName : "";
+            if (otbName != datName)
+            {
+                rows.push({ field: "name", otb: otbName, dat: datName });
+            }
+            if (!spriteHashMatch || rows.length > 0)
+            {
+                rows.push({
+                    field: "spriteHash",
+                    otb: spriteHashMatch ? "matches" : "differs",
+                    dat: spriteHashMatch ? "matches" : "differs"
+                });
+            }
+            return rows;
+        }
+
+        private static function addDiff(rows:Array, field:String, otbValue:Boolean, datValue:Boolean):void
+        {
+            if (otbValue == datValue)
+                return;
+            rows.push({ field: field, otb: otbValue ? "yes" : "no", dat: datValue ? "yes" : "no" });
+        }
+
+        private static function addNumberDiff(rows:Array, field:String, otbValue:uint, datValue:uint):void
+        {
+            if (otbValue == datValue)
+                return;
+            rows.push({ field: field, otb: String(otbValue), dat: String(datValue) });
+        }
     }
 }

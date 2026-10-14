@@ -16,20 +16,26 @@
             import flash.display.BitmapData;
             import flash.display.DisplayObject;
             import flash.events.Event;
+            import flash.events.EventDispatcher;
             import flash.events.MouseEvent;
 
             import mx.events.FlexEvent;
 
+            import spark.components.Button;
             import spark.components.CheckBox;
             import spark.components.DropDownList;
+            import spark.components.HGroup;
             import spark.components.Label;
             import spark.components.List;
             import spark.components.NumericStepper;
             import spark.components.Scroller;
             import spark.components.TextArea;
+            import spark.layouts.VerticalAlign;
 
             import otlib.animation.FrameGroup;
             import otlib.things.FrameGroupType;
+            import otlib.items.OtbSync;
+            import otlib.items.ServerItem;
             import otlib.items.ServerItemData;
             import otlib.items.ServerItemType;
             import otlib.events.ServerItemPanelEvent;
@@ -148,10 +154,11 @@
                     return;
                 }
 
-                _thingData = null;
+                if (!(data && data.hasEntry && data.clientId > 0 && _thingData && _thingData.id == data.clientId))
+                    _thingData = null;
                 serverItemData = data;
                 if (attributesEditor)
-                    attributesEditor.thingData = buildAttributesStub(data);
+                    attributesEditor.thingData = _thingData ? _thingData : buildAttributesStub(data);
             }
 
             private function buildAttributesStub(data:ServerItemData):ThingData
@@ -279,6 +286,7 @@
 
             private function refreshBindings():void
             {
+                _suppressDiff = true;
                 if (!_editing)
                     _editing = ServerItemData.fromServerItem(null);
 
@@ -295,7 +303,10 @@
                 syncClientIdMinimum();
                 syncDatCategoryDropDown();
 
-                refreshCurrentSpriteFrom(_thingData);
+                if (_thingData)
+                    refreshCurrentSpriteFrom(_thingData);
+                else if (!_editing.hasEntry || _editing.clientId == 0)
+                    refreshCurrentSpriteFrom(null);
 
                 nameInput.text = _editing.name || "";
                 // items.lua definition basics — suppress so programmatic fill does not loop into attributes
@@ -370,7 +381,286 @@
                 else
                     pushTopDefsToAttributes();
 
+                _suppressDiff = false;
+                rebuildSyncDiff();
                 notifyViewChanged();
+            }
+
+            private var _suppressDiff:Boolean;
+
+            /**
+             * Copies one DAT-derived value into the open form.
+             * Apply is what writes it. Sprite hash has no form field.
+             */
+            public function applyDatField(field:String):void
+            {
+                if (!field || field == "spriteHash" || !_editing || !_editing.hasEntry)
+                    return;
+                if (!_thingData || !_thingData.thing)
+                    return;
+
+                var expected:ServerItem = OtbSync.createFromThingType(_thingData.thing, _editing.id, 0, null);
+                if (!expected)
+                    return;
+
+                switch (field)
+                {
+                    case "name":
+                        nameInput.text = expected.name ? expected.name : "";
+                        _editing.name = nameInput.text;
+                        break;
+                    case "unpassable":
+                        unpassableCheckBox.selected = expected.unpassable;
+                        break;
+                    case "blockMissiles":
+                        blockMissilesCheckBox.selected = expected.blockMissiles;
+                        break;
+                    case "blockPathfinder":
+                        blockPathfinderCheckBox.selected = expected.blockPathfinder;
+                        break;
+                    case "hasElevation":
+                        hasElevationCheckBox.selected = expected.hasElevation;
+                        break;
+                    case "forceUse":
+                        forceUseCheckBox.selected = expected.forceUse;
+                        break;
+                    case "multiUse":
+                        multiUseCheckBox.selected = expected.multiUse;
+                        break;
+                    case "pickupable":
+                        pickupableCheckBox.selected = expected.pickupable;
+                        break;
+                    case "movable":
+                        movableCheckBox.selected = expected.movable;
+                        break;
+                    case "stackable":
+                        stackableCheckBox.selected = expected.stackable;
+                        break;
+                    case "readable":
+                        readableCheckBox.selected = expected.readable;
+                        break;
+                    case "rotatable":
+                        rotatableCheckBox.selected = expected.rotatable;
+                        break;
+                    case "hangable":
+                        hangableCheckBox.selected = expected.hangable;
+                        break;
+                    case "hookSouth":
+                        hookSouthCheckBox.selected = expected.hookSouth;
+                        break;
+                    case "hookEast":
+                        hookEastCheckBox.selected = expected.hookEast;
+                        break;
+                    case "ignoreLook":
+                        ignoreLookCheckBox.selected = expected.ignoreLook;
+                        break;
+                    case "fullGround":
+                        fullGroundCheckBox.selected = expected.fullGround;
+                        break;
+                    case "isAnimation":
+                        isAnimationCheckBox.selected = expected.isAnimation;
+                        break;
+                    case "tradeAs":
+                        tradeAsStepper.value = expected.tradeAs;
+                        break;
+                    case "groundSpeed":
+                        groundSpeedStepper.value = expected.groundSpeed;
+                        break;
+                    case "lightLevel":
+                        lightLevelStepper.value = expected.lightLevel;
+                        break;
+                    case "lightColor":
+                        lightColorStepper.value = expected.lightColor;
+                        break;
+                    case "minimapColor":
+                        minimapColorStepper.value = expected.minimapColor;
+                        break;
+                    case "maxReadChars":
+                        maxReadCharsStepper.value = expected.maxReadChars;
+                        break;
+                    case "maxReadWriteChars":
+                        maxReadWriteCharsStepper.value = expected.maxReadWriteChars;
+                        break;
+                    case "stackOrder":
+                        stackOrderDropDown.selectedIndex = Math.min(expected.stackOrder, 3);
+                        break;
+                    case "type":
+                        typeDropDown.selectedIndex = Math.min(expected.type, ServerItemType.DEPRECATED);
+                        break;
+                    default:
+                        return;
+                }
+                rebuildSyncDiff();
+            }
+
+            private function formAsServerItem():ServerItem
+            {
+                var item:ServerItem = new ServerItem();
+                if (_editing)
+                    item.id = _editing.id;
+                item.name = nameInput ? (nameInput.text || "") : "";
+                item.unpassable = unpassableCheckBox.selected;
+                item.blockMissiles = blockMissilesCheckBox.selected;
+                item.blockPathfinder = blockPathfinderCheckBox.selected;
+                item.hasElevation = hasElevationCheckBox.selected;
+                item.forceUse = forceUseCheckBox.selected;
+                item.multiUse = multiUseCheckBox.selected;
+                item.pickupable = pickupableCheckBox.selected;
+                item.movable = movableCheckBox.selected;
+                item.stackable = stackableCheckBox.selected;
+                item.readable = readableCheckBox.selected;
+                item.rotatable = rotatableCheckBox.selected;
+                item.hangable = hangableCheckBox.selected;
+                item.hookSouth = hookSouthCheckBox.selected;
+                item.hookEast = hookEastCheckBox.selected;
+                item.ignoreLook = ignoreLookCheckBox.selected;
+                item.fullGround = fullGroundCheckBox.selected;
+                item.isAnimation = isAnimationCheckBox.selected;
+                item.tradeAs = tradeAsStepper.value;
+                item.groundSpeed = groundSpeedStepper.value;
+                item.lightLevel = lightLevelStepper.value;
+                item.lightColor = lightColorStepper.value;
+                item.minimapColor = minimapColorStepper.value;
+                item.maxReadChars = maxReadCharsStepper.value;
+                item.maxReadWriteChars = maxReadWriteCharsStepper.value;
+                item.stackOrder = stackOrderDropDown.selectedIndex;
+                item.type = typeDropDown.selectedIndex;
+                return item;
+            }
+
+            private function rebuildSyncDiff():void
+            {
+                if (!syncDiffGroup || !syncDiffScroller)
+                    return;
+                syncDiffGroup.removeAllElements();
+
+                var rows:Array = [];
+                if (_editing && _editing.hasEntry && _thingData && _thingData.thing
+                        && unpassableCheckBox && nameInput)
+                    rows = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
+
+                var shown:Boolean = rows.length > 0;
+                syncDiffScroller.visible = shown;
+                syncDiffScroller.includeInLayout = shown;
+                if (!shown)
+                {
+                    applyMismatchStylesFrom(null);
+                    return;
+                }
+
+                var mismatch:Object = {};
+                for each (var row:Object in rows)
+                {
+                    var field:String = String(row.field);
+                    if (field != "spriteHash" && field != "name")
+                        mismatch[field] = true;
+                    addSyncDiffRow(field, diffText(field, String(row.otb), String(row.dat)));
+                }
+                applyMismatchStylesFrom(mismatch);
+            }
+
+            private function addSyncDiffRow(field:String, text:String):void
+            {
+                var line:HGroup = new HGroup();
+                line.percentWidth = 100;
+                line.gap = 6;
+                line.verticalAlign = VerticalAlign.MIDDLE;
+
+                var label:Label = new Label();
+                label.percentWidth = 100;
+                label.text = text;
+                label.setStyle("fontSize", 11);
+                label.setStyle("color", 0xFF6666);
+
+                var button:Button = new Button();
+                button.label = "Use DAT value";
+                button.height = 22;
+                if (field == "spriteHash")
+                {
+                    button.alpha = 0.35;
+                    button.toolTip = "Reload from DAT updates the sprite hash. Apply does not copy it.";
+                }
+                else
+                {
+                    button.alpha = 1;
+                    button.toolTip = "Copy the DAT value into the form. Apply writes it.";
+                    button.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void
+                    {
+                        if (event)
+                            applyDatField(field);
+                    });
+                }
+                line.addElement(label);
+                line.addElement(button);
+                syncDiffGroup.addElement(line);
+            }
+
+            private function diffText(field:String, otbValue:String, datValue:String):String
+            {
+                var label:String = diffLabel(field);
+                var otbShown:String = otbValue && otbValue.length > 0 ? otbValue : "(empty)";
+                var datShown:String = datValue && datValue.length > 0 ? datValue : "(empty)";
+                return label + ": OTB " + otbShown + " / DAT " + datShown;
+            }
+
+            private function diffLabel(field:String):String
+            {
+                switch (field)
+                {
+                    case "name":
+                        return "Name (OTB)";
+                    case "spriteHash":
+                        return "Sprite hash";
+                    case "blockMissiles":
+                        return resourceManager.getString("strings", "blockMissile");
+                    case "tradeAs":
+                        return resourceManager.getString("strings", "wareId");
+                    case "groundSpeed":
+                        return resourceManager.getString("strings", "groundSpeed");
+                    case "lightLevel":
+                        return resourceManager.getString("strings", "lightLevel");
+                    case "lightColor":
+                        return resourceManager.getString("strings", "lightColor");
+                    case "minimapColor":
+                        return resourceManager.getString("strings", "minimapColor");
+                    case "maxReadChars":
+                        return resourceManager.getString("strings", "maxReadChars");
+                    case "maxReadWriteChars":
+                        return resourceManager.getString("strings", "maxReadWriteChars");
+                    case "stackOrder":
+                        return resourceManager.getString("strings", "stackOrder");
+                    case "type":
+                        return resourceManager.getString("strings", "type");
+                    default:
+                        var named:String = resourceManager.getString("strings", field);
+                        return named && named.length > 0 ? named : field;
+                }
+            }
+
+            private function formFieldChangeHandler(event:Event):void
+            {
+                if (_suppressDiff)
+                    return;
+                rebuildSyncDiff();
+            }
+
+            private function watchDiffControls():void
+            {
+                var controls:Array = [
+                    nameInput, tradeAsStepper, groundSpeedStepper, lightLevelStepper, lightColorStepper,
+                    minimapColorStepper, maxReadCharsStepper, maxReadWriteCharsStepper,
+                    stackOrderDropDown, typeDropDown,
+                    unpassableCheckBox, movableCheckBox, blockMissilesCheckBox, blockPathfinderCheckBox,
+                    forceUseCheckBox, multiUseCheckBox, pickupableCheckBox, stackableCheckBox,
+                    readableCheckBox, rotatableCheckBox, hangableCheckBox, hookSouthCheckBox,
+                    hookEastCheckBox, hasElevationCheckBox, ignoreLookCheckBox, fullGroundCheckBox,
+                    isAnimationCheckBox
+                ];
+                for each (var control:EventDispatcher in controls)
+                {
+                    if (control)
+                        control.addEventListener(Event.CHANGE, formFieldChangeHandler);
+                }
             }
 
             private function clearFields():void
@@ -393,7 +683,6 @@
                 maxReadWriteCharsStepper.value = 0;
                 stackOrderDropDown.selectedIndex = 0;
                 typeDropDown.selectedIndex = 0;
-                currentSpriteImage.source = null;
                 _suppressClientIdChange = true;
                 if (_thingData)
                     clientIdStepper.value = _thingData.id;
@@ -836,6 +1125,7 @@
             protected function creationCompleteHandler(event:FlexEvent):void
             {
                 // Capture phase: stop Spark Scroller default wheel before it page-jumps.
+                watchDiffControls();
                 if (serverItemScroller)
                 {
                     serverItemScroller.addEventListener(
@@ -945,6 +1235,9 @@
     </s:layout>
 
     <s:Label id="statusLabel" text="{statusText}" color="{statusColor}" fontWeight="bold"/>
+    <s:Scroller id="syncDiffScroller" width="100%" maxHeight="140" visible="false" includeInLayout="false">
+        <s:VGroup id="syncDiffGroup" width="100%" gap="2"/>
+    </s:Scroller>
 
     <s:HGroup width="100%" verticalAlign="middle" gap="10">
         <s:Label text="@Resource(key='serverItemId', bundle='strings')" fontWeight="bold"/>
@@ -984,8 +1277,7 @@
     </s:HGroup>
 
     <s:Scroller id="serverItemScroller"
-        width="100%" height="100%"
-        enabled="{hasEntry}">
+        width="100%" height="100%">
         <s:VGroup width="100%" gap="12" padding="4">
             <s:HGroup gap="24" verticalAlign="top">
                 <s:VGroup gap="6" horizontalAlign="center">

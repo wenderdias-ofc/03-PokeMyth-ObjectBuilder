@@ -145,6 +145,8 @@ package
     import ob.commands.things.ReloadServerItemCommand;
     import ob.commands.things.DuplicateServerItemCommand;
     import ob.commands.things.DuplicateServerItemByIdCommand;
+    import ob.commands.things.FindNextOutOfSyncCommand;
+    import ob.commands.things.SetNextOutOfSyncCommand;
     import ob.commands.things.AppendServerItemsCommand;
     import ob.commands.things.FillServerIdGapsCommand;
     import ob.commands.things.UpdateServerItemCommand;
@@ -484,6 +486,7 @@ package
             _communicator.registerCallback(DuplicateServerItemByIdCommand, duplicateServerItemByIdCallback);
             _communicator.registerCallback(AppendServerItemsCommand, appendServerItemsCallback);
             _communicator.registerCallback(FillServerIdGapsCommand, fillServerIdGapsCallback);
+            _communicator.registerCallback(FindNextOutOfSyncCommand, findNextOutOfSyncCallback);
             _communicator.registerCallback(UpdateServerItemCommand, updateServerItemCallback);
             _communicator.registerCallback(RemoveServerItemCommand, removeServerItemCallback);
             _communicator.registerCallback(GetServerItemCommand, getServerItemCallback);
@@ -1597,6 +1600,40 @@ package
             {
                 Log.info("No Server ID gaps to fill.");
             }
+        }
+
+        private function findNextOutOfSyncCallback(afterServerId:uint):void
+        {
+            var next:ServerItem = null;
+            if (otbLoaded && _items && _items.items && _things)
+            {
+                for each (var item:ServerItem in _items.items.toArray())
+                {
+                    if (item.id <= afterServerId)
+                        continue;
+                    if (next && item.id >= next.id)
+                        continue;
+                    var cat:String = item.datCategory && item.datCategory.length > 0
+                            ? item.datCategory
+                            : ThingCategory.ITEM;
+                    var thing:ThingType = item.clientId > 0
+                            ? _things.getThingType(item.clientId, cat)
+                            : null;
+                    if (!thing || OtbSync.flagsMatch(item, thing, _version ? _version.value : 0))
+                        continue;
+                    next = item;
+                }
+            }
+
+            if (!next)
+            {
+                sendCommand(new SetNextOutOfSyncCommand(0, 0, ""));
+                return;
+            }
+            var nextCat:String = next.datCategory && next.datCategory.length > 0
+                    ? next.datCategory
+                    : ThingCategory.ITEM;
+            sendCommand(new SetNextOutOfSyncCommand(next.id, next.clientId, nextCat));
         }
 
         private function updateServerItemCallback(data:ServerItemData, refreshClientId:uint = 0):void
