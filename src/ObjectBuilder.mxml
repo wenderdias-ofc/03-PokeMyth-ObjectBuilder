@@ -181,6 +181,8 @@ THE SOFTWARE.
             import ob.commands.things.DuplicateServerItemByIdCommand;
             import ob.commands.things.AppendServerItemsCommand;
             import ob.commands.things.FillServerIdGapsCommand;
+            import ob.commands.things.FindNextOutOfSyncCommand;
+            import ob.commands.things.SetNextOutOfSyncCommand;
             import ob.commands.things.UpdateServerItemCommand;
             import ob.commands.things.RemoveServerItemCommand;
             import ob.commands.things.FindSpriteCandidatesCommand;
@@ -1897,6 +1899,19 @@ THE SOFTWARE.
                 sendCommand(new DuplicateServerItemByIdCommand(sid));
             }
 
+            private function itemEditorNextOutOfSyncHandler(event:Event):void
+            {
+                if (!itemEditorPage)
+                    return;
+                sendCommand(new FindNextOutOfSyncCommand(itemEditorPage.selectedServerId));
+            }
+
+            private function setNextOutOfSyncCallback(serverId:uint, clientId:uint, category:String):void
+            {
+                if (itemEditorPage)
+                    itemEditorPage.showNextOutOfSync(serverId, clientId, category);
+            }
+
             private function itemEditorServerItemActionHandler(event:ServerItemPanelEvent):void
             {
                 if (!event || !clientLoaded)
@@ -2227,6 +2242,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetRefThingListCommand, setRefThingListCallback);
                 _communicator.registerCallback(SetServerItemListCommand, setServerItemListCallback);
                 _communicator.registerCallback(SetServerItemRowCommand, setServerItemRowCallback);
+                _communicator.registerCallback(SetNextOutOfSyncCommand, setNextOutOfSyncCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
                 _communicator.registerCallback(BatchPixelAlignResultCommand, batchPixelAlignResultCallback);
@@ -3887,6 +3903,7 @@ THE SOFTWARE.
                     itemEditorPage.addEventListener(ItemEditorWindow.APPEND_SERVER_ITEMS, itemEditorAppendHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.FILL_SERVER_ID_GAPS, itemEditorFillGapsHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.DUPLICATE_SERVER_ITEM_BY_ID, itemEditorDuplicateByIdHandler);
+                    itemEditorPage.addEventListener(ItemEditorWindow.FIND_NEXT_OUT_OF_SYNC, itemEditorNextOutOfSyncHandler);
                     itemEditorPage.addEventListener(ServerItemPanelEvent.SERVER_ITEM_ACTION, itemEditorServerItemActionHandler);
                 }
 

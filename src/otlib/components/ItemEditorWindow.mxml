@@ -19,6 +19,7 @@
         [Event(name="appendServerItems", type="flash.events.Event")]
         [Event(name="fillServerIdGaps", type="flash.events.Event")]
         [Event(name="duplicateServerItemById", type="flash.events.Event")]
+        [Event(name="findNextOutOfSync", type="flash.events.Event")]
         [ResourceBundle("strings")]
     </fx:Metadata>
 
@@ -58,6 +59,7 @@
             public static const APPEND_SERVER_ITEMS:String = "appendServerItems";
             public static const FILL_SERVER_ID_GAPS:String = "fillServerIdGaps";
             public static const DUPLICATE_SERVER_ITEM_BY_ID:String = "duplicateServerItemById";
+            public static const FIND_NEXT_OUT_OF_SYNC:String = "findNextOutOfSync";
 
             private var _otbLoaded:Boolean;
             private var _clientInfo:ClientInfo;
@@ -309,6 +311,13 @@
                     completeListButton.enabled = _otbLoaded;
                 if (removeListButton)
                     removeListButton.enabled = hasSelection;
+                if (nextOutOfSyncButton)
+                {
+                    nextOutOfSyncButton.alpha = _otbLoaded ? 1 : 0.35;
+                    nextOutOfSyncButton.toolTip = _otbLoaded
+                            ? "Jump to the next out-of-sync server id."
+                            : "Server items are not loaded.";
+                }
             }
 
             private function applyClientInfo():void
@@ -416,6 +425,34 @@
                 serverIdStepper.lastDisplayedIdCallback = getLastDisplayedId;
                 setupContextMenu();
                 ensureListLoaded();
+            }
+
+            protected function nextOutOfSyncClickHandler(event:MouseEvent):void
+            {
+                if (!_otbLoaded)
+                    return;
+                dispatchEvent(new Event(FIND_NEXT_OUT_OF_SYNC));
+            }
+
+            /** Selects the row when it is already on this page. Otherwise asks for its page. */
+            public function showNextOutOfSync(serverId:uint, clientId:uint, category:String):void
+            {
+                if (!nextOutOfSyncButton)
+                    return;
+                if (serverId == 0)
+                {
+                    nextOutOfSyncButton.alpha = 0.35;
+                    nextOutOfSyncButton.toolTip = "No later out-of-sync item.";
+                    return;
+                }
+                nextOutOfSyncButton.alpha = 1;
+                nextOutOfSyncButton.toolTip = "Jump to the next out-of-sync server id.";
+                if (hasServerIdInList(serverId))
+                {
+                    serverItemList.selectedId = serverId;
+                    return;
+                }
+                requestSelectSlot(serverId, clientId, category);
             }
 
             protected function listChangeHandler(event:IndexChangeEvent):void
@@ -653,6 +690,11 @@
                 width="100%"
                 enabled="false"
                 change="stepperChangeHandler(event)"/>
+            <s:Button id="nextOutOfSyncButton"
+                label="Next out of sync"
+                width="100%" height="26"
+                toolTip="Jump to the next out-of-sync server id."
+                click="nextOutOfSyncClickHandler(event)"/>
             <s:HGroup width="100%" gap="4">
                 <s:Button id="createListButton"
                     label="@Resource(key='listCreate', bundle='strings')"
