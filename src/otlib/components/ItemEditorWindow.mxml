@@ -147,6 +147,8 @@
                 _previewClientId = 0;
                 if (_created && serverItemPanel)
                     serverItemPanel.thingData = data;
+                if (data && data.serverItemData)
+                    updateVisibleServerItemRow(data.serverItemData);
             }
 
             /** Panel update for OTB rows with clientId 0 (no DAT thing). */
@@ -166,6 +168,7 @@
                 }
                 if (_created && serverItemPanel)
                     serverItemPanel.setServerItemSlot(data);
+                updateVisibleServerItemRow(data);
             }
 
             public function hasServerIdInList(serverId:uint):Boolean
@@ -195,6 +198,19 @@
                 _prevPageId = prevPageId;
                 _nextPageId = nextPageId;
 
+                if (pageIdsMatch(items))
+                {
+                    var rowIndex:int = 0;
+                    var rowCount:int = items.length;
+                    while (rowIndex < rowCount)
+                    {
+                        serverItemList.updateItemInPlace(items[rowIndex]);
+                        rowIndex++;
+                    }
+                    applyOtbLoadedState();
+                    return;
+                }
+
                 serverItemList.rememberScroll();
                 if (forceUpdate)
                     serverItemList.forceNextUpdate();
@@ -205,11 +221,58 @@
                 {
                     serverItemList.ensureIdIsVisible(selectedIds[0]);
                     serverIdStepper.value = selectedIds[0];
-                    var item:ServerItemListItem = findListItem(selectedIds[0], items);
-                    if (item)
-                        requestSelectSlot(item.serverId, item.clientId, item.datCategory);
+                    if (serverItemList.selectedId != selectedIds[0])
+                    {
+                        var item:ServerItemListItem = findListItem(selectedIds[0], items);
+                        if (item)
+                            requestSelectSlot(item.serverId, item.clientId, item.datCategory);
+                    }
                 }
                 applyOtbLoadedState();
+            }
+
+            /** Patches one visible row, including a new thumbnail when the look changed. */
+            public function updateServerItemRow(item:ServerItemListItem):void
+            {
+                if (_created && serverItemList && item)
+                    serverItemList.updateItemInPlace(item);
+            }
+
+            /** Refreshes one visible row from the slot that was just loaded. */
+            public function updateVisibleServerItemRow(data:ServerItemData):void
+            {
+                if (!_created || !serverItemList || !data || !data.hasEntry)
+                    return;
+
+                var row:ServerItemListItem = new ServerItemListItem();
+                row.serverId = data.id;
+                row.clientId = data.clientId;
+                row.datCategory = data.datCategory;
+                if (data.nameXml && data.nameXml.length > 0)
+                    row.name = data.nameXml;
+                else
+                    row.name = data.name || "";
+                row.outOfSync = data.outOfSync;
+                serverItemList.updateItemInPlace(row);
+            }
+
+            private function pageIdsMatch(items:Vector.<ServerItemListItem>):Boolean
+            {
+                if (!items || !serverItemList || !serverItemList.dataProvider)
+                    return false;
+                if (serverItemList.dataProvider.length != items.length)
+                    return false;
+
+                var i:int = 0;
+                var n:int = items.length;
+                while (i < n)
+                {
+                    var current:ServerItemListItem = serverItemList.dataProvider.getItemAt(i) as ServerItemListItem;
+                    if (!current || !items[i] || current.serverId != items[i].serverId)
+                        return false;
+                    i++;
+                }
+                return true;
             }
 
             public function ensureListLoaded():void

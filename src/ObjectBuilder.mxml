@@ -157,6 +157,7 @@ THE SOFTWARE.
             import ob.commands.things.GetServerItemListCommand;
             import ob.commands.things.GetServerItemCommand;
             import ob.commands.things.SetServerItemListCommand;
+            import ob.commands.things.SetServerItemRowCommand;
             import ob.commands.things.SetServerItemDataCommand;
             import ob.commands.things.ImportThingsFromFilesCommand;
             import ob.commands.things.NewThingCommand;
@@ -2225,6 +2226,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetRefThingDataCommand, setRefThingDataCallback);
                 _communicator.registerCallback(SetRefThingListCommand, setRefThingListCallback);
                 _communicator.registerCallback(SetServerItemListCommand, setServerItemListCallback);
+                _communicator.registerCallback(SetServerItemRowCommand, setServerItemRowCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
                 _communicator.registerCallback(BatchPixelAlignResultCommand, batchPixelAlignResultCallback);
@@ -2768,6 +2770,12 @@ THE SOFTWARE.
 
                 if (itemEditorPage)
                     itemEditorPage.applyServerItemList(selectedIds, items, forceUpdate, prevPageId, nextPageId);
+            }
+
+            private function setServerItemRowCallback(item:ServerItemListItem):void
+            {
+                if (itemEditorPage && item)
+                    itemEditorPage.updateServerItemRow(item);
             }
 
             private function setServerItemDataCallback(data:ServerItemData):void

@@ -10,6 +10,7 @@ package otlib.components
     import spark.layouts.VerticalLayout;
 
     import otlib.components.renders.ServerItemListRenderer;
+    import otlib.utils.ServerItemListItem;
 
     /**
      * OTB slot list sorted by Server ID (ascending).
@@ -31,6 +32,48 @@ package otlib.components
             this.itemRenderer = new ClassFactory(ServerItemListRenderer);
             this.contextMenuEnabled = true;
             this.allowMultipleSelection = true;
+        }
+
+        /**
+         * Copies name, client id, category, and sync state onto the row with this
+         * server id and refreshes that renderer. Replaces the thumbnail only when
+         * the client id or category changed. Does not change scroll or selection.
+         */
+        public function updateItemInPlace(incoming:ServerItemListItem):void
+        {
+            if (!incoming || !dataProvider)
+                return;
+
+            var index:int = getIndexById(incoming.serverId);
+            if (index < 0)
+                return;
+
+            var current:ServerItemListItem = dataProvider.getItemAt(index) as ServerItemListItem;
+            if (!current)
+                return;
+
+            var currentCat:String = current.datCategory ? current.datCategory : "";
+            var incomingCat:String = incoming.datCategory ? incoming.datCategory : "";
+            var hasThumbnail:Boolean = incoming.pixels != null || incoming.thing != null || incoming.frameGroup != null;
+            var lookChanged:Boolean = hasThumbnail
+                    && (current.clientId != incoming.clientId || currentCat != incomingCat);
+            if (!lookChanged
+                    && current.name == incoming.name
+                    && current.outOfSync == incoming.outOfSync)
+                return;
+
+            current.name = incoming.name;
+            current.outOfSync = incoming.outOfSync;
+            if (lookChanged)
+            {
+                current.clientId = incoming.clientId;
+                current.datCategory = incoming.datCategory;
+                current.dispose();
+                current.thing = incoming.thing;
+                current.frameGroup = incoming.frameGroup;
+                current.pixels = incoming.pixels;
+            }
+            dataProvider.itemUpdated(current);
         }
     }
 }
