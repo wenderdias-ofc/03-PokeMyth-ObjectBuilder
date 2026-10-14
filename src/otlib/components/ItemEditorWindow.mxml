@@ -5,7 +5,6 @@
 -->
 <s:Group xmlns:fx="http://ns.adobe.com/mxml/2009"
     xmlns:s="library://ns.adobe.com/flex/spark"
-    xmlns:mx="library://ns.adobe.com/flex/mx"
     xmlns:otlib="otlib.components.*"
     xmlns:nail="library://ns.nail.com/naillib"
     width="100%"
@@ -401,6 +400,10 @@
             {
                 if (!event)
                     return;
+
+                // The panel event bubbles. Handle it here and stop it so ObjectBuilder
+                // does not run the same action a second time.
+                event.stopPropagation();
 
                 if (event.action == ServerItemPanel.ACTION_PREVIEW_CLIENT_ID
                         && event.serverItemData

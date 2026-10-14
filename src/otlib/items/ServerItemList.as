@@ -365,20 +365,6 @@ package otlib.items
         }
 
         /**
-         * Gets the highest Client ID in use
-         */
-        public function getMaxClientId():uint
-        {
-            var maxCid:uint = 0;
-            for each (var item:ServerItem in _items)
-            {
-                if (item.clientId > maxCid)
-                    maxCid = item.clientId;
-            }
-            return maxCid;
-        }
-
-        /**
          * Finds the next available Server ID (ItemEditor parity: scan from minId).
          */
         public function getNextAvailableServerId():uint

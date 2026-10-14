@@ -129,7 +129,6 @@ package otlib.items
 
                 stream.writeUTFBytes("items = {\n");
 
-                var sectionCount:int = 0;
                 for each (var secName:String in sectionNames)
                 {
                     if (!sections[secName])
@@ -161,7 +160,6 @@ package otlib.items
                     }
 
                     stream.writeUTFBytes("\t},\n");
-                    sectionCount++;
                 }
 
                 stream.writeUTFBytes("}\n");

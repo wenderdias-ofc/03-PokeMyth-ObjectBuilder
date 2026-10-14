@@ -1859,7 +1859,7 @@ THE SOFTWARE.
 
                 var count:uint = itemEditorPage.pendingRemoveIds.length;
                 Alert.show(
-                        "Remove " + count + " selected server item(s)? This only affects memory until you Compile with Save items checked.",
+                        "Remove " + count + " selected server item(s)? This stays in memory until Apply, or until the next Compile. Compile saves server items when they have unsaved changes.",
                         resourceManager.getString("strings", "warning"),
                         Alert.YES | Alert.NO,
                         this,
