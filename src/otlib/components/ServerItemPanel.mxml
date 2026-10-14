@@ -24,13 +24,11 @@
             import spark.components.Button;
             import spark.components.CheckBox;
             import spark.components.DropDownList;
-            import spark.components.HGroup;
             import spark.components.Label;
             import spark.components.List;
             import spark.components.NumericStepper;
             import spark.components.Scroller;
             import spark.components.TextArea;
-            import spark.layouts.VerticalAlign;
 
             import otlib.animation.FrameGroup;
             import otlib.things.FrameGroupType;
@@ -45,7 +43,13 @@
             import otlib.things.ItemSubCategory;
             import flash.utils.Dictionary;
             import mx.collections.ArrayList;
+            import mx.core.ClassFactory;
+            import mx.core.UIComponent;
             import ob.settings.ObjectBuilderSettings;
+            import ob.theme.FAIcons;
+            import ob.theme.Theme;
+
+            import otlib.components.renders.DatOptionRenderer;
 
             public static const ACTION_CREATE:String = "create";
             public static const ACTION_RELOAD:String = "reload";
@@ -212,26 +216,24 @@
                 if (!_otbLoaded || !hasEntry)
                     return 0xFFAA00;
                 if (_editing && _editing.outOfSync)
-                    return 0xFF6666;
-                return 0x66CC66;
+                    return Theme.DANGER;
+                return Theme.SUCCESS;
             }
 
             [Bindable("viewChanged")]
             public function get spriteHashStatusText():String
             {
-                if (!hasEntry)
+                if (!hasEntry || spriteHashMatches)
                     return "";
-                if (spriteHashMatches)
-                    return resourceManager.getString("strings", "serverItemSpriteHashMatch");
-                return resourceManager.getString("strings", "serverItemSpriteHashMismatch");
+                return "Sprite hash differs from DAT";
             }
 
             [Bindable("viewChanged")]
             public function get spriteHashStatusColor():uint
             {
-                if (!hasEntry)
-                    return 0xDFDFDF;
-                return spriteHashMatches ? 0x66CC66 : 0xFF6666;
+                if (!hasEntry || spriteHashMatches)
+                    return Theme.TEXT_PRIMARY;
+                return Theme.DANGER;
             }
 
             private function get spriteHashMatches():Boolean
@@ -530,111 +532,127 @@
 
             private function rebuildSyncDiff():void
             {
-                if (!syncDiffGroup || !syncDiffScroller)
-                    return;
-                syncDiffGroup.removeAllElements();
-
                 var rows:Array = [];
                 if (_editing && _editing.hasEntry && _thingData && _thingData.thing
                         && unpassableCheckBox && nameInput)
                     rows = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
 
-                var shown:Boolean = rows.length > 0;
-                syncDiffScroller.visible = shown;
-                syncDiffScroller.includeInLayout = shown;
-                if (!shown)
-                {
-                    applyMismatchStylesFrom(null);
-                    return;
-                }
-
-                var mismatch:Object = {};
+                var byField:Object = {};
                 for each (var row:Object in rows)
-                {
-                    var field:String = String(row.field);
-                    if (field != "spriteHash" && field != "name")
-                        mismatch[field] = true;
-                    addSyncDiffRow(field, diffText(field, String(row.otb), String(row.dat)));
-                }
-                applyMismatchStylesFrom(mismatch);
+                    byField[String(row.field)] = row;
+
+                paintToggle(unpassableCheckBox, unpassableDatButton, byField["unpassable"] != null);
+                paintToggle(blockMissilesCheckBox, blockMissilesDatButton, byField["blockMissiles"] != null);
+                paintToggle(blockPathfinderCheckBox, blockPathfinderDatButton, byField["blockPathfinder"] != null);
+                paintToggle(hasElevationCheckBox, hasElevationDatButton, byField["hasElevation"] != null);
+                paintToggle(forceUseCheckBox, forceUseDatButton, byField["forceUse"] != null);
+                paintToggle(multiUseCheckBox, multiUseDatButton, byField["multiUse"] != null);
+                paintToggle(pickupableCheckBox, pickupableDatButton, byField["pickupable"] != null);
+                paintToggle(movableCheckBox, movableDatButton, byField["movable"] != null);
+                paintToggle(stackableCheckBox, stackableDatButton, byField["stackable"] != null);
+                paintToggle(readableCheckBox, readableDatButton, byField["readable"] != null);
+                paintToggle(rotatableCheckBox, rotatableDatButton, byField["rotatable"] != null);
+                paintToggle(hangableCheckBox, hangableDatButton, byField["hangable"] != null);
+                paintToggle(hookSouthCheckBox, hookSouthDatButton, byField["hookSouth"] != null);
+                paintToggle(hookEastCheckBox, hookEastDatButton, byField["hookEast"] != null);
+                paintToggle(ignoreLookCheckBox, ignoreLookDatButton, byField["ignoreLook"] != null);
+                paintToggle(fullGroundCheckBox, fullGroundDatButton, byField["fullGround"] != null);
+                paintToggle(isAnimationCheckBox, isAnimationDatButton, byField["isAnimation"] != null);
+
+                paintValue(nameLabel, nameInput, nameDatLabel, nameDatButton, byField["name"]);
+                paintValue(tradeAsLabel, tradeAsStepper, tradeAsDatLabel, tradeAsDatButton, byField["tradeAs"]);
+                paintValue(groundSpeedLabel, groundSpeedStepper, groundSpeedDatLabel, groundSpeedDatButton, byField["groundSpeed"]);
+                paintValue(lightLevelLabel, lightLevelStepper, lightLevelDatLabel, lightLevelDatButton, byField["lightLevel"]);
+                paintValue(lightColorLabel, lightColorStepper, lightColorDatLabel, lightColorDatButton, byField["lightColor"]);
+                paintValue(minimapColorLabel, minimapColorStepper, minimapColorDatLabel, minimapColorDatButton, byField["minimapColor"]);
+                paintValue(maxReadCharsLabel, maxReadCharsStepper, maxReadCharsDatLabel, maxReadCharsDatButton, byField["maxReadChars"]);
+                paintValue(maxReadWriteCharsLabel, maxReadWriteCharsStepper, maxReadWriteCharsDatLabel, maxReadWriteCharsDatButton, byField["maxReadWriteChars"]);
+
+                paintDrop(stackOrderLabel, stackOrderDropDown, stackOrderDatButton, byField["stackOrder"]);
+                paintDrop(typeLabel, typeDropDown, typeDatButton, byField["type"]);
+                paintSpriteHash(byField["spriteHash"] != null);
             }
 
-            private function addSyncDiffRow(field:String, text:String):void
+            private function paintToggle(box:CheckBox, button:Button, mismatched:Boolean):void
             {
-                var line:HGroup = new HGroup();
-                line.percentWidth = 100;
-                line.gap = 6;
-                line.verticalAlign = VerticalAlign.MIDDLE;
-
-                var label:Label = new Label();
-                label.percentWidth = 100;
-                label.text = text;
-                label.setStyle("fontSize", 11);
-                label.setStyle("color", 0xFF6666);
-
-                var button:Button = new Button();
-                button.label = "Use DAT value";
-                button.height = 22;
-                if (field == "spriteHash")
+                if (box)
                 {
-                    button.alpha = 0.35;
-                    button.toolTip = "Reload from DAT updates the sprite hash. Apply does not copy it.";
+                    var color:uint = mismatched ? Theme.DANGER : Theme.TEXT_PRIMARY;
+                    box.setStyle("color", color);
+                    box.setStyle("symbolColor", color);
                 }
-                else
+                showDatButton(button, mismatched);
+            }
+
+            private function paintValue(label:Label, field:UIComponent, hint:Label, button:Button, row:Object):void
+            {
+                var mismatched:Boolean = row != null;
+                var color:uint = mismatched ? Theme.DANGER : Theme.TEXT_PRIMARY;
+                if (label)
+                    label.setStyle("color", color);
+                if (field)
                 {
-                    button.alpha = 1;
-                    button.toolTip = "Copy the DAT value into the form. Apply writes it.";
-                    button.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void
+                    field.setStyle("color", color);
+                    var editor:UIComponent = (field is NumericStepper)
+                            ? (NumericStepper(field).textDisplay as UIComponent)
+                            : null;
+                    if (editor)
+                        editor.setStyle("color", color);
+                }
+                if (hint)
+                {
+                    var datText:String = "";
+                    if (mismatched)
                     {
-                        if (event)
-                            applyDatField(field);
-                    });
+                        var shown:String = row.dat != null ? String(row.dat) : "";
+                        datText = "DAT: " + (shown.length > 0 ? shown : "(empty)");
+                    }
+                    hint.text = datText;
+                    hint.setStyle("color", Theme.SUCCESS);
+                    hint.visible = mismatched;
+                    hint.includeInLayout = mismatched;
                 }
-                line.addElement(label);
-                line.addElement(button);
-                syncDiffGroup.addElement(line);
+                showDatButton(button, mismatched);
             }
 
-            private function diffText(field:String, otbValue:String, datValue:String):String
+            private function paintDrop(label:Label, list:DropDownList, button:Button, row:Object):void
             {
-                var label:String = diffLabel(field);
-                var otbShown:String = otbValue && otbValue.length > 0 ? otbValue : "(empty)";
-                var datShown:String = datValue && datValue.length > 0 ? datValue : "(empty)";
-                return label + ": OTB " + otbShown + " / DAT " + datShown;
-            }
-
-            private function diffLabel(field:String):String
-            {
-                switch (field)
+                var mismatched:Boolean = row != null;
+                var color:uint = mismatched ? Theme.DANGER : Theme.TEXT_PRIMARY;
+                if (label)
+                    label.setStyle("color", color);
+                if (list)
                 {
-                    case "name":
-                        return "Name (OTB)";
-                    case "spriteHash":
-                        return "Sprite hash";
-                    case "blockMissiles":
-                        return resourceManager.getString("strings", "blockMissile");
-                    case "tradeAs":
-                        return resourceManager.getString("strings", "wareId");
-                    case "groundSpeed":
-                        return resourceManager.getString("strings", "groundSpeed");
-                    case "lightLevel":
-                        return resourceManager.getString("strings", "lightLevel");
-                    case "lightColor":
-                        return resourceManager.getString("strings", "lightColor");
-                    case "minimapColor":
-                        return resourceManager.getString("strings", "minimapColor");
-                    case "maxReadChars":
-                        return resourceManager.getString("strings", "maxReadChars");
-                    case "maxReadWriteChars":
-                        return resourceManager.getString("strings", "maxReadWriteChars");
-                    case "stackOrder":
-                        return resourceManager.getString("strings", "stackOrder");
-                    case "type":
-                        return resourceManager.getString("strings", "type");
-                    default:
-                        var named:String = resourceManager.getString("strings", field);
-                        return named && named.length > 0 ? named : field;
+                    list.setStyle("color", color);
+                    var closedLabel:UIComponent = list.labelDisplay as UIComponent;
+                    if (closedLabel)
+                        closedLabel.setStyle("color", color);
+                    DatOptionRenderer.datIndex[list] = mismatched ? int(row.dat) : -1;
+                    if (list.dropDown && list.dropDown.dataGroup)
+                        list.dropDown.dataGroup.invalidateDisplayList();
                 }
+                showDatButton(button, mismatched);
+            }
+
+            private function paintSpriteHash(mismatched:Boolean):void
+            {
+                if (!spriteHashLabel)
+                    return;
+                spriteHashLabel.visible = mismatched;
+                spriteHashLabel.includeInLayout = mismatched;
+                spriteHashLabel.setStyle("color", Theme.DANGER);
+                spriteHashLabel.toolTip = mismatched
+                        ? "Reload from DAT updates the sprite hash. Apply does not copy it."
+                        : null;
+            }
+
+            private function showDatButton(button:Button, mismatched:Boolean):void
+            {
+                if (!button)
+                    return;
+                button.visible = mismatched;
+                button.includeInLayout = mismatched;
+                button.toolTip = "Use DAT value";
             }
 
             private function formFieldChangeHandler(event:Event):void
@@ -646,6 +664,34 @@
 
             private function watchDiffControls():void
             {
+                wireDatButton(nameDatButton, "name");
+                wireDatButton(tradeAsDatButton, "tradeAs");
+                wireDatButton(groundSpeedDatButton, "groundSpeed");
+                wireDatButton(lightLevelDatButton, "lightLevel");
+                wireDatButton(lightColorDatButton, "lightColor");
+                wireDatButton(minimapColorDatButton, "minimapColor");
+                wireDatButton(maxReadCharsDatButton, "maxReadChars");
+                wireDatButton(maxReadWriteCharsDatButton, "maxReadWriteChars");
+                wireDatButton(stackOrderDatButton, "stackOrder");
+                wireDatButton(typeDatButton, "type");
+                wireDatButton(unpassableDatButton, "unpassable");
+                wireDatButton(movableDatButton, "movable");
+                wireDatButton(blockMissilesDatButton, "blockMissiles");
+                wireDatButton(blockPathfinderDatButton, "blockPathfinder");
+                wireDatButton(forceUseDatButton, "forceUse");
+                wireDatButton(multiUseDatButton, "multiUse");
+                wireDatButton(pickupableDatButton, "pickupable");
+                wireDatButton(stackableDatButton, "stackable");
+                wireDatButton(readableDatButton, "readable");
+                wireDatButton(rotatableDatButton, "rotatable");
+                wireDatButton(hangableDatButton, "hangable");
+                wireDatButton(hookSouthDatButton, "hookSouth");
+                wireDatButton(hookEastDatButton, "hookEast");
+                wireDatButton(hasElevationDatButton, "hasElevation");
+                wireDatButton(ignoreLookDatButton, "ignoreLook");
+                wireDatButton(fullGroundDatButton, "fullGround");
+                wireDatButton(isAnimationDatButton, "isAnimation");
+
                 var controls:Array = [
                     nameInput, tradeAsStepper, groundSpeedStepper, lightLevelStepper, lightColorStepper,
                     minimapColorStepper, maxReadCharsStepper, maxReadWriteCharsStepper,
@@ -661,6 +707,17 @@
                     if (control)
                         control.addEventListener(Event.CHANGE, formFieldChangeHandler);
                 }
+            }
+
+            private function wireDatButton(button:Button, field:String):void
+            {
+                if (!button)
+                    return;
+                button.addEventListener(MouseEvent.CLICK, function(event:MouseEvent):void
+                {
+                    if (event)
+                        applyDatField(field);
+                });
             }
 
             private function clearFields():void
@@ -766,8 +823,8 @@
                 if (!m)
                     m = _editing ? _editing.mismatchFields : null;
                 if (m && m[field])
-                    return 0xFF6666;
-                return 0xDFDFDF;
+                    return Theme.DANGER;
+                return Theme.TEXT_PRIMARY;
             }
 
             private function applyEditsToModel():void
@@ -1126,6 +1183,10 @@
             {
                 // Capture phase: stop Spark Scroller default wheel before it page-jumps.
                 watchDiffControls();
+                if (stackOrderDropDown)
+                    stackOrderDropDown.itemRenderer = new ClassFactory(DatOptionRenderer);
+                if (typeDropDown)
+                    typeDropDown.itemRenderer = new ClassFactory(DatOptionRenderer);
                 if (serverItemScroller)
                 {
                     serverItemScroller.addEventListener(
@@ -1235,9 +1296,6 @@
     </s:layout>
 
     <s:Label id="statusLabel" text="{statusText}" color="{statusColor}" fontWeight="bold"/>
-    <s:Scroller id="syncDiffScroller" width="100%" maxHeight="140" visible="false" includeInLayout="false">
-        <s:VGroup id="syncDiffGroup" width="100%" gap="2"/>
-    </s:Scroller>
 
     <s:HGroup width="100%" verticalAlign="middle" gap="10">
         <s:Label text="@Resource(key='serverItemId', bundle='strings')" fontWeight="bold"/>
@@ -1289,13 +1347,17 @@
                 </s:VGroup>
 
                 <s:VGroup gap="6" verticalAlign="middle" paddingTop="28">
-                    <s:Label text="{spriteHashStatusText}" color="{spriteHashStatusColor}" fontWeight="bold"/>
+                    <s:Label id="spriteHashLabel" text="{spriteHashStatusText}" color="{spriteHashStatusColor}" fontWeight="bold"/>
                 </s:VGroup>
             </s:HGroup>
 
             <s:HGroup width="100%" verticalAlign="middle">
-                <s:Label text="Name (OTB)" width="140"/>
+                <s:Label id="nameLabel" text="Name (OTB)" width="140"/>
                 <s:TextInput id="nameInput" width="100%"/>
+                <s:Label id="nameDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="nameDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label text="Display name (items.lua)" width="140"/>
@@ -1336,30 +1398,58 @@
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="tradeAsLabel" text="@Resource(key='wareId', bundle='strings')" width="140"/>
                 <s:NumericStepper id="tradeAsStepper" minimum="0" maximum="65535"/>
+                <s:Label id="tradeAsDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="tradeAsDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="groundSpeedLabel" text="@Resource(key='groundSpeed', bundle='strings')" width="140"/>
                 <s:NumericStepper id="groundSpeedStepper" minimum="0" maximum="65535"/>
+                <s:Label id="groundSpeedDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="groundSpeedDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="lightLevelLabel" text="@Resource(key='lightLevel', bundle='strings')" width="140"/>
                 <s:NumericStepper id="lightLevelStepper" minimum="0" maximum="255"/>
+                <s:Label id="lightLevelDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="lightLevelDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="lightColorLabel" text="@Resource(key='lightColor', bundle='strings')" width="140"/>
                 <s:NumericStepper id="lightColorStepper" minimum="0" maximum="255"/>
+                <s:Label id="lightColorDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="lightColorDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="minimapColorLabel" text="@Resource(key='minimapColor', bundle='strings')" width="140"/>
                 <s:NumericStepper id="minimapColorStepper" minimum="0" maximum="255"/>
+                <s:Label id="minimapColorDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="minimapColorDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="maxReadCharsLabel" text="@Resource(key='maxReadChars', bundle='strings')" width="140"/>
                 <s:NumericStepper id="maxReadCharsStepper" minimum="0" maximum="65535"/>
+                <s:Label id="maxReadCharsDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="maxReadCharsDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="maxReadWriteCharsLabel" text="@Resource(key='maxReadWriteChars', bundle='strings')" width="140"/>
                 <s:NumericStepper id="maxReadWriteCharsStepper" minimum="0" maximum="65535"/>
+                <s:Label id="maxReadWriteCharsDatLabel" visible="false" includeInLayout="false"/>
+                <s:Button id="maxReadWriteCharsDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="stackOrderLabel" text="@Resource(key='stackOrder', bundle='strings')" width="140"/>
@@ -1373,6 +1463,9 @@
                         </s:ArrayList>
                     </s:dataProvider>
                 </s:DropDownList>
+                <s:Button id="stackOrderDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
             <s:HGroup width="100%" verticalAlign="middle">
                 <s:Label id="typeLabel" text="@Resource(key='type', bundle='strings')" width="140"/>
@@ -1388,30 +1481,84 @@
                         </s:ArrayList>
                     </s:dataProvider>
                 </s:DropDownList>
+                <s:Button id="typeDatButton" styleName="faIcon" width="22" height="22"
+                    label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false"
+                    toolTip="Use DAT value"/>
             </s:HGroup>
 
             <mg:GroupBox label="@Resource(key='flags', bundle='strings')" width="100%">
                 <s:HGroup width="100%" gap="24" padding="8">
                     <s:VGroup gap="4" width="50%">
-                        <s:CheckBox id="unpassableCheckBox" label="@Resource(key='unpassable', bundle='strings')"/>
-                        <s:CheckBox id="movableCheckBox" label="@Resource(key='movable', bundle='strings')"/>
-                        <s:CheckBox id="blockMissilesCheckBox" label="@Resource(key='blockMissile', bundle='strings')"/>
-                        <s:CheckBox id="blockPathfinderCheckBox" label="@Resource(key='blockPathfinder', bundle='strings')"/>
-                        <s:CheckBox id="forceUseCheckBox" label="@Resource(key='forceUse', bundle='strings')"/>
-                        <s:CheckBox id="multiUseCheckBox" label="@Resource(key='multiUse', bundle='strings')"/>
-                        <s:CheckBox id="pickupableCheckBox" label="@Resource(key='pickupable', bundle='strings')"/>
-                        <s:CheckBox id="stackableCheckBox" label="@Resource(key='stackable', bundle='strings')"/>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="unpassableCheckBox" label="@Resource(key='unpassable', bundle='strings')" width="100%"/>
+                            <s:Button id="unpassableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="movableCheckBox" label="@Resource(key='movable', bundle='strings')" width="100%"/>
+                            <s:Button id="movableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="blockMissilesCheckBox" label="@Resource(key='blockMissile', bundle='strings')" width="100%"/>
+                            <s:Button id="blockMissilesDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="blockPathfinderCheckBox" label="@Resource(key='blockPathfinder', bundle='strings')" width="100%"/>
+                            <s:Button id="blockPathfinderDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="forceUseCheckBox" label="@Resource(key='forceUse', bundle='strings')" width="100%"/>
+                            <s:Button id="forceUseDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="multiUseCheckBox" label="@Resource(key='multiUse', bundle='strings')" width="100%"/>
+                            <s:Button id="multiUseDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="pickupableCheckBox" label="@Resource(key='pickupable', bundle='strings')" width="100%"/>
+                            <s:Button id="pickupableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="stackableCheckBox" label="@Resource(key='stackable', bundle='strings')" width="100%"/>
+                            <s:Button id="stackableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
                     </s:VGroup>
                     <s:VGroup gap="4" width="50%">
-                        <s:CheckBox id="readableCheckBox" label="@Resource(key='readable', bundle='strings')"/>
-                        <s:CheckBox id="rotatableCheckBox" label="@Resource(key='rotatable', bundle='strings')"/>
-                        <s:CheckBox id="hangableCheckBox" label="@Resource(key='hangable', bundle='strings')"/>
-                        <s:CheckBox id="hookSouthCheckBox" label="@Resource(key='hookSouth', bundle='strings')"/>
-                        <s:CheckBox id="hookEastCheckBox" label="@Resource(key='hookEast', bundle='strings')"/>
-                        <s:CheckBox id="hasElevationCheckBox" label="@Resource(key='hasElevation', bundle='strings')"/>
-                        <s:CheckBox id="ignoreLookCheckBox" label="@Resource(key='ignoreLook', bundle='strings')"/>
-                        <s:CheckBox id="fullGroundCheckBox" label="@Resource(key='fullGround', bundle='strings')"/>
-                        <s:CheckBox id="isAnimationCheckBox" label="@Resource(key='isAnimation', bundle='strings')"/>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="readableCheckBox" label="@Resource(key='readable', bundle='strings')" width="100%"/>
+                            <s:Button id="readableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="rotatableCheckBox" label="@Resource(key='rotatable', bundle='strings')" width="100%"/>
+                            <s:Button id="rotatableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="hangableCheckBox" label="@Resource(key='hangable', bundle='strings')" width="100%"/>
+                            <s:Button id="hangableDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="hookSouthCheckBox" label="@Resource(key='hookSouth', bundle='strings')" width="100%"/>
+                            <s:Button id="hookSouthDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="hookEastCheckBox" label="@Resource(key='hookEast', bundle='strings')" width="100%"/>
+                            <s:Button id="hookEastDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="hasElevationCheckBox" label="@Resource(key='hasElevation', bundle='strings')" width="100%"/>
+                            <s:Button id="hasElevationDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="ignoreLookCheckBox" label="@Resource(key='ignoreLook', bundle='strings')" width="100%"/>
+                            <s:Button id="ignoreLookDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="fullGroundCheckBox" label="@Resource(key='fullGround', bundle='strings')" width="100%"/>
+                            <s:Button id="fullGroundDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
+                        <s:HGroup verticalAlign="middle" gap="4" width="100%">
+                            <s:CheckBox id="isAnimationCheckBox" label="@Resource(key='isAnimation', bundle='strings')" width="100%"/>
+                            <s:Button id="isAnimationDatButton" styleName="faIcon" width="22" height="22" label="{FAIcons.glyph('circle-check')}" visible="false" includeInLayout="false" toolTip="Use DAT value"/>
+                        </s:HGroup>
                     </s:VGroup>
                 </s:HGroup>
             </mg:GroupBox>
