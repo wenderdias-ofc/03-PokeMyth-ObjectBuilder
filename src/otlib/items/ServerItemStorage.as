@@ -504,13 +504,6 @@ package otlib.items
             return _items.getItemsByClientId(clientId);
         }
 
-        public function getMaxClientId():uint
-        {
-            if (!_loaded || !_items)
-                return 0;
-            return _items.getMaxClientId();
-        }
-
         public function invalidate():void
         {
             if (!_changed)
