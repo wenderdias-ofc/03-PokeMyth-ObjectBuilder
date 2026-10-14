@@ -22,6 +22,12 @@
                     scroller.minViewportInset = showBorder ? 1 : 0;
                 if (fieldStroke)
                     fieldStroke.color = currentState == "open" ? Theme.ACCENT : Theme.BORDER;
+                if (labelDisplay && hostComponent && currentState != "disabled")
+                {
+                    var labelColor:* = hostComponent.getStyle("color");
+                    if (labelColor is uint)
+                        labelDisplay.setStyle("color", uint(labelColor));
+                }
                 super.updateDisplayList(unscaledWidth, unscaledHeight);
             }
         ]]>
@@ -71,6 +77,5 @@
 
     <s:Label id="labelDisplay" verticalAlign="middle" maxDisplayedLines="1"
              mouseEnabled="false" mouseChildren="false"
-             left="8" right="24" top="2" bottom="2"
-             color="{Theme.TEXT_PRIMARY}"/>
+             left="8" right="24" top="2" bottom="2"/>
 </s:SparkSkin>
