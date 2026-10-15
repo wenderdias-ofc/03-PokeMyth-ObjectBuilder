@@ -1904,8 +1904,10 @@ THE SOFTWARE.
                         function(e:CloseEvent):void
                         {
                             if (e.detail == Alert.YES)
+                            {
                                 itemEditorPage.dropPendingIds(itemEditorPage.pendingRemoveIds);
                                 sendCommand(new RemoveServerItemCommand(itemEditorPage.pendingRemoveIds));
+                            }
                         });
             }
 

@@ -85,8 +85,9 @@ package otlib.items
         public function toVector():Vector.<ServerItemData>
         {
             var items:Vector.<ServerItemData> = new Vector.<ServerItemData>();
-            for each (var entry:ServerItemData in _entries)
+            for (var key:String in _entries)
             {
+                var entry:ServerItemData = _entries[key] as ServerItemData;
                 if (entry)
                     items.push(entry.clone());
             }
