@@ -75,6 +75,7 @@
                     i++;
                 }
                 sectionDropDown.dataProvider = list;
+                sectionDropDown.requireSelection = list.length > 0;
                 if (list.length > 0)
                     sectionDropDown.selectedIndex = 0;
             }
@@ -102,7 +103,7 @@
         <s:Label id="warnLabel" width="100%" maxDisplayedLines="3" visible="false" includeInLayout="false"/>
         <s:HGroup width="100%" verticalAlign="middle" gap="8">
             <s:Label text="Lua section" width="90" color="0xDFDFDF"/>
-            <s:DropDownList id="sectionDropDown" width="100%" requireSelection="true"/>
+            <s:DropDownList id="sectionDropDown" width="100%"/>
         </s:HGroup>
     </s:VGroup>
 
