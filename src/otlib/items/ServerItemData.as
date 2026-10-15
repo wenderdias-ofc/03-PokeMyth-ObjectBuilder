@@ -184,6 +184,28 @@ package otlib.items
             return copy;
         }
 
+        /**
+         * True when items.lua will emit this item.
+         * Matches ItemsLuaWriter: a name, article, plural, or any attribute.
+         */
+        public function hasLuaDefinition():Boolean
+        {
+            if (nameXml && nameXml.length > 0)
+                return true;
+            if (article && article.length > 0)
+                return true;
+            if (plural && plural.length > 0)
+                return true;
+            if (!xmlAttributes)
+                return false;
+            for (var key:String in xmlAttributes)
+            {
+                if (key && key.length > 0)
+                    return true;
+            }
+            return false;
+        }
+
         /** True when every field the Item Editor form can change is equal. */
         public function sameForm(other:ServerItemData):Boolean
         {

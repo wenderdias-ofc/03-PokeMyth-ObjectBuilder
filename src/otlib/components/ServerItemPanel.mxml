@@ -1043,6 +1043,17 @@
                 return true;
             }
 
+            /** Sets the open form's Lua section without writing the worker. */
+            public function applyLuaSection(section:String):void
+            {
+                if (!_editing || !_editing.hasEntry)
+                    return;
+                _sectionTouched = true;
+                _editing.luaSection = section ? section : "";
+                applySectionSelection();
+                touchPending();
+            }
+
             private function applySectionSelection():void
             {
                 if (!sectionDropDown)

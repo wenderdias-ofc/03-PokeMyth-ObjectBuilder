@@ -20,6 +20,7 @@
         [Event(name="fillServerIdGaps", type="flash.events.Event")]
         [Event(name="duplicateServerItemById", type="flash.events.Event")]
         [Event(name="findNextOutOfSync", type="flash.events.Event")]
+        [Event(name="requestSectionSnapshots", type="flash.events.Event")]
         [ResourceBundle("strings")]
     </fx:Metadata>
 
@@ -47,6 +48,7 @@
 
             import otlib.components.ServerItemPanel;
             import otlib.components.QuantityPromptWindow;
+            import otlib.components.LuaSectionWindow;
             import otlib.events.ServerItemPanelEvent;
             import otlib.items.PendingEditBuffer;
             import otlib.items.ServerItemData;
@@ -63,6 +65,7 @@
             public static const FILL_SERVER_ID_GAPS:String = "fillServerIdGaps";
             public static const DUPLICATE_SERVER_ITEM_BY_ID:String = "duplicateServerItemById";
             public static const FIND_NEXT_OUT_OF_SYNC:String = "findNextOutOfSync";
+            public static const REQUEST_SECTION_SNAPSHOTS:String = "requestSectionSnapshots";
             public static const APPLY_PENDING_EDITS:String = "applyPendingEdits";
             public static const PREVIEW_DAT_SERVER_ITEM:String = "previewDatServerItem";
 
@@ -80,6 +83,9 @@
             private var _pendingRemoveIds:Vector.<uint>;
             private var _pendingCount:uint;
             private var _pendingDuplicateServerId:uint;
+            private var _sectionIds:Vector.<uint>;
+            private var _sectionWindow:LuaSectionWindow;
+            private var _sectionRequest:Boolean;
             private var _luaSections:Array;
             private var _buffer:PendingEditBuffer = new PendingEditBuffer();
             private var _loadedSnapshot:ServerItemData;
@@ -127,6 +133,7 @@
             public function get pendingRemoveIds():Vector.<uint> { return _pendingRemoveIds; }
             public function get pendingCount():uint { return _pendingCount; }
             public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
+            public function get sectionTargetIds():Vector.<uint> { return _sectionIds; }
 
             public function get pendingEditCount():int
             {
@@ -198,6 +205,7 @@
                 }
                 if (_created && serverItemPanel)
                     serverItemPanel.setLuaSections(_luaSections);
+                refreshSectionButton();
             }
 
             public function set settings(value:ObjectBuilderSettings):void
@@ -408,6 +416,26 @@
                             ? "Jump to the next out-of-sync server id."
                             : "Server items are not loaded.";
                 }
+                refreshSectionButton();
+            }
+
+            private function sectionActionReady():Boolean
+            {
+                return _luaSections && _luaSections.length > 0 && selectedServerIds.length > 0;
+            }
+
+            private function refreshSectionButton():void
+            {
+                if (!setSectionButton)
+                    return;
+                var ready:Boolean = sectionActionReady();
+                setSectionButton.alpha = ready ? 1 : 0.35;
+                if (!_luaSections || _luaSections.length == 0)
+                    setSectionButton.toolTip = "items.lua is not loaded.";
+                else if (selectedServerIds.length < 1)
+                    setSectionButton.toolTip = "Select a server item.";
+                else
+                    setSectionButton.toolTip = "Set the Lua section for the selected server items.";
             }
 
             private function applyClientInfo():void
@@ -526,6 +554,8 @@
                 var menu:ContextMenu = new ContextMenu();
                 menu.hideBuiltInItems();
 
+                var sectionItem:ContextMenuItem = new ContextMenuItem("Set Lua Section…");
+                sectionItem.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextSectionHandler);
                 var dup:ContextMenuItem = new ContextMenuItem("Duplicate");
                 dup.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextDuplicateHandler);
                 var rem:ContextMenuItem = new ContextMenuItem("Remove");
@@ -539,7 +569,7 @@
                 var cName:ContextMenuItem = new ContextMenuItem("Copy Name");
                 cName.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextCopyNameHandler);
 
-                menu.customItems.push(dup, rem, rel, cSid, cCid, cName);
+                menu.customItems.push(sectionItem, dup, rem, rel, cSid, cCid, cName);
                 serverItemList.contextMenu = menu;
             }
 
@@ -814,6 +844,136 @@
                 dispatchEvent(new Event(REMOVE_SERVER_ITEMS));
             }
 
+            private function contextSectionHandler(event:ContextMenuEvent):void
+            {
+                beginSetLuaSection();
+            }
+
+            /** Asks the worker for clones, then opens the section modal. */
+            private function beginSetLuaSection():void
+            {
+                if (!sectionActionReady() || _sectionWindow || _sectionRequest)
+                    return;
+                _sectionRequest = true;
+                captureOpenForm();
+                var selected:Vector.<uint> = selectedServerIds;
+                _sectionIds = new Vector.<uint>();
+                var i:int = 0;
+                while (i < selected.length)
+                {
+                    _sectionIds.push(selected[i]);
+                    i++;
+                }
+                dispatchEvent(new Event(REQUEST_SECTION_SNAPSHOTS));
+            }
+
+            /**
+             * Worker clones for the ids requested by Set Lua Section.
+             * Buffered edits stay in place; the modal only reads them.
+             */
+            public function receiveSectionSnapshots(items:Vector.<ServerItemData>):void
+            {
+                _sectionRequest = false;
+                var byId:Object = {};
+                if (items)
+                {
+                    var i:int = 0;
+                    while (i < items.length)
+                    {
+                        var row:ServerItemData = items[i];
+                        if (row && row.hasEntry && row.id > 0)
+                            byId[row.id] = row;
+                        i++;
+                    }
+                }
+                var changeCount:int = 0;
+                var skipped:int = 0;
+                var n:int = _sectionIds ? _sectionIds.length : 0;
+                var index:int = 0;
+                while (index < n)
+                {
+                    var source:ServerItemData = sourceForSection(_sectionIds[index], byId);
+                    if (source)
+                    {
+                        changeCount++;
+                        if (!source.hasLuaDefinition())
+                            skipped++;
+                    }
+                    index++;
+                }
+                if (changeCount == 0)
+                    return;
+                openSectionWindow(byId, changeCount, skipped);
+            }
+
+            private function sourceForSection(serverId:uint, workerById:Object):ServerItemData
+            {
+                if (_buffer.has(serverId))
+                    return _buffer.getEntry(serverId);
+                if (!workerById)
+                    return null;
+                var workerItem:ServerItemData = workerById[serverId] as ServerItemData;
+                return workerItem ? workerItem.clone() : null;
+            }
+
+            private function openSectionWindow(workerById:Object, changeCount:int, skipped:int):void
+            {
+                _sectionWindow = new LuaSectionWindow();
+                _sectionWindow.configure(luaSectionNames(), changeCount, skipped);
+                _sectionWindow.addEventListener(Event.CLOSE, function(closeEvent:Event):void
+                {
+                    var win:LuaSectionWindow = _sectionWindow;
+                    _sectionWindow = null;
+                    if (!win || win.detail != DialogDetail.OK)
+                        return;
+                    applySectionToSelection(win.sectionName, workerById);
+                });
+                _sectionWindow.open(systemManager.getSandboxRoot() as DisplayObjectContainer);
+            }
+
+            private function luaSectionNames():Array
+            {
+                var copy:Array = [];
+                var i:int = 0;
+                var n:int = _luaSections ? _luaSections.length : 0;
+                while (i < n)
+                {
+                    copy.push(String(_luaSections[i]));
+                    i++;
+                }
+                return copy;
+            }
+
+            private function applySectionToSelection(section:String, workerById:Object):void
+            {
+                if (!section || !_sectionIds)
+                    return;
+                var openId:uint = selectedServerId;
+                var touchedOpen:Boolean = false;
+                var i:int = 0;
+                while (i < _sectionIds.length)
+                {
+                    var serverId:uint = _sectionIds[i];
+                    var workerItem:ServerItemData = workerById ? workerById[serverId] as ServerItemData : null;
+                    var base:ServerItemData = sourceForSection(serverId, workerById);
+                    if (base)
+                    {
+                        base.luaSection = section;
+                        var keep:Boolean = _buffer.keepsDirty(serverId);
+                        if (keep || !workerItem || !base.sameForm(workerItem))
+                            _buffer.put(base, keep);
+                        else
+                            _buffer.remove(serverId);
+                        if (serverId == openId)
+                            touchedOpen = true;
+                    }
+                    i++;
+                }
+                syncPendingUi();
+                if (touchedOpen && serverItemPanel)
+                    serverItemPanel.applyLuaSection(section);
+            }
+
             private function contextDuplicateHandler(event:ContextMenuEvent):void
             {
                 triggerDuplicateSelected();
@@ -915,6 +1075,12 @@
                 width="100%" height="26"
                 toolTip="Jump to the next out-of-sync server id."
                 click="nextOutOfSyncClickHandler(event)"/>
+            <s:Button id="setSectionButton"
+                label="Set Lua Section…"
+                width="100%" height="26"
+                alpha="0.35"
+                toolTip="items.lua is not loaded."
+                click="beginSetLuaSection()"/>
             <s:HGroup width="100%" gap="4">
                 <s:Button id="createListButton"
                     label="@Resource(key='listCreate', bundle='strings')"
