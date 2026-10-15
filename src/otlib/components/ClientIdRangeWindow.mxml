@@ -29,8 +29,8 @@
             private var _categories:Array;
 
             public function get detail():uint { return _detail; }
-            public function get startId():uint { return uint(startStepper.value); }
-            public function get endId():uint { return uint(endStepper.value); }
+            public function get startId():uint { return parseClientId(startInput.text); }
+            public function get endId():uint { return parseClientId(endInput.text); }
 
             public function get category():String
             {
@@ -59,14 +59,10 @@
 
             private function applyConfigure():void
             {
-                if (!startStepper || !categoryDropDown)
+                if (!startInput || !categoryDropDown)
                     return;
-                startStepper.minimum = 1;
-                startStepper.maximum = 65535;
-                endStepper.minimum = 1;
-                endStepper.maximum = 65535;
-                startStepper.value = _startId;
-                endStepper.value = _endId;
+                startInput.text = _startId > 0 ? String(_startId) : "";
+                endInput.text = _endId > 0 ? String(_endId) : "";
 
                 var list:ArrayList = new ArrayList();
                 var i:int = 0;
@@ -110,13 +106,32 @@
                     categoryDropDown.selectedIndex = fallback;
             }
 
+            private function parseClientId(text:String):uint
+            {
+                if (!text)
+                    return 0;
+                var digits:String = text;
+                var i:int = 0;
+                while (i < digits.length)
+                {
+                    var ch:String = digits.charAt(i);
+                    if (ch < "0" || ch > "9")
+                        return 0;
+                    i++;
+                }
+                var value:Number = Number(digits);
+                if (isNaN(value) || value < 1 || value > 65535)
+                    return 0;
+                return uint(value);
+            }
+
             private function rangeCount():int
             {
-                var startId:uint = uint(startStepper.value);
-                var endId:uint = uint(endStepper.value);
-                if (endId < startId)
+                var startValue:uint = parseClientId(startInput.text);
+                var endValue:uint = parseClientId(endInput.text);
+                if (startValue == 0 || endValue == 0 || endValue < startValue)
                     return 0;
-                return int(endId - startId + 1);
+                return int(endValue - startValue + 1);
             }
 
             protected function rangeChangeHandler(event:Event):void
@@ -140,9 +155,15 @@
                 if (!countLabel)
                     return;
                 var range:int = rangeCount();
-                var startId:uint = uint(startStepper.value);
-                var endId:uint = uint(endStepper.value);
-                if (endId < startId)
+                var startValue:uint = parseClientId(startInput.text);
+                var endValue:uint = parseClientId(endInput.text);
+                if (startValue == 0 || endValue == 0)
+                {
+                    countLabel.text = "Selected " + _selectedCount + " items.";
+                    countLabel.setStyle("color", Theme.TEXT_PRIMARY);
+                    return;
+                }
+                if (endValue < startValue)
                 {
                     countLabel.text = "Selected " + _selectedCount + " items. End is before start.";
                     countLabel.setStyle("color", Theme.DANGER);
@@ -180,12 +201,12 @@
         <s:Label id="countLabel" width="100%" color="0xE8E8EA"/>
         <s:HGroup width="100%" verticalAlign="middle" gap="8">
             <s:Label text="Start client id" width="110" color="0xDFDFDF"/>
-            <s:NumericStepper id="startStepper" width="120" minimum="1" maximum="65535"
+            <s:TextInput id="startInput" width="120" restrict="0-9" maxChars="5"
                 change="rangeChangeHandler(event)"/>
         </s:HGroup>
         <s:HGroup width="100%" verticalAlign="middle" gap="8">
             <s:Label text="End client id" width="110" color="0xDFDFDF"/>
-            <s:NumericStepper id="endStepper" width="120" minimum="1" maximum="65535"
+            <s:TextInput id="endInput" width="120" restrict="0-9" maxChars="5"
                 change="rangeChangeHandler(event)"/>
         </s:HGroup>
         <s:HGroup width="100%" verticalAlign="middle" gap="8">
@@ -200,7 +221,7 @@
         <s:layout>
             <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
         </s:layout>
-        <s:Button label="Set client ids" minWidth="110" click="okClickHandler(event)"/>
+        <s:Button label="Apply" minWidth="110" click="okClickHandler(event)"/>
         <s:Button label="Cancel" minWidth="70" click="cancelClickHandler(event)"/>
     </s:BorderContainer>
 </mg:TitleWindow>

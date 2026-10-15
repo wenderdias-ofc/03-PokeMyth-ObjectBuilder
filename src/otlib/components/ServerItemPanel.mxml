@@ -1180,9 +1180,15 @@
                 dispatchAction(ACTION_FIND_CANDIDATES);
             }
 
+            /** Client id currently shown, without reading the rest of the form. */
+            public function get displayedClientId():uint
+            {
+                return clientIdStepper ? uint(clientIdStepper.value) : 0;
+            }
+
             protected function datCategoryChangeHandler(event:Event):void
             {
-                if (_suppressCategoryChange || !_editing || !_editing.hasEntry)
+                if (_suppressDiff || _suppressCategoryChange || !_editing || !_editing.hasEntry)
                     return;
                 if (datCategoryDropDown && datCategoryDropDown.selectedItem)
                 {
