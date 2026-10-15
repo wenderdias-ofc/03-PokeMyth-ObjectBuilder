@@ -13,7 +13,10 @@ package otlib.components.renders
     import spark.components.Label;
     import spark.components.supportClasses.ItemRenderer;
     import spark.primitives.BitmapImage;
+    import spark.primitives.Ellipse;
     import spark.primitives.Rect;
+
+    import ob.theme.Theme;
 
     import nail.logging.Log;
     import nail.utils.isNullOrEmpty;
@@ -28,6 +31,7 @@ package otlib.components.renders
         private var _labelDisplay:Label;
         private var _clientIdLabel:Label;
         private var _hovered:Boolean = false;
+        private var _dirtyDot:Ellipse;
 
         private var _fill:Rect;
         private var _border:Rect;
@@ -79,7 +83,7 @@ package otlib.components.renders
 
             _labelDisplay = new Label();
             _labelDisplay.left = 42;
-            _labelDisplay.right = 5;
+            _labelDisplay.right = 16;
             _labelDisplay.top = 6;
             _labelDisplay.mouseChildren = false;
             _labelDisplay.mouseEnabled = false;
@@ -87,7 +91,16 @@ package otlib.components.renders
 
             _clientIdLabel = new Label();
             _clientIdLabel.left = 42;
-            _clientIdLabel.right = 5;
+            _clientIdLabel.right = 16;
+
+            _dirtyDot = new Ellipse();
+            _dirtyDot.width = 8;
+            _dirtyDot.height = 8;
+            _dirtyDot.right = 6;
+            _dirtyDot.verticalCenter = 0;
+            _dirtyDot.fill = new SolidColor(Theme.ACCENT);
+            _dirtyDot.visible = false;
+            addElement(_dirtyDot);
             _clientIdLabel.bottom = 6;
             _clientIdLabel.setStyle("fontSize", 9);
             _clientIdLabel.setStyle("color", 0xAAAAAA);
@@ -171,6 +184,8 @@ package otlib.components.renders
 
             _clientIdLabel.text = resourceManager.getString("strings", "clientId") + ": " + item.clientId;
             _clientIdLabel.setStyle("color", item.outOfSync ? 0xFF6666 : 0xAAAAAA);
+            if (_dirtyDot)
+                _dirtyDot.visible = item.dirty;
 
             try
             {

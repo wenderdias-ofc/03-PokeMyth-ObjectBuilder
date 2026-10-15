@@ -184,6 +184,76 @@ package otlib.items
             return copy;
         }
 
+        /** True when every field the Item Editor form can change is equal. */
+        public function sameForm(other:ServerItemData):Boolean
+        {
+            if (!other)
+                return false;
+            if (id != other.id || clientId != other.clientId)
+                return false;
+            if ((datCategory || "") != (other.datCategory || ""))
+                return false;
+            if (type != other.type || stackOrder != other.stackOrder || hasStackOrder != other.hasStackOrder)
+                return false;
+            if ((name || "") != (other.name || ""))
+                return false;
+            if (unpassable != other.unpassable || blockMissiles != other.blockMissiles)
+                return false;
+            if (blockPathfinder != other.blockPathfinder || hasElevation != other.hasElevation)
+                return false;
+            if (forceUse != other.forceUse || multiUse != other.multiUse)
+                return false;
+            if (pickupable != other.pickupable || movable != other.movable)
+                return false;
+            if (stackable != other.stackable || readable != other.readable)
+                return false;
+            if (rotatable != other.rotatable || hangable != other.hangable)
+                return false;
+            if (hookSouth != other.hookSouth || hookEast != other.hookEast)
+                return false;
+            if (ignoreLook != other.ignoreLook || isAnimation != other.isAnimation)
+                return false;
+            if (fullGround != other.fullGround)
+                return false;
+            if (groundSpeed != other.groundSpeed || lightLevel != other.lightLevel)
+                return false;
+            if (lightColor != other.lightColor || maxReadChars != other.maxReadChars)
+                return false;
+            if (maxReadWriteChars != other.maxReadWriteChars || minimapColor != other.minimapColor)
+                return false;
+            if (tradeAs != other.tradeAs)
+                return false;
+            if ((nameXml || "") != (other.nameXml || ""))
+                return false;
+            if ((article || "") != (other.article || ""))
+                return false;
+            if ((plural || "") != (other.plural || ""))
+                return false;
+            if ((luaSection || "") != (other.luaSection || ""))
+                return false;
+            return attributesEqual(xmlAttributes, other.xmlAttributes);
+        }
+
+        private static function attributesEqual(a:Object, b:Object):Boolean
+        {
+            if (a == b)
+                return true;
+            if (!a || !b)
+                return !a && !b;
+            var key:String;
+            for (key in a)
+            {
+                if (!b.hasOwnProperty(key) || String(a[key]) != String(b[key]))
+                    return false;
+            }
+            for (key in b)
+            {
+                if (!a.hasOwnProperty(key))
+                    return false;
+            }
+            return true;
+        }
+
         public function applyTo(item:ServerItem):void
         {
             if (!item)

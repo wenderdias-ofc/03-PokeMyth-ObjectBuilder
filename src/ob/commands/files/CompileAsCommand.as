@@ -28,6 +28,7 @@ package ob.commands.files
 
     import otlib.core.Version;
     import otlib.core.ClientFeatures;
+    import otlib.items.ServerItemData;
 
     public final class CompileAsCommand extends WorkerCommand
     {
@@ -41,7 +42,8 @@ package ob.commands.files
                 serverItemsBinaryPeer:String,
                 version:Version,
                 features:ClientFeatures,
-                saveServerItems:Boolean = false)
+                saveServerItems:Boolean = false,
+                pendingItems:Vector.<ServerItemData> = null)
         {
             super(datFile.nativePath,
                     sprFile.nativePath,
@@ -49,7 +51,8 @@ package ob.commands.files
                     serverItemsBinaryPeer,
                     version,
                     features,
-                    saveServerItems);
+                    saveServerItems,
+                    pendingItems);
         }
     }
 }

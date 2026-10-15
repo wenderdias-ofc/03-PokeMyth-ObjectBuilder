@@ -59,11 +59,13 @@ package otlib.components
                     && (current.clientId != incoming.clientId || currentCat != incomingCat);
             if (!lookChanged
                     && current.name == incoming.name
-                    && current.outOfSync == incoming.outOfSync)
+                    && current.outOfSync == incoming.outOfSync
+                    && current.dirty == incoming.dirty)
                 return;
 
             current.name = incoming.name;
             current.outOfSync = incoming.outOfSync;
+            current.dirty = incoming.dirty;
             if (lookChanged)
             {
                 current.clientId = incoming.clientId;
@@ -74,6 +76,12 @@ package otlib.components
                 current.pixels = incoming.pixels;
             }
             dataProvider.itemUpdated(current);
+        }
+
+        public function noteRowChanged(row:ServerItemListItem):void
+        {
+            if (row && dataProvider)
+                dataProvider.itemUpdated(row);
         }
     }
 }

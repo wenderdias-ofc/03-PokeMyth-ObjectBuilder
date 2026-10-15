@@ -150,6 +150,10 @@ package
     import ob.commands.things.AppendServerItemsCommand;
     import ob.commands.things.FillServerIdGapsCommand;
     import ob.commands.things.UpdateServerItemCommand;
+    import ob.commands.things.ApplyPendingServerItemsCommand;
+    import ob.commands.things.SetPendingApplyResultCommand;
+    import ob.commands.things.PreviewDatServerItemCommand;
+    import ob.commands.things.SetDatPreviewCommand;
     import ob.commands.things.RemoveServerItemCommand;
     import ob.commands.things.FindSpriteCandidatesCommand;
     import ob.commands.things.SetSpriteCandidatesCommand;
@@ -488,6 +492,8 @@ package
             _communicator.registerCallback(FillServerIdGapsCommand, fillServerIdGapsCallback);
             _communicator.registerCallback(FindNextOutOfSyncCommand, findNextOutOfSyncCallback);
             _communicator.registerCallback(UpdateServerItemCommand, updateServerItemCallback);
+            _communicator.registerCallback(ApplyPendingServerItemsCommand, applyPendingServerItemsCallback);
+            _communicator.registerCallback(PreviewDatServerItemCommand, previewDatServerItemCallback);
             _communicator.registerCallback(RemoveServerItemCommand, removeServerItemCallback);
             _communicator.registerCallback(GetServerItemCommand, getServerItemCallback);
             _communicator.registerCallback(FindSpriteCandidatesCommand, findSpriteCandidatesCallback);
@@ -1100,8 +1106,15 @@ package
                 serverItemsBinaryPeer:String,
                 version:Version,
                 features:ClientFeatures,
-                saveServerItems:Boolean = false):void
+                saveServerItems:Boolean = false,
+                pendingItems:Vector.<ServerItemData> = null):void
         {
+            if (pendingItems && pendingItems.length > 0)
+            {
+                if (!applyPendingServerItems(pendingItems, 0, false))
+                    return;
+            }
+
             if (isNullOrEmpty(datPath))
                 throw new NullOrEmptyArgumentError("datPath");
 
@@ -1634,6 +1647,137 @@ package
                     ? next.datCategory
                     : ThingCategory.ITEM;
             sendCommand(new SetNextOutOfSyncCommand(next.id, next.clientId, nextCat));
+        }
+
+        private function applyPendingServerItemsCallback(items:Vector.<ServerItemData>, focusServerId:uint = 0):void
+        {
+            applyPendingServerItems(items, focusServerId, true);
+        }
+
+        private function previewDatServerItemCallback(serverId:uint):void
+        {
+            if (!otbLoaded || !_items || serverId == 0)
+                return;
+
+            var existing:ServerItem = _items.getItem(serverId);
+            if (!existing)
+            {
+                Log.error("Server id " + serverId + " was not found. Nothing was written.");
+                return;
+            }
+
+            var cat:String = existing.datCategory && existing.datCategory.length > 0
+                    ? existing.datCategory
+                    : ThingCategory.ITEM;
+            var thing:ThingType = existing.clientId > 0 && _things
+                    ? _things.getThingType(existing.clientId, cat)
+                    : null;
+            if (!thing)
+            {
+                Log.error("Server id " + serverId + " has no DAT thing to reload.");
+                return;
+            }
+
+            var copy:ServerItem = existing.clone();
+            OtbSync.syncFromThingType(copy, thing, true, _version ? _version.value : 0, _sprites);
+            var data:ServerItemData = ServerItemData.fromServerItem(copy, false);
+            data.spriteHashMatch = true;
+            sendCommand(new SetDatPreviewCommand(data));
+        }
+
+        /**
+         * Validates every clone before writing. One failure leaves the OTB unchanged.
+         * @return false when nothing was written
+         */
+        private function applyPendingServerItems(items:Vector.<ServerItemData>, focusServerId:uint, saveNow:Boolean):Boolean
+        {
+            if (!otbLoaded || !_items || !items || items.length == 0)
+            {
+                sendCommand(new SetPendingApplyResultCommand(false, 0));
+                return false;
+            }
+
+            var index:int = 0;
+            while (index < items.length)
+            {
+                var pending:ServerItemData = items[index];
+                if (!pending || !pending.hasEntry || !_items.getItem(pending.id))
+                {
+                    var failedId:uint = pending ? pending.id : 0;
+                    Log.error("Server id " + failedId + " could not be applied. Nothing was written.");
+                    sendCommand(new SetPendingApplyResultCommand(false, failedId));
+                    return false;
+                }
+                index++;
+            }
+
+            index = 0;
+            while (index < items.length)
+            {
+                var data:ServerItemData = items[index];
+                var existing:ServerItem = _items.getItem(data.id);
+                var oldClientId:uint = existing ? existing.clientId : 0;
+                var oldCat:String = (existing && existing.datCategory && existing.datCategory.length > 0)
+                        ? existing.datCategory
+                        : ThingCategory.ITEM;
+
+                if (!_items.updateServerItemData(data))
+                {
+                    Log.error("Server id " + data.id + " could not be applied. Nothing was written.");
+                    sendCommand(new SetPendingApplyResultCommand(false, data.id));
+                    return false;
+                }
+
+                var updated:ServerItem = _items.getItem(data.id);
+                if (updated && updated.clientId != oldClientId)
+                {
+                    var mappedCat:String = updated.datCategory ? updated.datCategory : ThingCategory.ITEM;
+                    var mappedThing:ThingType = _things.getThingType(updated.clientId, mappedCat);
+                    if (mappedThing)
+                    {
+                        updated.spriteHash = _sprites.getSpriteHash(mappedThing);
+                        updated.spriteAssigned = true;
+                    }
+                }
+
+                if (updated)
+                    sendCommand(new SetServerItemRowCommand(buildServerItemListItem(updated)));
+
+                var viewCat:String = (updated && updated.datCategory)
+                        ? updated.datCategory
+                        : (data.datCategory ? data.datCategory : ThingCategory.ITEM);
+                var viewClientId:uint = updated ? updated.clientId : data.clientId;
+                if (viewClientId != oldClientId || viewCat != oldCat)
+                {
+                    var listIds:Vector.<uint> = new Vector.<uint>();
+                    if (oldClientId > 0)
+                        listIds.push(oldClientId);
+                    if (viewClientId > 0 && viewClientId != oldClientId)
+                        listIds.push(viewClientId);
+                    if (listIds.length > 0)
+                        sendThingList(listIds, viewCat, true);
+                }
+                index++;
+            }
+
+            if (saveNow)
+                saveAppliedServerItems();
+
+            if (focusServerId > 0)
+            {
+                var focus:ServerItem = _items.getItem(focusServerId);
+                if (focus && focus.clientId > 0)
+                {
+                    var focusCat:String = focus.datCategory && focus.datCategory.length > 0
+                            ? focus.datCategory
+                            : ThingCategory.ITEM;
+                    if (_things.getThingType(focus.clientId, focusCat))
+                        getThingCallback(focus.clientId, focusCat, focusServerId);
+                }
+            }
+
+            sendCommand(new SetPendingApplyResultCommand(true, 0));
+            return true;
         }
 
         private function updateServerItemCallback(data:ServerItemData, refreshClientId:uint = 0):void
