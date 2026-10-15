@@ -515,12 +515,15 @@
             {
                 if (!slot || !slot.hasEntry || !_buffer.has(slot.id) || !serverItemPanel)
                     return;
-                var current:ServerItemData = serverItemPanel.getEditedServerItemData();
-                if (!current || !current.sameForm(slot))
-                    return;
                 var buffered:ServerItemData = _buffer.getEntry(slot.id);
-                if (buffered)
-                    serverItemPanel.serverItemData = buffered;
+                if (!buffered)
+                    return;
+                // A client-id keystroke that is neither the worker value nor the buffer
+                // is still in progress. Leave that keystroke on screen.
+                var shown:uint = serverItemPanel.displayedClientId;
+                if (shown > 0 && shown != slot.clientId && shown != buffered.clientId)
+                    return;
+                serverItemPanel.serverItemData = buffered;
             }
 
             private function displayData(slot:ServerItemData):ServerItemData
