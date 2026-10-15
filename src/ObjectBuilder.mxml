@@ -184,6 +184,10 @@ THE SOFTWARE.
             import ob.commands.things.FindNextOutOfSyncCommand;
             import ob.commands.things.SetNextOutOfSyncCommand;
             import ob.commands.things.UpdateServerItemCommand;
+            import ob.commands.things.ApplyPendingServerItemsCommand;
+            import ob.commands.things.SetPendingApplyResultCommand;
+            import ob.commands.things.PreviewDatServerItemCommand;
+            import ob.commands.things.SetDatPreviewCommand;
             import ob.commands.things.RemoveServerItemCommand;
             import ob.commands.things.FindSpriteCandidatesCommand;
             import ob.commands.things.SetSpriteCandidatesCommand;
@@ -1553,13 +1557,19 @@ THE SOFTWARE.
                         var features:ClientFeatures = ClientFeatures.fromWindow(window);
                         var itemsPath:String = window.saveServerItems ? window.serverItemsPath : null;
                         _datFile = window.datFile;
+                        if (itemEditorPage)
+                            itemEditorPage.captureOpenForm();
+                        var pendingItems:Vector.<ServerItemData> = itemEditorPage
+                                ? itemEditorPage.pendingEdits()
+                                : null;
                         sendCommand(new CompileAsCommand(window.datFile,
                                     window.sprFile,
                                     itemsPath,
                                     OTFormat.OTB,
                                     window.version,
                                     features,
-                                    window.saveServerItems));
+                                    window.saveServerItems,
+                                    pendingItems));
                     }
                 }
             }
@@ -1568,7 +1578,18 @@ THE SOFTWARE.
             {
                 if (!clientLoaded)
                     return;
-            
+
+                promptPendingLeave(unloadProjectNow, function():void
+                {
+                    sendPendingApply(unloadProjectNow);
+                });
+            }
+
+            private function unloadProjectNow():void
+            {
+                if (!clientLoaded)
+                    return;
+
                 if (clientChanged)
                 {
                     Alert.show(
@@ -1757,6 +1778,20 @@ THE SOFTWARE.
             
             public function showObjectBuilderPage():void
             {
+                promptPendingLeave(function():void
+                {
+                    switchToObjectBuilderPage();
+                }, function():void
+                {
+                    sendPendingApply(function():void
+                    {
+                        switchToObjectBuilderPage();
+                    });
+                });
+            }
+
+            private function switchToObjectBuilderPage():void
+            {
                 if (mainPageStack)
                     mainPageStack.selectedIndex = 0;
                 if (toobar)
@@ -1869,6 +1904,7 @@ THE SOFTWARE.
                         function(e:CloseEvent):void
                         {
                             if (e.detail == Alert.YES)
+                                itemEditorPage.dropPendingIds(itemEditorPage.pendingRemoveIds);
                                 sendCommand(new RemoveServerItemCommand(itemEditorPage.pendingRemoveIds));
                         });
             }
@@ -1899,6 +1935,18 @@ THE SOFTWARE.
                 sendCommand(new DuplicateServerItemByIdCommand(sid));
             }
 
+            private function itemEditorApplyPendingHandler(event:Event):void
+            {
+                sendPendingApply(null);
+            }
+
+            private function itemEditorPreviewDatHandler(event:Event):void
+            {
+                if (!itemEditorPage)
+                    return;
+                sendCommand(new PreviewDatServerItemCommand(itemEditorPage.selectedServerId));
+            }
+
             private function itemEditorNextOutOfSyncHandler(event:Event):void
             {
                 if (!itemEditorPage)
@@ -1910,6 +1958,109 @@ THE SOFTWARE.
             {
                 if (itemEditorPage)
                     itemEditorPage.showNextOutOfSync(serverId, clientId, category);
+            }
+
+            private var _afterPendingApply:Function;
+
+            /**
+             * Asks Apply / Discard / Cancel when the Item Editor buffer is not empty.
+             * onProceed runs for Discard and when there is nothing pending.
+             * onApply runs only for Apply.
+             */
+            private function promptPendingLeave(onProceed:Function, onApply:Function):void
+            {
+                if (!itemEditorPage)
+                {
+                    if (onProceed != null)
+                        onProceed();
+                    return;
+                }
+                itemEditorPage.captureOpenForm();
+                if (itemEditorPage.pendingEditCount == 0)
+                {
+                    if (onProceed != null)
+                        onProceed();
+                    return;
+                }
+
+                var previousYes:String = Alert.yesLabel;
+                var previousNo:String = Alert.noLabel;
+                var previousCancel:String = Alert.cancelLabel;
+                Alert.yesLabel = "Apply";
+                Alert.noLabel = "Discard";
+                Alert.cancelLabel = "Cancel";
+                Alert.show(
+                        "You have " + itemEditorPage.pendingEditCount + " pending OTB change(s).",
+                        "Item Editor",
+                        Alert.YES | Alert.NO | Alert.CANCEL,
+                        this,
+                        function(closeEvent:CloseEvent):void
+                        {
+                            Alert.yesLabel = previousYes;
+                            Alert.noLabel = previousNo;
+                            Alert.cancelLabel = previousCancel;
+                            if (closeEvent.detail == Alert.YES)
+                            {
+                                if (onApply != null)
+                                    onApply();
+                            }
+                            else if (closeEvent.detail == Alert.NO)
+                            {
+                                itemEditorPage.clearPendingEdits();
+                                if (onProceed != null)
+                                    onProceed();
+                            }
+                        });
+                Alert.yesLabel = previousYes;
+                Alert.noLabel = previousNo;
+                Alert.cancelLabel = previousCancel;
+            }
+
+            private function sendPendingApply(after:Function):void
+            {
+                _afterPendingApply = after;
+                if (!itemEditorPage)
+                {
+                    var skipped:Function = _afterPendingApply;
+                    _afterPendingApply = null;
+                    if (skipped != null)
+                        skipped();
+                    return;
+                }
+                var items:Vector.<ServerItemData> = itemEditorPage.pendingEdits();
+                if (!items || items.length == 0)
+                {
+                    var done:Function = _afterPendingApply;
+                    _afterPendingApply = null;
+                    if (done != null)
+                        done();
+                    return;
+                }
+                sendCommand(new ApplyPendingServerItemsCommand(items, itemEditorPage.selectedServerId));
+            }
+
+            private function setPendingApplyResultCallback(success:Boolean, failedId:uint):void
+            {
+                if (!success)
+                {
+                    _afterPendingApply = null;
+                    Alert.show(
+                            "Server id " + failedId + " could not be applied. Nothing was written.",
+                            "Apply OTB Changes");
+                    return;
+                }
+                if (itemEditorPage)
+                    itemEditorPage.clearPendingEdits();
+                var done:Function = _afterPendingApply;
+                _afterPendingApply = null;
+                if (done != null)
+                    done();
+            }
+
+            private function setDatPreviewCallback(data:ServerItemData):void
+            {
+                if (itemEditorPage)
+                    itemEditorPage.showDatPreview(data);
             }
 
             private function itemEditorServerItemActionHandler(event:ServerItemPanelEvent):void
@@ -1950,10 +2101,7 @@ THE SOFTWARE.
                             sendCommand(new DuplicateServerItemCommand(clientId));
                         break;
                     case ServerItemPanel.ACTION_UPDATE:
-                        // Pass new clientId from the form (not pendingClientId, which is the pre-edit CID).
-                        // Shared placeholder CID 100 would otherwise reload the wrong OTB row after Apply.
-                        if (event.serverItemData)
-                            sendCommand(new UpdateServerItemCommand(event.serverItemData));
+                        sendPendingApply(null);
                         break;
                     case ServerItemPanel.ACTION_FIND_CANDIDATES:
                         openSpriteCandidatesWindow(clientId, event.serverItemData);
@@ -2186,6 +2334,8 @@ THE SOFTWARE.
                 refreshLibraryTree();
                 thingStepper.value = 0;
                 _logs.removeAll();
+                if (itemEditorPage)
+                    itemEditorPage.resetPendingSession();
             }
             
             private function restoreFrameGroupSelection(groupType:uint):void
@@ -2242,6 +2392,8 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetRefThingListCommand, setRefThingListCallback);
                 _communicator.registerCallback(SetServerItemListCommand, setServerItemListCallback);
                 _communicator.registerCallback(SetServerItemRowCommand, setServerItemRowCallback);
+                _communicator.registerCallback(SetPendingApplyResultCommand, setPendingApplyResultCallback);
+                _communicator.registerCallback(SetDatPreviewCommand, setDatPreviewCallback);
                 _communicator.registerCallback(SetNextOutOfSyncCommand, setNextOutOfSyncCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
@@ -3904,6 +4056,8 @@ THE SOFTWARE.
                     itemEditorPage.addEventListener(ItemEditorWindow.FILL_SERVER_ID_GAPS, itemEditorFillGapsHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.DUPLICATE_SERVER_ITEM_BY_ID, itemEditorDuplicateByIdHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.FIND_NEXT_OUT_OF_SYNC, itemEditorNextOutOfSyncHandler);
+                    itemEditorPage.addEventListener(ItemEditorWindow.APPLY_PENDING_EDITS, itemEditorApplyPendingHandler);
+                    itemEditorPage.addEventListener(ItemEditorWindow.PREVIEW_DAT_SERVER_ITEM, itemEditorPreviewDatHandler);
                     itemEditorPage.addEventListener(ServerItemPanelEvent.SERVER_ITEM_ACTION, itemEditorServerItemActionHandler);
                 }
 
@@ -4049,6 +4203,30 @@ THE SOFTWARE.
             
             protected function applicationClosingHandler(event:Event):void
             {
+                if (!_allowClose && clientLoaded && itemEditorPage)
+                {
+                    itemEditorPage.captureOpenForm();
+                    if (itemEditorPage.pendingEditCount > 0)
+                    {
+                        event.preventDefault();
+                        promptPendingLeave(function():void
+                        {
+                            _allowClose = true;
+                            if (nativeWindow && !nativeWindow.closed)
+                                nativeWindow.close();
+                        }, function():void
+                        {
+                            sendPendingApply(function():void
+                            {
+                                _allowClose = true;
+                                if (nativeWindow && !nativeWindow.closed)
+                                    nativeWindow.close();
+                            });
+                        });
+                        return;
+                    }
+                }
+
                 if (!_allowClose && clientLoaded && clientChanged)
                 {
                     event.preventDefault();

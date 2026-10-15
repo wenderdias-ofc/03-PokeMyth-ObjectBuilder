@@ -25,6 +25,8 @@ package otlib.utils
         public var frameGroup:FrameGroup;
         public var pixels:ByteArray;
         public var outOfSync:Boolean;
+        /** True when this server id has a pending edit that is not written yet. */
+        public var dirty:Boolean;
 
         private var _bitmap:BitmapData;
 

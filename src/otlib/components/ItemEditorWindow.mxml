@@ -34,6 +34,7 @@
             import flash.desktop.Clipboard;
             import flash.desktop.ClipboardFormats;
 
+            import mx.events.CloseEvent;
             import mx.events.FlexEvent;
             import mx.resources.ResourceManager;
 
@@ -46,6 +47,7 @@
             import otlib.components.ServerItemPanel;
             import otlib.components.QuantityPromptWindow;
             import otlib.events.ServerItemPanelEvent;
+            import otlib.items.PendingEditBuffer;
             import otlib.items.ServerItemData;
             import otlib.things.ThingCategory;
             import otlib.things.ThingData;
@@ -60,6 +62,8 @@
             public static const FILL_SERVER_ID_GAPS:String = "fillServerIdGaps";
             public static const DUPLICATE_SERVER_ITEM_BY_ID:String = "duplicateServerItemById";
             public static const FIND_NEXT_OUT_OF_SYNC:String = "findNextOutOfSync";
+            public static const APPLY_PENDING_EDITS:String = "applyPendingEdits";
+            public static const PREVIEW_DAT_SERVER_ITEM:String = "previewDatServerItem";
 
             private var _otbLoaded:Boolean;
             private var _clientInfo:ClientInfo;
@@ -76,6 +80,9 @@
             private var _pendingCount:uint;
             private var _pendingDuplicateServerId:uint;
             private var _luaSections:Array;
+            private var _buffer:PendingEditBuffer = new PendingEditBuffer();
+            private var _loadedSnapshot:ServerItemData;
+            private var _removedIds:Object = {};
 
             [Bindable]
             public function get otbLoaded():Boolean { return _otbLoaded; }
@@ -120,6 +127,61 @@
             public function get pendingCount():uint { return _pendingCount; }
             public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
 
+            public function get pendingEditCount():int
+            {
+                return _buffer.count;
+            }
+
+            /** Clones for Apply or Compile. Bulk editors use <code>putPending</code>. */
+            public function pendingEdits():Vector.<ServerItemData>
+            {
+                captureOpenForm();
+                return _buffer.toVector();
+            }
+
+            /** Stores one edit without touching the worker. */
+            public function putPending(data:ServerItemData, keepDirty:Boolean = false):void
+            {
+                _buffer.put(data, keepDirty);
+                syncPendingUi();
+            }
+
+            public function dropPendingIds(ids:Vector.<uint>):void
+            {
+                if (ids)
+                {
+                    var i:int = 0;
+                    while (i < ids.length)
+                    {
+                        _removedIds[ids[i]] = true;
+                        i++;
+                    }
+                }
+                _buffer.removeIds(ids);
+                syncPendingUi();
+            }
+
+            /** Drops every pending edit when the project unloads. */
+            public function resetPendingSession():void
+            {
+                _buffer.clear();
+                _loadedSnapshot = null;
+                _removedIds = {};
+                syncPendingUi();
+            }
+
+            public function clearPendingEdits():void
+            {
+                _buffer.clear();
+                if (_created && serverItemPanel)
+                {
+                    var edited:ServerItemData = serverItemPanel.getEditedServerItemData();
+                    if (edited && edited.hasEntry)
+                        _loadedSnapshot = edited.clone();
+                }
+                syncPendingUi();
+            }
+
             /** Root keys from the loaded items.lua, in file order. Null clears the list. */
             public function setLuaSections(names:Array):void
             {
@@ -147,10 +209,29 @@
             {
                 _thingData = data;
                 _previewClientId = 0;
+                var slot:ServerItemData = data && data.serverItemData ? data.serverItemData : null;
+                if (slot && slot.hasEntry)
+                    _loadedSnapshot = slot.clone();
                 if (_created && serverItemPanel)
+                {
                     serverItemPanel.thingData = data;
-                if (data && data.serverItemData)
-                    updateVisibleServerItemRow(data.serverItemData);
+                    showBufferedForm(slot);
+                }
+                if (slot)
+                    updateVisibleServerItemRow(displayData(slot));
+            }
+
+            /** DAT values for a dirty reload. The worker copy stays untouched. */
+            public function showDatPreview(data:ServerItemData):void
+            {
+                if (!data || !data.hasEntry)
+                    return;
+                data.outOfSync = false;
+                _buffer.put(data, true);
+                if (_created && serverItemPanel)
+                    serverItemPanel.serverItemData = data.clone();
+                updateVisibleServerItemRow(data);
+                syncPendingUi();
             }
 
             /** Panel update for OTB rows with clientId 0 (no DAT thing). */
@@ -168,9 +249,14 @@
                 {
                     _thingData = null;
                 }
+                if (data && data.hasEntry)
+                    _loadedSnapshot = data.clone();
                 if (_created && serverItemPanel)
+                {
                     serverItemPanel.setServerItemSlot(data);
-                updateVisibleServerItemRow(data);
+                    showBufferedForm(data);
+                }
+                updateVisibleServerItemRow(displayData(data));
             }
 
             public function hasServerIdInList(serverId:uint):Boolean
@@ -210,6 +296,7 @@
                         rowIndex++;
                     }
                     applyOtbLoadedState();
+                    paintPendingRows();
                     return;
                 }
 
@@ -231,6 +318,7 @@
                     }
                 }
                 applyOtbLoadedState();
+                paintPendingRows();
             }
 
             /** Patches one visible row, including a new thumbnail when the look changed. */
@@ -238,6 +326,7 @@
             {
                 if (_created && serverItemList && item)
                     serverItemList.updateItemInPlace(item);
+                paintPendingRows();
             }
 
             /** Refreshes one visible row from the slot that was just loaded. */
@@ -340,8 +429,91 @@
                 return serverItemList ? serverItemList.selectedItem as ServerItemListItem : null;
             }
 
+            public function captureOpenForm():void
+            {
+                if (!_created || !serverItemPanel || !_loadedSnapshot)
+                    return;
+                var edited:ServerItemData = serverItemPanel.getEditedServerItemData();
+                if (!edited || !edited.hasEntry || edited.id != _loadedSnapshot.id)
+                    return;
+                if (_removedIds[edited.id])
+                    return;
+                edited.outOfSync = serverItemPanel.pendingOutOfSync();
+                if (edited.sameForm(_loadedSnapshot) && !_buffer.keepsDirty(edited.id))
+                    _buffer.remove(edited.id);
+                else
+                    _buffer.put(edited, _buffer.keepsDirty(edited.id));
+                syncPendingUi();
+            }
+
+            private function showBufferedForm(slot:ServerItemData):void
+            {
+                if (!slot || !slot.hasEntry || !_buffer.has(slot.id) || !serverItemPanel)
+                    return;
+                var current:ServerItemData = serverItemPanel.getEditedServerItemData();
+                if (!current || !current.sameForm(slot))
+                    return;
+                var buffered:ServerItemData = _buffer.getEntry(slot.id);
+                if (buffered)
+                    serverItemPanel.serverItemData = buffered;
+            }
+
+            private function displayData(slot:ServerItemData):ServerItemData
+            {
+                if (!slot || !slot.hasEntry)
+                    return slot;
+                var buffered:ServerItemData = _buffer.getEntry(slot.id);
+                return buffered ? buffered : slot;
+            }
+
+            private function syncPendingUi():void
+            {
+                if (_created && serverItemPanel)
+                    serverItemPanel.pendingEditCount = _buffer.count;
+                paintPendingRows();
+            }
+
+            private function paintPendingRows():void
+            {
+                if (!_created || !serverItemList || !serverItemList.dataProvider)
+                    return;
+                var i:int = 0;
+                var n:int = serverItemList.dataProvider.length;
+                while (i < n)
+                {
+                    var row:ServerItemListItem = serverItemList.dataProvider.getItemAt(i) as ServerItemListItem;
+                    if (row)
+                    {
+                        var pending:ServerItemData = _buffer.getEntry(row.serverId);
+                        var dirty:Boolean = pending != null;
+                        var changed:Boolean = row.dirty != dirty;
+                        row.dirty = dirty;
+                        if (pending)
+                        {
+                            var name:String = pending.nameXml && pending.nameXml.length > 0
+                                    ? pending.nameXml
+                                    : (pending.name || "");
+                            if (row.name != name)
+                            {
+                                row.name = name;
+                                changed = true;
+                            }
+                            if (row.outOfSync != pending.outOfSync)
+                            {
+                                row.outOfSync = pending.outOfSync;
+                                changed = true;
+                            }
+                        }
+                        if (changed)
+                            serverItemList.noteRowChanged(row);
+                    }
+                    i++;
+                }
+            }
+
             private function requestSelectSlot(serverId:uint, clientId:uint, category:String = null):void
             {
+                captureOpenForm();
                 _pendingServerId = serverId;
                 _pendingClientId = clientId;
                 _pendingCategory = category && category.length > 0 ? category : ThingCategory.ITEM;
@@ -424,7 +596,15 @@
                 serverIdStepper.firstDisplayedIdCallback = getFirstDisplayedId;
                 serverIdStepper.lastDisplayedIdCallback = getLastDisplayedId;
                 setupContextMenu();
+                addEventListener(ServerItemPanel.PENDING_TOUCH, pendingTouchHandler);
                 ensureListLoaded();
+            }
+
+            private function pendingTouchHandler(event:Event):void
+            {
+                if (event)
+                    event.stopPropagation();
+                captureOpenForm();
             }
 
             protected function nextOutOfSyncClickHandler(event:MouseEvent):void
@@ -492,6 +672,7 @@
 
             protected function filterChangeHandler(event:TextOperationEvent):void
             {
+                captureOpenForm();
                 _filterText = filterInput.text || "";
                 dispatchEvent(new Event(FILTER_SERVER_ITEMS));
             }
@@ -519,7 +700,45 @@
                     return;
                 }
 
+                if (event.action == ServerItemPanel.ACTION_UPDATE)
+                {
+                    captureOpenForm();
+                    dispatchEvent(new Event(APPLY_PENDING_EDITS));
+                    return;
+                }
+
+                if (event.action == ServerItemPanel.ACTION_RELOAD)
+                {
+                    confirmReloadFromDat();
+                    return;
+                }
+
                 dispatchEvent(new ServerItemPanelEvent(event.action, event.serverItemData));
+            }
+
+            private function confirmReloadFromDat():void
+            {
+                captureOpenForm();
+                var serverId:uint = selectedServerId;
+                if (serverId == 0 || !_buffer.has(serverId))
+                {
+                    dispatchEvent(new ServerItemPanelEvent(ServerItemPanel.ACTION_RELOAD, null));
+                    return;
+                }
+
+                Alert.show(
+                        "Reload from DAT replaces the pending edit for server id " + serverId
+                        + " and keeps that edit pending until Apply.",
+                        "Reload from DAT",
+                        Alert.OK | Alert.CANCEL,
+                        systemManager.getSandboxRoot() as DisplayObjectContainer,
+                        function(closeEvent:CloseEvent):void
+                        {
+                            if (closeEvent.detail != Alert.OK)
+                                return;
+                            _pendingServerId = serverId;
+                            dispatchEvent(new Event(PREVIEW_DAT_SERVER_ITEM));
+                        });
             }
 
             protected function createListButtonClickHandler(event:MouseEvent):void
@@ -609,7 +828,7 @@
 
             private function contextReloadHandler(event:ContextMenuEvent):void
             {
-                dispatchEvent(new ServerItemPanelEvent(ServerItemPanel.ACTION_RELOAD, null));
+                confirmReloadFromDat();
             }
 
             private function contextCopySidHandler(event:ContextMenuEvent):void

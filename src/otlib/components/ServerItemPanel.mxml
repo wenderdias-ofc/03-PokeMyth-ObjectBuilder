@@ -59,6 +59,7 @@
             public static const ACTION_FIND_CANDIDATES:String = "findCandidates";
             public static const ACTION_PREVIEW_CLIENT_ID:String = "previewClientId";
             public static const VIEW_CHANGED:String = "viewChanged";
+            public static const PENDING_TOUCH:String = "pendingTouch";
 
             private var _serverItemData:ServerItemData;
             private var _thingData:ThingData;
@@ -389,6 +390,37 @@
             }
 
             private var _suppressDiff:Boolean;
+            private var _pendingEditCount:int;
+
+            /** How many server ids are waiting in the page buffer. */
+            public function set pendingEditCount(value:int):void
+            {
+                _pendingEditCount = value;
+                refreshApplyButton();
+            }
+
+            /** True when the open form does not match the loaded DAT thing. */
+            public function pendingOutOfSync():Boolean
+            {
+                if (!_editing || !_editing.hasEntry)
+                    return false;
+                if (!_thingData || !_thingData.thing || !unpassableCheckBox || !nameInput)
+                    return _editing.outOfSync || !spriteHashMatches;
+                var rows:Array = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
+                return rows != null && rows.length > 0;
+            }
+
+            private function refreshApplyButton():void
+            {
+                if (!applyButton)
+                    return;
+                var n:int = _pendingEditCount;
+                applyButton.label = "Apply OTB Changes (" + n + ")";
+                applyButton.alpha = n > 0 ? 1 : 0.35;
+                applyButton.toolTip = n > 0
+                        ? "Write pending OTB changes to items.otb and items.lua."
+                        : "No pending OTB changes.";
+            }
 
             /**
              * Copies one DAT-derived value into the open form.
@@ -493,6 +525,7 @@
                         return;
                 }
                 rebuildSyncDiff();
+                touchPending();
             }
 
             private function formAsServerItem():ServerItem
@@ -663,6 +696,12 @@
                 if (_suppressDiff)
                     return;
                 rebuildSyncDiff();
+                touchPending();
+            }
+
+            private function touchPending():void
+            {
+                dispatchEvent(new Event(PENDING_TOUCH, true));
             }
 
             private function watchDiffControls():void
@@ -950,6 +989,7 @@
             protected function topDefsChangeHandler(event:Event):void
             {
                 pushTopDefsToAttributes();
+                touchPending();
             }
 
             /** Replaces the Lua section dropdown with the root keys from items.lua. */
@@ -1027,6 +1067,7 @@
                     else
                         _editing.luaSection = "";
                 }
+                touchPending();
             }
 
             protected function attributesEditorChangeHandler(event:Event):void
@@ -1061,6 +1102,7 @@
                 if (descriptionInput && basic.description != null)
                     descriptionInput.text = String(basic.description);
                 _suppressDefsSync = false;
+                touchPending();
             }
 
             private function dispatchAction(action:String):void
@@ -1091,6 +1133,8 @@
 
             protected function applyButtonClickHandler(event:MouseEvent):void
             {
+                if (_pendingEditCount <= 0)
+                    return;
                 applyEditsToModel();
                 dispatchAction(ACTION_UPDATE);
             }
@@ -1126,6 +1170,7 @@
 
                 _editing.clientId = minId;
                 dispatchAction(ACTION_PREVIEW_CLIENT_ID);
+                touchPending();
             }
 
             private function syncClientIdMinimum():void
@@ -1174,6 +1219,7 @@
 
                 _editing.clientId = newClientId;
                 dispatchAction(ACTION_PREVIEW_CLIENT_ID);
+                touchPending();
             }
 
             public function getEditedServerItemData():ServerItemData
@@ -1186,6 +1232,7 @@
             {
                 // Capture phase: stop Spark Scroller default wheel before it page-jumps.
                 watchDiffControls();
+                refreshApplyButton();
                 if (stackOrderDropDown)
                     stackOrderDropDown.itemRenderer = new ClassFactory(DatOptionRenderer);
                 if (typeDropDown)
@@ -1578,10 +1625,11 @@
 
     <s:HGroup width="100%" horizontalAlign="right" paddingTop="2">
         <s:Button id="applyButton"
-            label="@Resource(key='serverItemApply', bundle='strings')"
-            minWidth="140"
+            label="Apply OTB Changes (0)"
+            minWidth="180"
             height="28"
-            enabled="{hasEntry}"
+            alpha="0.35"
+            toolTip="No pending OTB changes."
             click="applyButtonClickHandler(event)"/>
     </s:HGroup>
 </s:Group>
