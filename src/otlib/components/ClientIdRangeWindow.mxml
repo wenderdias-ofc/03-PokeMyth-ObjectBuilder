@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="460"
+    height="300"
+    fontSize="11"
+    title="Set Client IDs"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import ob.theme.Theme;
+            import otlib.things.ItemSubCategory;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _selectedCount:int;
+            private var _startId:uint = 100;
+            private var _endId:uint = 100;
+            private var _category:String;
+            private var _categories:Array;
+
+            public function get detail():uint { return _detail; }
+            public function get startId():uint { return uint(startStepper.value); }
+            public function get endId():uint { return uint(endStepper.value); }
+
+            public function get category():String
+            {
+                if (!categoryDropDown || categoryDropDown.selectedItem == null)
+                    return "";
+                var row:Object = categoryDropDown.selectedItem;
+                if (!row || !row.enabled || row.data == null)
+                    return "";
+                return String(row.data);
+            }
+
+            public function configure(selectedCount:int, startId:uint, endId:uint, category:String, categories:Array):void
+            {
+                _selectedCount = selectedCount;
+                _startId = startId > 0 ? startId : 1;
+                _endId = endId > 0 ? endId : _startId;
+                _category = category;
+                _categories = categories;
+                applyConfigure();
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                applyConfigure();
+            }
+
+            private function applyConfigure():void
+            {
+                if (!startStepper || !categoryDropDown)
+                    return;
+                startStepper.minimum = 1;
+                startStepper.maximum = 65535;
+                endStepper.minimum = 1;
+                endStepper.maximum = 65535;
+                startStepper.value = _startId;
+                endStepper.value = _endId;
+
+                var list:ArrayList = new ArrayList();
+                var i:int = 0;
+                var n:int = _categories ? _categories.length : 0;
+                while (i < n)
+                {
+                    list.addItem(_categories[i]);
+                    i++;
+                }
+                categoryDropDown.dataProvider = list;
+                categoryDropDown.labelField = "label";
+                selectCategory(_category);
+                refreshCounts();
+            }
+
+            private function selectCategory(category:String):void
+            {
+                if (!categoryDropDown || !categoryDropDown.dataProvider)
+                    return;
+                var provider:ArrayList = categoryDropDown.dataProvider as ArrayList;
+                if (!provider)
+                    return;
+                var fallback:int = -1;
+                var i:int = 0;
+                while (i < provider.length)
+                {
+                    var row:Object = provider.getItemAt(i);
+                    if (row && row.enabled && row.data != null)
+                    {
+                        if (fallback < 0)
+                            fallback = i;
+                        if (category && String(row.data) == category)
+                        {
+                            categoryDropDown.selectedIndex = i;
+                            return;
+                        }
+                    }
+                    i++;
+                }
+                if (fallback >= 0)
+                    categoryDropDown.selectedIndex = fallback;
+            }
+
+            private function rangeCount():int
+            {
+                var startId:uint = uint(startStepper.value);
+                var endId:uint = uint(endStepper.value);
+                if (endId < startId)
+                    return 0;
+                return int(endId - startId + 1);
+            }
+
+            protected function rangeChangeHandler(event:Event):void
+            {
+                refreshCounts();
+            }
+
+            protected function categoryChangeHandler(event:Event):void
+            {
+                if (!categoryDropDown || categoryDropDown.selectedItem == null)
+                    return;
+                var row:Object = categoryDropDown.selectedItem;
+                if (row && (!row.enabled || row.data == null))
+                    selectCategory(_category);
+                else if (row && row.data != null)
+                    _category = String(row.data);
+            }
+
+            private function refreshCounts():void
+            {
+                if (!countLabel)
+                    return;
+                var range:int = rangeCount();
+                var startId:uint = uint(startStepper.value);
+                var endId:uint = uint(endStepper.value);
+                if (endId < startId)
+                {
+                    countLabel.text = "Selected " + _selectedCount + " items. End is before start.";
+                    countLabel.setStyle("color", Theme.DANGER);
+                    return;
+                }
+                if (range != _selectedCount)
+                {
+                    countLabel.text = "Selected " + _selectedCount + " items but the range has " + range + " client ids.";
+                    countLabel.setStyle("color", Theme.DANGER);
+                    return;
+                }
+                countLabel.text = "Selected " + _selectedCount + " items. Range has " + range + " client ids.";
+                countLabel.setStyle("color", Theme.TEXT_PRIMARY);
+            }
+
+            protected function okClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            protected function cancelClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout/>
+    </mg:layout>
+
+    <s:VGroup width="100%" height="100%" gap="8" padding="10">
+        <s:Label id="countLabel" width="100%" color="0xE8E8EA"/>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="Start client id" width="110" color="0xDFDFDF"/>
+            <s:NumericStepper id="startStepper" width="120" minimum="1" maximum="65535"
+                change="rangeChangeHandler(event)"/>
+        </s:HGroup>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="End client id" width="110" color="0xDFDFDF"/>
+            <s:NumericStepper id="endStepper" width="120" minimum="1" maximum="65535"
+                change="rangeChangeHandler(event)"/>
+        </s:HGroup>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="DAT category" width="110" color="0xDFDFDF"/>
+            <s:DropDownList id="categoryDropDown" width="100%" labelField="label"
+                open="ItemSubCategory.applyOpenListHeight(categoryDropDown)"
+                change="categoryChangeHandler(event)"/>
+        </s:HGroup>
+    </s:VGroup>
+
+    <s:BorderContainer width="100%">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
+        </s:layout>
+        <s:Button label="Set client ids" minWidth="110" click="okClickHandler(event)"/>
+        <s:Button label="Cancel" minWidth="70" click="cancelClickHandler(event)"/>
+    </s:BorderContainer>
+</mg:TitleWindow>

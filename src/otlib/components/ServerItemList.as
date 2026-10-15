@@ -55,8 +55,7 @@ package otlib.components
             var currentCat:String = current.datCategory ? current.datCategory : "";
             var incomingCat:String = incoming.datCategory ? incoming.datCategory : "";
             var hasThumbnail:Boolean = incoming.pixels != null || incoming.thing != null || incoming.frameGroup != null;
-            var lookChanged:Boolean = hasThumbnail
-                    && (current.clientId != incoming.clientId || currentCat != incomingCat);
+            var lookChanged:Boolean = current.clientId != incoming.clientId || currentCat != incomingCat;
             if (!lookChanged
                     && current.name == incoming.name
                     && current.outOfSync == incoming.outOfSync
@@ -66,10 +65,10 @@ package otlib.components
             current.name = incoming.name;
             current.outOfSync = incoming.outOfSync;
             current.dirty = incoming.dirty;
-            if (lookChanged)
+            current.clientId = incoming.clientId;
+            current.datCategory = incoming.datCategory;
+            if (lookChanged && hasThumbnail)
             {
-                current.clientId = incoming.clientId;
-                current.datCategory = incoming.datCategory;
                 current.dispose();
                 current.thing = incoming.thing;
                 current.frameGroup = incoming.frameGroup;

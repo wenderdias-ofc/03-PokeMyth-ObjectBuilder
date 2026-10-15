@@ -21,6 +21,7 @@
         [Event(name="duplicateServerItemById", type="flash.events.Event")]
         [Event(name="findNextOutOfSync", type="flash.events.Event")]
         [Event(name="requestSectionSnapshots", type="flash.events.Event")]
+        [Event(name="validateClientIdRange", type="flash.events.Event")]
         [ResourceBundle("strings")]
     </fx:Metadata>
 
@@ -49,6 +50,8 @@
             import otlib.components.ServerItemPanel;
             import otlib.components.QuantityPromptWindow;
             import otlib.components.LuaSectionWindow;
+            import otlib.components.ClientIdRangeWindow;
+            import otlib.things.ItemSubCategory;
             import otlib.events.ServerItemPanelEvent;
             import otlib.items.PendingEditBuffer;
             import otlib.items.ServerItemData;
@@ -66,6 +69,7 @@
             public static const DUPLICATE_SERVER_ITEM_BY_ID:String = "duplicateServerItemById";
             public static const FIND_NEXT_OUT_OF_SYNC:String = "findNextOutOfSync";
             public static const REQUEST_SECTION_SNAPSHOTS:String = "requestSectionSnapshots";
+            public static const VALIDATE_CLIENT_ID_RANGE:String = "validateClientIdRange";
             public static const APPLY_PENDING_EDITS:String = "applyPendingEdits";
             public static const PREVIEW_DAT_SERVER_ITEM:String = "previewDatServerItem";
 
@@ -86,6 +90,13 @@
             private var _sectionIds:Vector.<uint>;
             private var _sectionWindow:LuaSectionWindow;
             private var _sectionRequest:Boolean;
+            private var _clientIdWindow:ClientIdRangeWindow;
+            private var _clientIdRequest:Boolean;
+            private var _clientAssignIds:Vector.<uint>;
+            private var _clientAssignStart:uint;
+            private var _clientAssignEnd:uint;
+            private var _clientAssignCategory:String;
+            private var _clientOtherPending:Vector.<ServerItemData>;
             private var _luaSections:Array;
             private var _buffer:PendingEditBuffer = new PendingEditBuffer();
             private var _loadedSnapshot:ServerItemData;
@@ -134,6 +145,11 @@
             public function get pendingCount():uint { return _pendingCount; }
             public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
             public function get sectionTargetIds():Vector.<uint> { return _sectionIds; }
+            public function get clientAssignIds():Vector.<uint> { return _clientAssignIds; }
+            public function get clientAssignStart():uint { return _clientAssignStart; }
+            public function get clientAssignEnd():uint { return _clientAssignEnd; }
+            public function get clientAssignCategory():String { return _clientAssignCategory; }
+            public function get clientOtherPending():Vector.<ServerItemData> { return _clientOtherPending; }
 
             public function get pendingEditCount():int
             {
@@ -417,6 +433,26 @@
                             : "Server items are not loaded.";
                 }
                 refreshSectionButton();
+                refreshClientIdButton();
+            }
+
+            private function clientIdActionReady():Boolean
+            {
+                return _otbLoaded && selectedServerIds.length > 0;
+            }
+
+            private function refreshClientIdButton():void
+            {
+                if (!setClientIdButton)
+                    return;
+                var ready:Boolean = clientIdActionReady();
+                setClientIdButton.alpha = ready ? 1 : 0.35;
+                if (!_otbLoaded)
+                    setClientIdButton.toolTip = "No client is loaded.";
+                else if (selectedServerIds.length < 1)
+                    setClientIdButton.toolTip = "Select a server item.";
+                else
+                    setClientIdButton.toolTip = "Set client ids for the selected server items.";
             }
 
             private function sectionActionReady():Boolean
@@ -532,6 +568,18 @@
                                 row.outOfSync = pending.outOfSync;
                                 changed = true;
                             }
+                            if (row.clientId != pending.clientId)
+                            {
+                                row.clientId = pending.clientId;
+                                changed = true;
+                            }
+                            var pendingCat:String = pending.datCategory ? pending.datCategory : "";
+                            var rowCat:String = row.datCategory ? row.datCategory : "";
+                            if (rowCat != pendingCat)
+                            {
+                                row.datCategory = pending.datCategory;
+                                changed = true;
+                            }
                         }
                         if (changed)
                             serverItemList.noteRowChanged(row);
@@ -556,6 +604,8 @@
 
                 var sectionItem:ContextMenuItem = new ContextMenuItem("Set Lua Section…");
                 sectionItem.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextSectionHandler);
+                var clientItem:ContextMenuItem = new ContextMenuItem("Set Client IDs…");
+                clientItem.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextClientIdHandler);
                 var dup:ContextMenuItem = new ContextMenuItem("Duplicate");
                 dup.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextDuplicateHandler);
                 var rem:ContextMenuItem = new ContextMenuItem("Remove");
@@ -569,7 +619,7 @@
                 var cName:ContextMenuItem = new ContextMenuItem("Copy Name");
                 cName.addEventListener(ContextMenuEvent.MENU_ITEM_SELECT, contextCopyNameHandler);
 
-                menu.customItems.push(sectionItem, dup, rem, rel, cSid, cCid, cName);
+                menu.customItems.push(sectionItem, clientItem, dup, rem, rel, cSid, cCid, cName);
                 serverItemList.contextMenu = menu;
             }
 
@@ -849,6 +899,185 @@
                 beginSetLuaSection();
             }
 
+            private function contextClientIdHandler(event:ContextMenuEvent):void
+            {
+                beginSetClientIds();
+            }
+
+            private function beginSetClientIds():void
+            {
+                if (!clientIdActionReady() || _clientIdWindow || _clientIdRequest)
+                    return;
+                captureOpenForm();
+                var ids:Vector.<uint> = sortedServerIds(selectedServerIds);
+                var first:ServerItemListItem = findListItem(ids.length > 0 ? ids[0] : 0, null);
+                var startId:uint = first && first.clientId > 0 ? first.clientId : 100;
+                var endId:uint = startId + uint(ids.length) - 1;
+                if (endId < startId)
+                    endId = startId;
+                var category:String = first && first.datCategory ? first.datCategory : ThingCategory.ITEM;
+                _clientIdWindow = new ClientIdRangeWindow();
+                _clientIdWindow.configure(ids.length, startId, endId, category, ItemSubCategory.datCategoryData());
+                _clientIdWindow.addEventListener(Event.CLOSE, function(closeEvent:Event):void
+                {
+                    var win:ClientIdRangeWindow = _clientIdWindow;
+                    _clientIdWindow = null;
+                    if (!win || win.detail != DialogDetail.OK)
+                        return;
+                    submitClientIdRange(ids, win.startId, win.endId, win.category);
+                });
+                _clientIdWindow.open(systemManager.getSandboxRoot() as DisplayObjectContainer);
+            }
+
+            private function submitClientIdRange(ids:Vector.<uint>, startId:uint, endId:uint, category:String):void
+            {
+                if (!category || category.length == 0)
+                {
+                    alertClientIds("Choose a DAT category.");
+                    return;
+                }
+                if (startId > endId)
+                {
+                    alertClientIds("Start client id is greater than the end client id.");
+                    return;
+                }
+                var range:int = int(endId - startId + 1);
+                if (range != ids.length)
+                {
+                    alertClientIds("Selected " + ids.length + " items but the range has " + range + " client ids.");
+                    return;
+                }
+                _clientAssignIds = ids;
+                _clientAssignStart = startId;
+                _clientAssignEnd = endId;
+                _clientAssignCategory = category;
+                _clientOtherPending = pendingOutside(ids);
+                _clientIdRequest = true;
+                dispatchEvent(new Event(VALIDATE_CLIENT_ID_RANGE));
+            }
+
+            private function pendingOutside(ids:Vector.<uint>):Vector.<ServerItemData>
+            {
+                var chosen:Object = {};
+                var i:int = 0;
+                while (i < ids.length)
+                {
+                    chosen[ids[i]] = true;
+                    i++;
+                }
+                var all:Vector.<ServerItemData> = _buffer.toVector();
+                var outside:Vector.<ServerItemData> = new Vector.<ServerItemData>();
+                var n:int = 0;
+                while (n < all.length)
+                {
+                    var row:ServerItemData = all[n];
+                    if (row && !chosen[row.id])
+                        outside.push(row);
+                    n++;
+                }
+                return outside;
+            }
+
+            private function sortedServerIds(ids:Vector.<uint>):Vector.<uint>
+            {
+                var ordered:Vector.<uint> = new Vector.<uint>();
+                var i:int = 0;
+                while (ids && i < ids.length)
+                {
+                    ordered.push(ids[i]);
+                    i++;
+                }
+                var a:int = 0;
+                while (a < ordered.length)
+                {
+                    var b:int = a + 1;
+                    while (b < ordered.length)
+                    {
+                        if (ordered[b] < ordered[a])
+                        {
+                            var swap:uint = ordered[a];
+                            ordered[a] = ordered[b];
+                            ordered[b] = swap;
+                        }
+                        b++;
+                    }
+                    a++;
+                }
+                return ordered;
+            }
+
+            public function receiveClientIdRange(accepted:Boolean, message:String,
+                    snapshots:Vector.<ServerItemData>, previews:Vector.<ServerItemListItem>):void
+            {
+                _clientIdRequest = false;
+                if (!accepted)
+                {
+                    alertClientIds(message && message.length > 0 ? message : "The client id range was refused.");
+                    return;
+                }
+                applyClientIdRange(snapshots, previews);
+            }
+
+            private function alertClientIds(message:String):void
+            {
+                Alert.show(message, "Set Client IDs", Alert.OK, systemManager.getSandboxRoot() as Sprite);
+            }
+
+            private function applyClientIdRange(snapshots:Vector.<ServerItemData>,
+                    previews:Vector.<ServerItemListItem>):void
+            {
+                var byId:Object = {};
+                var i:int = 0;
+                while (snapshots && i < snapshots.length)
+                {
+                    var snap:ServerItemData = snapshots[i];
+                    if (snap && snap.id > 0)
+                        byId[snap.id] = snap;
+                    i++;
+                }
+                var previewById:Object = {};
+                var p:int = 0;
+                while (previews && p < previews.length)
+                {
+                    var preview:ServerItemListItem = previews[p];
+                    if (preview && preview.serverId > 0)
+                        previewById[preview.serverId] = preview;
+                    p++;
+                }
+                var openId:uint = selectedServerId;
+                var openClientId:uint = 0;
+                var openCategory:String = "";
+                var n:int = _clientAssignIds ? _clientAssignIds.length : 0;
+                var index:int = 0;
+                while (index < n)
+                {
+                    var serverId:uint = _clientAssignIds[index];
+                    var workerItem:ServerItemData = byId[serverId] as ServerItemData;
+                    var base:ServerItemData = _buffer.has(serverId)
+                            ? _buffer.getEntry(serverId)
+                            : (workerItem ? workerItem.clone() : null);
+                    var rowPreview:ServerItemListItem = previewById[serverId] as ServerItemListItem;
+                    if (base && rowPreview)
+                    {
+                        base.clientId = rowPreview.clientId;
+                        base.datCategory = rowPreview.datCategory;
+                        base.outOfSync = rowPreview.outOfSync;
+                        _buffer.put(base, _buffer.keepsDirty(serverId));
+                        if (serverItemList)
+                            serverItemList.updateItemInPlace(rowPreview);
+                        if (serverId == openId)
+                        {
+                            openClientId = rowPreview.clientId;
+                            openCategory = rowPreview.datCategory;
+                        }
+                    }
+                    index++;
+                }
+                syncPendingUi();
+                if (openClientId > 0 && serverItemPanel)
+                    serverItemPanel.applyClientLook(openClientId, openCategory);
+            }
+
             /** Asks the worker for clones, then opens the section modal. */
             private function beginSetLuaSection():void
             {
@@ -1081,6 +1310,12 @@
                 alpha="0.35"
                 toolTip="items.lua is not loaded."
                 click="beginSetLuaSection()"/>
+            <s:Button id="setClientIdButton"
+                label="Set Client IDs…"
+                width="100%" height="26"
+                alpha="0.35"
+                toolTip="No client is loaded."
+                click="beginSetClientIds()"/>
             <s:HGroup width="100%" gap="4">
                 <s:Button id="createListButton"
                     label="@Resource(key='listCreate', bundle='strings')"
