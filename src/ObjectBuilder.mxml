@@ -190,6 +190,8 @@ THE SOFTWARE.
             import ob.commands.things.SetDatPreviewCommand;
             import ob.commands.things.GetServerItemSnapshotsCommand;
             import ob.commands.things.SetServerItemSnapshotsCommand;
+            import ob.commands.things.ValidateClientIdRangeCommand;
+            import ob.commands.things.SetClientIdRangeResultCommand;
             import ob.commands.things.RemoveServerItemCommand;
             import ob.commands.things.FindSpriteCandidatesCommand;
             import ob.commands.things.SetSpriteCandidatesCommand;
@@ -1939,6 +1941,25 @@ THE SOFTWARE.
                 sendCommand(new DuplicateServerItemByIdCommand(sid));
             }
 
+            private function itemEditorClientIdRangeHandler(event:Event):void
+            {
+                if (!itemEditorPage || !itemEditorPage.clientAssignIds)
+                    return;
+                sendCommand(new ValidateClientIdRangeCommand(
+                        itemEditorPage.clientAssignIds,
+                        itemEditorPage.clientAssignStart,
+                        itemEditorPage.clientAssignEnd,
+                        itemEditorPage.clientAssignCategory,
+                        itemEditorPage.clientOtherPending));
+            }
+
+            private function setClientIdRangeResultCallback(accepted:Boolean, message:String,
+                    snapshots:Vector.<ServerItemData>, previews:Vector.<ServerItemListItem>):void
+            {
+                if (itemEditorPage)
+                    itemEditorPage.receiveClientIdRange(accepted, message, snapshots, previews);
+            }
+
             private function itemEditorSectionSnapshotsHandler(event:Event):void
             {
                 if (!itemEditorPage || !itemEditorPage.sectionTargetIds)
@@ -2412,6 +2433,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetPendingApplyResultCommand, setPendingApplyResultCallback);
                 _communicator.registerCallback(SetDatPreviewCommand, setDatPreviewCallback);
                 _communicator.registerCallback(SetServerItemSnapshotsCommand, setServerItemSnapshotsCallback);
+                _communicator.registerCallback(SetClientIdRangeResultCommand, setClientIdRangeResultCallback);
                 _communicator.registerCallback(SetNextOutOfSyncCommand, setNextOutOfSyncCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
@@ -4075,6 +4097,7 @@ THE SOFTWARE.
                     itemEditorPage.addEventListener(ItemEditorWindow.DUPLICATE_SERVER_ITEM_BY_ID, itemEditorDuplicateByIdHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.FIND_NEXT_OUT_OF_SYNC, itemEditorNextOutOfSyncHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.REQUEST_SECTION_SNAPSHOTS, itemEditorSectionSnapshotsHandler);
+                    itemEditorPage.addEventListener(ItemEditorWindow.VALIDATE_CLIENT_ID_RANGE, itemEditorClientIdRangeHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.APPLY_PENDING_EDITS, itemEditorApplyPendingHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.PREVIEW_DAT_SERVER_ITEM, itemEditorPreviewDatHandler);
                     itemEditorPage.addEventListener(ServerItemPanelEvent.SERVER_ITEM_ACTION, itemEditorServerItemActionHandler);

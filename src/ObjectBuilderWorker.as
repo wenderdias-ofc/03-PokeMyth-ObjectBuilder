@@ -155,6 +155,8 @@ package
     import ob.commands.things.PreviewDatServerItemCommand;
     import ob.commands.things.GetServerItemSnapshotsCommand;
     import ob.commands.things.SetServerItemSnapshotsCommand;
+    import ob.commands.things.ValidateClientIdRangeCommand;
+    import ob.commands.things.SetClientIdRangeResultCommand;
     import ob.commands.things.SetDatPreviewCommand;
     import ob.commands.things.RemoveServerItemCommand;
     import ob.commands.things.FindSpriteCandidatesCommand;
@@ -497,6 +499,7 @@ package
             _communicator.registerCallback(ApplyPendingServerItemsCommand, applyPendingServerItemsCallback);
             _communicator.registerCallback(PreviewDatServerItemCommand, previewDatServerItemCallback);
             _communicator.registerCallback(GetServerItemSnapshotsCommand, getServerItemSnapshotsCallback);
+            _communicator.registerCallback(ValidateClientIdRangeCommand, validateClientIdRangeCallback);
             _communicator.registerCallback(RemoveServerItemCommand, removeServerItemCallback);
             _communicator.registerCallback(GetServerItemCommand, getServerItemCallback);
             _communicator.registerCallback(FindSpriteCandidatesCommand, findSpriteCandidatesCallback);
@@ -1650,6 +1653,206 @@ package
                     ? next.datCategory
                     : ThingCategory.ITEM;
             sendCommand(new SetNextOutOfSyncCommand(next.id, next.clientId, nextCat));
+        }
+
+        private function validateClientIdRangeCallback(serverIds:Vector.<uint>,
+                startId:uint,
+                endId:uint,
+                category:String,
+                otherPending:Vector.<ServerItemData>):void
+        {
+            var selectedCount:int = serverIds ? serverIds.length : 0;
+            if (!category || category.length == 0)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false, "Choose a DAT category.", null, null));
+                return;
+            }
+            if (startId > endId)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false,
+                        "Start client id is greater than the end client id.", null, null));
+                return;
+            }
+            var range:int = int(endId - startId + 1);
+            if (range != selectedCount)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false,
+                        "Selected " + selectedCount + " items but the range has " + range + " client ids.",
+                        null, null));
+                return;
+            }
+            if (!otbLoaded || !_items || !_things)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false, "No client is loaded.", null, null));
+                return;
+            }
+
+            var missing:Vector.<uint> = new Vector.<uint>();
+            var cid:uint = startId;
+            while (true)
+            {
+                if (!_things.getThingType(cid, category))
+                    missing.push(cid);
+                if (cid == endId)
+                    break;
+                cid++;
+            }
+            if (missing.length > 0)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false,
+                        "These client ids are not in " + category + ": " + joinIds(missing) + ".",
+                        null, null));
+                return;
+            }
+
+            var selected:Object = {};
+            var s:int = 0;
+            while (serverIds && s < serverIds.length)
+            {
+                selected[serverIds[s]] = true;
+                s++;
+            }
+
+            var pendingById:Object = {};
+            var p:int = 0;
+            while (otherPending && p < otherPending.length)
+            {
+                var pending:ServerItemData = otherPending[p];
+                if (pending && pending.id > 0 && !selected[pending.id])
+                    pendingById[pending.id] = pending;
+                p++;
+            }
+
+            var conflicts:Array = [];
+            var all:Array = _items.items ? _items.items.toArray() : [];
+            var n:int = 0;
+            while (n < all.length)
+            {
+                var item:ServerItem = all[n] as ServerItem;
+                n++;
+                if (!item || selected[item.id])
+                    continue;
+                var usedId:uint = item.clientId;
+                var usedCat:String = item.datCategory && item.datCategory.length > 0
+                        ? item.datCategory
+                        : ThingCategory.ITEM;
+                var cover:ServerItemData = pendingById[item.id] as ServerItemData;
+                if (cover)
+                {
+                    usedId = cover.clientId;
+                    usedCat = cover.datCategory && cover.datCategory.length > 0
+                            ? cover.datCategory
+                            : ThingCategory.ITEM;
+                    delete pendingById[item.id];
+                }
+                if (usedCat == category && usedId >= startId && usedId <= endId)
+                    conflicts.push(item.id + " -> " + usedId);
+            }
+            for (var leftKey:String in pendingById)
+            {
+                var left:ServerItemData = pendingById[leftKey] as ServerItemData;
+                if (!left || selected[left.id])
+                    continue;
+                var leftCat:String = left.datCategory && left.datCategory.length > 0
+                        ? left.datCategory
+                        : ThingCategory.ITEM;
+                if (leftCat == category && left.clientId >= startId && left.clientId <= endId)
+                    conflicts.push(left.id + " -> " + left.clientId);
+            }
+            if (conflicts.length > 0)
+            {
+                sendCommand(new SetClientIdRangeResultCommand(false,
+                        "These client ids are already used: " + joinText(conflicts) + ".",
+                        null, null));
+                return;
+            }
+
+            var ordered:Vector.<uint> = sortedIds(serverIds);
+            var snapshots:Vector.<ServerItemData> = new Vector.<ServerItemData>();
+            var previews:Vector.<ServerItemListItem> = new Vector.<ServerItemListItem>();
+            var index:int = 0;
+            while (index < ordered.length)
+            {
+                var source:ServerItem = _items.getItem(ordered[index]);
+                if (!source)
+                {
+                    sendCommand(new SetClientIdRangeResultCommand(false,
+                            "Server id " + ordered[index] + " was not found. Nothing was changed.",
+                            null, null));
+                    return;
+                }
+                var copy:ServerItem = source.clone();
+                copy.clientId = startId + index;
+                copy.datCategory = category;
+                var data:ServerItemData = ServerItemData.fromServerItem(copy, false);
+                var thing:ThingType = _things.getThingType(copy.clientId, category);
+                if (thing)
+                    data.outOfSync = !OtbSync.flagsMatch(copy, thing, _version ? _version.value : 0);
+                snapshots.push(data);
+                previews.push(buildServerItemListItem(copy));
+                index++;
+            }
+            sendCommand(new SetClientIdRangeResultCommand(true, "", snapshots, previews));
+        }
+
+        private function sortedIds(serverIds:Vector.<uint>):Vector.<uint>
+        {
+            var ordered:Vector.<uint> = new Vector.<uint>();
+            var i:int = 0;
+            while (serverIds && i < serverIds.length)
+            {
+                ordered.push(serverIds[i]);
+                i++;
+            }
+            var a:int = 0;
+            while (a < ordered.length)
+            {
+                var b:int = a + 1;
+                while (b < ordered.length)
+                {
+                    if (ordered[b] < ordered[a])
+                    {
+                        var swap:uint = ordered[a];
+                        ordered[a] = ordered[b];
+                        ordered[b] = swap;
+                    }
+                    b++;
+                }
+                a++;
+            }
+            return ordered;
+        }
+
+        private function joinIds(ids:Vector.<uint>):String
+        {
+            var parts:Array = [];
+            var limit:int = ids.length < 8 ? ids.length : 8;
+            var i:int = 0;
+            while (i < limit)
+            {
+                parts.push(String(ids[i]));
+                i++;
+            }
+            var text:String = parts.join(", ");
+            if (ids.length > limit)
+                text += " and " + (ids.length - limit) + " more";
+            return text;
+        }
+
+        private function joinText(parts:Array):String
+        {
+            var limit:int = parts.length < 8 ? parts.length : 8;
+            var shown:Array = [];
+            var i:int = 0;
+            while (i < limit)
+            {
+                shown.push(String(parts[i]));
+                i++;
+            }
+            var text:String = shown.join(", ");
+            if (parts.length > limit)
+                text += " and " + (parts.length - limit) + " more";
+            return text;
         }
 
         private function getServerItemSnapshotsCallback(serverIds:Vector.<uint>):void

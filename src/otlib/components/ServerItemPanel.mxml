@@ -69,6 +69,7 @@
             private var _currentSprite:BitmapData;
             private var _committedClientId:uint;
             private var _suppressClientIdChange:Boolean;
+            private var _suppressCategoryChange:Boolean;
             private var _previewSpriteHashMatch:Boolean = true;
             private var _hasPreviewSpriteHash:Boolean;
             private var _settings:ObjectBuilderSettings;
@@ -112,6 +113,9 @@
                     refreshCurrentSpriteFrom(value);
                     if (attributesEditor)
                         attributesEditor.thingData = value;
+                    rebuildSyncDiff();
+                    if (_editing)
+                        _editing.outOfSync = pendingOutOfSync();
                     return;
                 }
 
@@ -1043,6 +1047,27 @@
                 return true;
             }
 
+            /** Points the open form at a client id without writing the worker. */
+            public function applyClientLook(clientId:uint, category:String):void
+            {
+                if (!_editing || !_editing.hasEntry || clientId == 0)
+                    return;
+                _editing.clientId = clientId;
+                _editing.datCategory = category && category.length > 0 ? category : ThingCategory.ITEM;
+                _suppressClientIdChange = true;
+                syncClientIdMinimum();
+                if (clientIdStepper && clientId < clientIdStepper.minimum)
+                    clientIdStepper.minimum = clientId;
+                if (clientIdStepper)
+                    clientIdStepper.value = clientId;
+                _suppressClientIdChange = false;
+                _suppressCategoryChange = true;
+                selectDatCategoryRow(_editing.datCategory);
+                _suppressCategoryChange = false;
+                touchPending();
+                dispatchAction(ACTION_PREVIEW_CLIENT_ID);
+            }
+
             /** Sets the open form's Lua section without writing the worker. */
             public function applyLuaSection(section:String):void
             {
@@ -1157,7 +1182,7 @@
 
             protected function datCategoryChangeHandler(event:Event):void
             {
-                if (!_editing || !_editing.hasEntry)
+                if (_suppressCategoryChange || !_editing || !_editing.hasEntry)
                     return;
                 if (datCategoryDropDown && datCategoryDropDown.selectedItem)
                 {
