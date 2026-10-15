@@ -188,6 +188,8 @@ THE SOFTWARE.
             import ob.commands.things.SetPendingApplyResultCommand;
             import ob.commands.things.PreviewDatServerItemCommand;
             import ob.commands.things.SetDatPreviewCommand;
+            import ob.commands.things.GetServerItemSnapshotsCommand;
+            import ob.commands.things.SetServerItemSnapshotsCommand;
             import ob.commands.things.RemoveServerItemCommand;
             import ob.commands.things.FindSpriteCandidatesCommand;
             import ob.commands.things.SetSpriteCandidatesCommand;
@@ -1937,6 +1939,19 @@ THE SOFTWARE.
                 sendCommand(new DuplicateServerItemByIdCommand(sid));
             }
 
+            private function itemEditorSectionSnapshotsHandler(event:Event):void
+            {
+                if (!itemEditorPage || !itemEditorPage.sectionTargetIds)
+                    return;
+                sendCommand(new GetServerItemSnapshotsCommand(itemEditorPage.sectionTargetIds));
+            }
+
+            private function setServerItemSnapshotsCallback(items:Vector.<ServerItemData>):void
+            {
+                if (itemEditorPage)
+                    itemEditorPage.receiveSectionSnapshots(items);
+            }
+
             private function itemEditorApplyPendingHandler(event:Event):void
             {
                 sendPendingApply(null);
@@ -2396,6 +2411,7 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetServerItemRowCommand, setServerItemRowCallback);
                 _communicator.registerCallback(SetPendingApplyResultCommand, setPendingApplyResultCallback);
                 _communicator.registerCallback(SetDatPreviewCommand, setDatPreviewCallback);
+                _communicator.registerCallback(SetServerItemSnapshotsCommand, setServerItemSnapshotsCallback);
                 _communicator.registerCallback(SetNextOutOfSyncCommand, setNextOutOfSyncCallback);
                 _communicator.registerCallback(SetServerItemDataCommand, setServerItemDataCallback);
                 _communicator.registerCallback(UpdateThingPropertiesCommand, updateThingPropertiesCallback);
@@ -4058,6 +4074,7 @@ THE SOFTWARE.
                     itemEditorPage.addEventListener(ItemEditorWindow.FILL_SERVER_ID_GAPS, itemEditorFillGapsHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.DUPLICATE_SERVER_ITEM_BY_ID, itemEditorDuplicateByIdHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.FIND_NEXT_OUT_OF_SYNC, itemEditorNextOutOfSyncHandler);
+                    itemEditorPage.addEventListener(ItemEditorWindow.REQUEST_SECTION_SNAPSHOTS, itemEditorSectionSnapshotsHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.APPLY_PENDING_EDITS, itemEditorApplyPendingHandler);
                     itemEditorPage.addEventListener(ItemEditorWindow.PREVIEW_DAT_SERVER_ITEM, itemEditorPreviewDatHandler);
                     itemEditorPage.addEventListener(ServerItemPanelEvent.SERVER_ITEM_ACTION, itemEditorServerItemActionHandler);

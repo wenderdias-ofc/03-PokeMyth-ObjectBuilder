@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="420"
+    height="240"
+    fontSize="11"
+    title="Set Lua Section"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.MouseEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+
+            import ob.theme.Theme;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _sections:Array;
+            private var _changeCount:int;
+            private var _skippedCount:int;
+
+            public function get detail():uint { return _detail; }
+
+            public function get sectionName():String
+            {
+                if (!sectionDropDown || sectionDropDown.selectedItem == null)
+                    return "";
+                return String(sectionDropDown.selectedItem);
+            }
+
+            public function configure(sections:Array, changeCount:int, skippedCount:int):void
+            {
+                _sections = sections ? sections : [];
+                _changeCount = changeCount;
+                _skippedCount = skippedCount;
+                applyConfigure();
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                applyConfigure();
+            }
+
+            private function applyConfigure():void
+            {
+                if (!messageLabel)
+                    return;
+                messageLabel.text = _changeCount == 1
+                        ? "1 selected item will change."
+                        : (_changeCount + " selected items will change.");
+                if (warnLabel)
+                {
+                    var showWarn:Boolean = _skippedCount > 0;
+                    warnLabel.visible = showWarn;
+                    warnLabel.includeInLayout = showWarn;
+                    warnLabel.setStyle("color", Theme.DANGER);
+                    if (_skippedCount == 1)
+                        warnLabel.text = "1 of the selected items has no name or attributes and will not appear in items.lua.";
+                    else
+                        warnLabel.text = _skippedCount + " of the selected items have no name or attributes and will not appear in items.lua.";
+                }
+                if (!sectionDropDown)
+                    return;
+                var list:ArrayList = new ArrayList();
+                var i:int = 0;
+                var n:int = _sections ? _sections.length : 0;
+                while (i < n)
+                {
+                    list.addItem(String(_sections[i]));
+                    i++;
+                }
+                sectionDropDown.dataProvider = list;
+                sectionDropDown.requireSelection = list.length > 0;
+                if (list.length > 0)
+                    sectionDropDown.selectedIndex = 0;
+            }
+
+            protected function okClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            protected function cancelClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout/>
+    </mg:layout>
+
+    <s:VGroup width="100%" height="100%" gap="8" padding="10">
+        <s:Label id="messageLabel" width="100%" color="0xDFDFDF"/>
+        <s:Label id="warnLabel" width="100%" maxDisplayedLines="3" visible="false" includeInLayout="false"/>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="Lua section" width="90" color="0xDFDFDF"/>
+            <s:DropDownList id="sectionDropDown" width="100%"/>
+        </s:HGroup>
+    </s:VGroup>
+
+    <s:BorderContainer width="100%">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
+        </s:layout>
+        <s:Button label="Set section" minWidth="90" click="okClickHandler(event)"/>
+        <s:Button label="Cancel" minWidth="70" click="cancelClickHandler(event)"/>
+    </s:BorderContainer>
+</mg:TitleWindow>

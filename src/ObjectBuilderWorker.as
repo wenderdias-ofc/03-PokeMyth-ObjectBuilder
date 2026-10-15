@@ -153,6 +153,8 @@ package
     import ob.commands.things.ApplyPendingServerItemsCommand;
     import ob.commands.things.SetPendingApplyResultCommand;
     import ob.commands.things.PreviewDatServerItemCommand;
+    import ob.commands.things.GetServerItemSnapshotsCommand;
+    import ob.commands.things.SetServerItemSnapshotsCommand;
     import ob.commands.things.SetDatPreviewCommand;
     import ob.commands.things.RemoveServerItemCommand;
     import ob.commands.things.FindSpriteCandidatesCommand;
@@ -494,6 +496,7 @@ package
             _communicator.registerCallback(UpdateServerItemCommand, updateServerItemCallback);
             _communicator.registerCallback(ApplyPendingServerItemsCommand, applyPendingServerItemsCallback);
             _communicator.registerCallback(PreviewDatServerItemCommand, previewDatServerItemCallback);
+            _communicator.registerCallback(GetServerItemSnapshotsCommand, getServerItemSnapshotsCallback);
             _communicator.registerCallback(RemoveServerItemCommand, removeServerItemCallback);
             _communicator.registerCallback(GetServerItemCommand, getServerItemCallback);
             _communicator.registerCallback(FindSpriteCandidatesCommand, findSpriteCandidatesCallback);
@@ -1647,6 +1650,35 @@ package
                     ? next.datCategory
                     : ThingCategory.ITEM;
             sendCommand(new SetNextOutOfSyncCommand(next.id, next.clientId, nextCat));
+        }
+
+        private function getServerItemSnapshotsCallback(serverIds:Vector.<uint>):void
+        {
+            var out:Vector.<ServerItemData> = new Vector.<ServerItemData>();
+            if (serverIds && otbLoaded && _items)
+            {
+                var i:int = 0;
+                while (i < serverIds.length)
+                {
+                    var item:ServerItem = _items.getItem(serverIds[i]);
+                    if (item)
+                    {
+                        var cat:String = item.datCategory && item.datCategory.length > 0
+                                ? item.datCategory
+                                : ThingCategory.ITEM;
+                        var thing:ThingType = item.clientId > 0 && _things
+                                ? _things.getThingType(item.clientId, cat)
+                                : null;
+                        var data:ServerItemData = thing
+                                ? buildServerItemData(thing, item)
+                                : ServerItemData.fromServerItem(item, false);
+                        if (data)
+                            out.push(data);
+                    }
+                    i++;
+                }
+            }
+            sendCommand(new SetServerItemSnapshotsCommand(out));
         }
 
         private function applyPendingServerItemsCallback(items:Vector.<ServerItemData>, focusServerId:uint = 0):void
