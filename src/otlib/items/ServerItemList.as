@@ -512,5 +512,77 @@ package otlib.items
             }
             return firstCreated;
         }
+
+        /** Server ids Create would append, without adding them. */
+        public function peekAppendIds(count:uint):Vector.<uint>
+        {
+            var ids:Vector.<uint> = new Vector.<uint>();
+            if (count == 0)
+                return ids;
+            var sid:uint = this.count == 0 ? 100 : _maxId + 1;
+            var i:uint = 0;
+            while (i < count)
+            {
+                if (sid == 0 || sid > 65535)
+                    break;
+                ids.push(sid);
+                sid++;
+                i++;
+            }
+            return ids;
+        }
+
+        /** Lowest missing server ids Complete would fill, without adding them. */
+        public function peekGapIds(count:uint):Vector.<uint>
+        {
+            var ids:Vector.<uint> = new Vector.<uint>();
+            if (count == 0 || this.count == 0)
+                return ids;
+            var found:uint = 0;
+            var id:uint = minId;
+            while (id <= maxId && found < count)
+            {
+                if (!hasItem(id))
+                {
+                    ids.push(id);
+                    found++;
+                }
+                id++;
+            }
+            return ids;
+        }
+
+        /**
+         * Creates placeholders at the given server ids.
+         * startClientId 0 keeps client id 100 and category item.
+         * Lowest server id gets startClientId.
+         */
+        public function createPlaceholders(ids:Vector.<uint>, startClientId:uint, category:String):uint
+        {
+            if (!ids || ids.length == 0)
+                return 0;
+            var guard:int = 0;
+            while (guard < ids.length)
+            {
+                if (ids[guard] == 0 || ids[guard] > 65535 || hasItem(ids[guard]))
+                    return 0;
+                guard++;
+            }
+            var useRange:Boolean = startClientId > 0;
+            var cat:String = useRange && category && category.length > 0 ? category : "item";
+            var created:uint = 0;
+            var i:int = 0;
+            while (i < ids.length)
+            {
+                var cid:uint = useRange ? startClientId + created : PLACEHOLDER_CLIENT_ID;
+                var item:ServerItem = createPlaceholderAtId(ids[i], cid);
+                if (!item || item.id != ids[i])
+                    break;
+                item.datCategory = cat;
+                created++;
+                i++;
+            }
+            return created;
+        }
     }
 }

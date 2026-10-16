@@ -1919,14 +1919,24 @@ THE SOFTWARE.
             {
                 if (!itemEditorPage || itemEditorPage.pendingCount == 0)
                     return;
-                sendCommand(new AppendServerItemsCommand(itemEditorPage.pendingCount));
+                sendCommand(new AppendServerItemsCommand(
+                        itemEditorPage.pendingCount,
+                        itemEditorPage.createStartId,
+                        itemEditorPage.createEndId,
+                        itemEditorPage.createCategory,
+                        itemEditorPage.createOtherPending));
             }
 
             private function itemEditorFillGapsHandler(event:Event):void
             {
                 if (!itemEditorPage || itemEditorPage.pendingCount == 0)
                     return;
-                sendCommand(new FillServerIdGapsCommand(itemEditorPage.pendingCount));
+                sendCommand(new FillServerIdGapsCommand(
+                        itemEditorPage.pendingCount,
+                        itemEditorPage.createStartId,
+                        itemEditorPage.createEndId,
+                        itemEditorPage.createCategory,
+                        itemEditorPage.createOtherPending));
             }
 
             private function itemEditorDuplicateByIdHandler(event:Event):void

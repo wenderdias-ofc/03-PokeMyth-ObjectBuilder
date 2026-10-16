@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="480"
+    height="420"
+    fontSize="11"
+    title="Create server items"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+
+            import flash.events.Event;
+            import flash.events.MouseEvent;
+
+            import mx.collections.ArrayList;
+            import mx.events.FlexEvent;
+            import mx.resources.ResourceManager;
+
+            import ob.theme.Theme;
+            import otlib.things.ItemSubCategory;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _message:String = "";
+            private var _minQty:uint = 1;
+            private var _maxQty:uint = 1;
+            private var _quantity:uint = 1;
+            private var _category:String;
+            private var _categories:Array;
+
+            public function get detail():uint { return _detail; }
+            public function get quantity():uint { return quantityStepper ? uint(quantityStepper.value) : _quantity; }
+
+            public function get rangeRequested():Boolean
+            {
+                return startText().length > 0 || endText().length > 0;
+            }
+
+            public function get startId():uint { return parseClientId(startText()); }
+            public function get endId():uint { return parseClientId(endText()); }
+
+            public function get category():String
+            {
+                if (!rangeRequested())
+                    return "item";
+                if (!categoryDropDown || categoryDropDown.selectedItem == null)
+                    return "";
+                var row:Object = categoryDropDown.selectedItem;
+                if (!row || !row.enabled || row.data == null)
+                    return "";
+                return String(row.data);
+            }
+
+            public function configure(title:String, message:String, minQty:uint, maxQty:uint, quantity:uint,
+                    category:String, categories:Array):void
+            {
+                if (title)
+                    this.title = title;
+                _message = message ? message : "";
+                _minQty = minQty > 0 ? minQty : 1;
+                _maxQty = maxQty >= _minQty ? maxQty : _minQty;
+                _quantity = quantity < _minQty ? _minQty : (quantity > _maxQty ? _maxQty : quantity);
+                _category = category && category.length > 0 ? category : "item";
+                _categories = categories;
+                applyConfigure();
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                applyConfigure();
+            }
+
+            private function applyConfigure():void
+            {
+                if (!quantityStepper || !startInput || !categoryDropDown)
+                    return;
+                if (messageLabel)
+                    messageLabel.text = _message;
+                quantityStepper.minimum = _minQty;
+                quantityStepper.maximum = _maxQty;
+                quantityStepper.value = _quantity;
+                startInput.text = "";
+                endInput.text = "";
+                var list:ArrayList = new ArrayList();
+                var i:int = 0;
+                var n:int = _categories ? _categories.length : 0;
+                while (i < n)
+                {
+                    list.addItem(_categories[i]);
+                    i++;
+                }
+                categoryDropDown.dataProvider = list;
+                categoryDropDown.labelField = "label";
+                selectCategory(_category);
+                refreshCounts();
+            }
+
+            private function selectCategory(category:String):void
+            {
+                if (!categoryDropDown || !categoryDropDown.dataProvider)
+                    return;
+                var provider:ArrayList = categoryDropDown.dataProvider as ArrayList;
+                if (!provider)
+                    return;
+                var fallback:int = -1;
+                var i:int = 0;
+                while (i < provider.length)
+                {
+                    var row:Object = provider.getItemAt(i);
+                    if (row && row.enabled && row.data != null)
+                    {
+                        if (fallback < 0)
+                            fallback = i;
+                        if (category && String(row.data) == category)
+                        {
+                            categoryDropDown.selectedIndex = i;
+                            return;
+                        }
+                    }
+                    i++;
+                }
+                if (fallback >= 0)
+                    categoryDropDown.selectedIndex = fallback;
+            }
+
+            private function startText():String
+            {
+                return startInput && startInput.text ? startInput.text : "";
+            }
+
+            private function endText():String
+            {
+                return endInput && endInput.text ? endInput.text : "";
+            }
+
+            private function parseClientId(text:String):uint
+            {
+                if (!text)
+                    return 0;
+                var i:int = 0;
+                while (i < text.length)
+                {
+                    var ch:String = text.charAt(i);
+                    if (ch < "0" || ch > "9")
+                        return 0;
+                    i++;
+                }
+                var value:Number = Number(text);
+                if (isNaN(value) || value < 1 || value > 65535)
+                    return 0;
+                return uint(value);
+            }
+
+            private function textKey(key:String, rest:Array = null):String
+            {
+                var value:String = ResourceManager.getInstance().getString("strings", key, rest);
+                return value ? value : key;
+            }
+
+            protected function rangeChangeHandler(event:Event):void
+            {
+                refreshCounts();
+            }
+
+            protected function categoryChangeHandler(event:Event):void
+            {
+                if (!categoryDropDown || categoryDropDown.selectedItem == null)
+                    return;
+                var row:Object = categoryDropDown.selectedItem;
+                if (row && (!row.enabled || row.data == null))
+                    selectCategory(_category);
+                else if (row && row.data != null)
+                    _category = String(row.data);
+            }
+
+            private function refreshCounts():void
+            {
+                if (!countLabel || !quantityStepper)
+                    return;
+                var qty:int = int(quantityStepper.value);
+                var startRaw:String = startText();
+                var endRaw:String = endText();
+                if (startRaw.length == 0 && endRaw.length == 0)
+                {
+                    countLabel.text = textKey("createItemsBlank", [qty]);
+                    countLabel.setStyle("color", Theme.TEXT_PRIMARY);
+                    return;
+                }
+                var startValue:uint = parseClientId(startRaw);
+                var endValue:uint = parseClientId(endRaw);
+                if (startValue == 0 || endValue == 0)
+                {
+                    countLabel.text = textKey("createItemsNeedBoth");
+                    countLabel.setStyle("color", Theme.DANGER);
+                    return;
+                }
+                if (endValue < startValue)
+                {
+                    countLabel.text = textKey("createItemsEndBefore");
+                    countLabel.setStyle("color", Theme.DANGER);
+                    return;
+                }
+                var range:int = int(endValue - startValue + 1);
+                if (range != qty)
+                {
+                    countLabel.text = textKey("createItemsCount", [qty, range]);
+                    countLabel.setStyle("color", Theme.DANGER);
+                    return;
+                }
+                countLabel.text = textKey("createItemsMatch", [qty, range]);
+                countLabel.setStyle("color", Theme.TEXT_PRIMARY);
+            }
+
+            private function rangeIsValid():Boolean
+            {
+                if (!rangeRequested())
+                    return true;
+                var startValue:uint = startId;
+                var endValue:uint = endId;
+                if (startValue == 0 || endValue == 0 || endValue < startValue)
+                    return false;
+                return int(endValue - startValue + 1) == int(quantity);
+            }
+
+            protected function okClickHandler(event:MouseEvent):void
+            {
+                if (!rangeIsValid() || (rangeRequested() && category.length == 0))
+                {
+                    refreshCounts();
+                    return;
+                }
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            protected function cancelClickHandler(event:MouseEvent):void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout/>
+    </mg:layout>
+
+    <s:VGroup width="100%" height="100%" gap="8" padding="10">
+        <s:Label id="messageLabel" width="100%" color="0xE8E8EA"/>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="@Resource(key='quantity', bundle='strings')" width="110" color="0xDFDFDF"/>
+            <s:NumericStepper id="quantityStepper" minimum="1" maximum="1000" width="120"
+                change="rangeChangeHandler(event)"/>
+        </s:HGroup>
+        <s:Label width="100%" color="0x9A9AA2" text="@Resource(key='createItemsOptional', bundle='strings')"/>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="@Resource(key='createItemsStart', bundle='strings')" width="110" color="0xDFDFDF"/>
+            <s:TextInput id="startInput" width="120" restrict="0-9" maxChars="5"
+                change="rangeChangeHandler(event)"/>
+        </s:HGroup>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="@Resource(key='createItemsEnd', bundle='strings')" width="110" color="0xDFDFDF"/>
+            <s:TextInput id="endInput" width="120" restrict="0-9" maxChars="5"
+                change="rangeChangeHandler(event)"/>
+        </s:HGroup>
+        <s:HGroup width="100%" verticalAlign="middle" gap="8">
+            <s:Label text="@Resource(key='createItemsCategory', bundle='strings')" width="110" color="0xDFDFDF"/>
+            <s:DropDownList id="categoryDropDown" width="100%" labelField="label"
+                open="ItemSubCategory.applyOpenListHeight(categoryDropDown)"
+                change="categoryChangeHandler(event)"/>
+        </s:HGroup>
+        <s:Label id="countLabel" width="100%" color="0xE8E8EA"/>
+    </s:VGroup>
+
+    <s:BorderContainer width="100%">
+        <s:layout>
+            <s:HorizontalLayout gap="10" padding="10" verticalAlign="middle" horizontalAlign="right"/>
+        </s:layout>
+        <s:Button label="@Resource(key='createItemsApply', bundle='strings')" minWidth="110" click="okClickHandler(event)"/>
+        <s:Button label="@Resource(key='cancel', bundle='strings')" minWidth="70" click="cancelClickHandler(event)"/>
+    </s:BorderContainer>
+</mg:TitleWindow>

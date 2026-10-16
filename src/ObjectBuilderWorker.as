@@ -1584,41 +1584,81 @@ package
             }
         }
 
-        private function appendServerItemsCallback(count:uint):void
+        private function appendServerItemsCallback(count:uint,
+                startId:uint = 0,
+                endId:uint = 0,
+                category:String = null,
+                otherPending:Vector.<ServerItemData> = null):void
         {
-            if (!otbLoaded || count == 0)
+            if (!otbLoaded || !_items || !_items.items || count == 0)
                 return;
-
-            var created:uint = _items.appendPlaceholderItems(count);
-            if (created > 0)
-            {
-                Log.info("Created " + created + " server item(s) at end (CID " + ServerItemList.PLACEHOLDER_CLIENT_ID + ").");
-                sendClientInfo();
-                sendServerItemList(Vector.<uint>([_items.items.maxId]), true, _serverItemListFilter);
-            }
-            else
-            {
-                Log.error("Could not create server items (no free SID or OTB not loaded).");
-            }
+            var ids:Vector.<uint> = _items.items.peekAppendIds(count);
+            if (!createPlaceholdersChecked(ids, count, startId, endId, category, otherPending, "append"))
+                return;
+            Log.info("Created " + ids.length + " server item(s) at end.");
+            sendClientInfo();
+            sendServerItemList(Vector.<uint>([_items.items.maxId]), true, _serverItemListFilter);
         }
 
-        private function fillServerIdGapsCallback(count:uint):void
+        private function fillServerIdGapsCallback(count:uint,
+                startId:uint = 0,
+                endId:uint = 0,
+                category:String = null,
+                otherPending:Vector.<ServerItemData> = null):void
         {
-            if (!otbLoaded || count == 0)
+            if (!otbLoaded || !_items || !_items.items || count == 0)
                 return;
+            var ids:Vector.<uint> = _items.items.peekGapIds(count);
+            if (!createPlaceholdersChecked(ids, count, startId, endId, category, otherPending, "fill"))
+                return;
+            Log.info("Filled missing Server ID gap(s) starting at SID " + ids[0] + ".");
+            sendClientInfo();
+            sendServerItemList(Vector.<uint>([ids[0]]), true, _serverItemListFilter);
+        }
 
-            var firstCreated:uint = _items.fillMissingServerIds(count);
-            if (firstCreated > 0)
+        /**
+         * Validates an optional client-id range, then creates every peeked id.
+         * A short peek creates nothing.
+         */
+        private function createPlaceholdersChecked(ids:Vector.<uint>,
+                count:uint,
+                startId:uint,
+                endId:uint,
+                category:String,
+                otherPending:Vector.<ServerItemData>,
+                mode:String):Boolean
+        {
+            if (!ids || ids.length != count)
             {
-                Log.info("Filled missing Server ID gap(s) starting at SID " + firstCreated
-                        + " (CID " + ServerItemList.PLACEHOLDER_CLIENT_ID + ").");
-                sendClientInfo();
-                sendServerItemList(Vector.<uint>([firstCreated]), true, _serverItemListFilter);
+                refuseClientRange(mode == "fill"
+                        ? "Not enough Server ID gaps for that quantity. Nothing was created."
+                        : "Not enough free server ids. Nothing was created.");
+                return false;
             }
-            else
+            var useRange:Boolean = startId > 0 || endId > 0;
+            if (useRange)
             {
-                Log.info("No Server ID gaps to fill.");
+                var problem:String = clientRangeProblem(startId, endId, category, otherPending, null, int(count), true);
+                if (problem)
+                {
+                    refuseClientRange(problem);
+                    return false;
+                }
             }
+            var created:uint = _items.items.createPlaceholders(ids, useRange ? startId : 0, category);
+            if (created != count)
+            {
+                refuseClientRange("Could not create every server item. Nothing further was changed.");
+                return false;
+            }
+            _items.invalidate();
+            return true;
+        }
+
+        private function refuseClientRange(message:String):void
+        {
+            Log.error(message);
+            sendCommand(new SetClientIdRangeResultCommand(false, message, null, null));
         }
 
         private function findNextOutOfSyncCallback(afterServerId:uint):void
@@ -1662,108 +1702,17 @@ package
                 otherPending:Vector.<ServerItemData>):void
         {
             var selectedCount:int = serverIds ? serverIds.length : 0;
-            if (!category || category.length == 0)
+            var excluded:Object = {};
+            var mark:int = 0;
+            while (serverIds && mark < serverIds.length)
             {
-                sendCommand(new SetClientIdRangeResultCommand(false, "Choose a DAT category.", null, null));
-                return;
+                excluded[serverIds[mark]] = true;
+                mark++;
             }
-            if (startId > endId)
+            var problem:String = clientRangeProblem(startId, endId, category, otherPending, excluded, selectedCount, false);
+            if (problem)
             {
-                sendCommand(new SetClientIdRangeResultCommand(false,
-                        "Start client id is greater than the end client id.", null, null));
-                return;
-            }
-            var range:int = int(endId - startId + 1);
-            if (range != selectedCount)
-            {
-                sendCommand(new SetClientIdRangeResultCommand(false,
-                        "Selected " + selectedCount + " items but the range has " + range + " client ids.",
-                        null, null));
-                return;
-            }
-            if (!otbLoaded || !_items || !_things)
-            {
-                sendCommand(new SetClientIdRangeResultCommand(false, "No client is loaded.", null, null));
-                return;
-            }
-
-            var missing:Vector.<uint> = new Vector.<uint>();
-            var cid:uint = startId;
-            while (true)
-            {
-                if (!_things.getThingType(cid, category))
-                    missing.push(cid);
-                if (cid == endId)
-                    break;
-                cid++;
-            }
-            if (missing.length > 0)
-            {
-                sendCommand(new SetClientIdRangeResultCommand(false,
-                        "These client ids are not in " + category + ": " + joinIds(missing) + ".",
-                        null, null));
-                return;
-            }
-
-            var selected:Object = {};
-            var s:int = 0;
-            while (serverIds && s < serverIds.length)
-            {
-                selected[serverIds[s]] = true;
-                s++;
-            }
-
-            var pendingById:Object = {};
-            var p:int = 0;
-            while (otherPending && p < otherPending.length)
-            {
-                var pending:ServerItemData = otherPending[p];
-                if (pending && pending.id > 0 && !selected[pending.id])
-                    pendingById[pending.id] = pending;
-                p++;
-            }
-
-            var conflicts:Array = [];
-            var all:Array = _items.items ? _items.items.toArray() : [];
-            var n:int = 0;
-            while (n < all.length)
-            {
-                var item:ServerItem = all[n] as ServerItem;
-                n++;
-                if (!item || selected[item.id])
-                    continue;
-                var usedId:uint = item.clientId;
-                var usedCat:String = item.datCategory && item.datCategory.length > 0
-                        ? item.datCategory
-                        : ThingCategory.ITEM;
-                var cover:ServerItemData = pendingById[item.id] as ServerItemData;
-                if (cover)
-                {
-                    usedId = cover.clientId;
-                    usedCat = cover.datCategory && cover.datCategory.length > 0
-                            ? cover.datCategory
-                            : ThingCategory.ITEM;
-                    delete pendingById[item.id];
-                }
-                if (usedCat == category && usedId >= startId && usedId <= endId)
-                    conflicts.push(item.id + " -> " + usedId);
-            }
-            for (var leftKey:String in pendingById)
-            {
-                var left:ServerItemData = pendingById[leftKey] as ServerItemData;
-                if (!left || selected[left.id])
-                    continue;
-                var leftCat:String = left.datCategory && left.datCategory.length > 0
-                        ? left.datCategory
-                        : ThingCategory.ITEM;
-                if (leftCat == category && left.clientId >= startId && left.clientId <= endId)
-                    conflicts.push(left.id + " -> " + left.clientId);
-            }
-            if (conflicts.length > 0)
-            {
-                sendCommand(new SetClientIdRangeResultCommand(false,
-                        "These client ids are already used: " + joinText(conflicts) + ".",
-                        null, null));
+                sendCommand(new SetClientIdRangeResultCommand(false, problem, null, null));
                 return;
             }
 
@@ -1793,6 +1742,97 @@ package
                 index++;
             }
             sendCommand(new SetClientIdRangeResultCommand(true, "", snapshots, previews));
+        }
+
+        /**
+         * Shared by Set Client IDs and Create/Complete.
+         * quantityWording uses "Quantity is N" instead of "Selected N items".
+         * Returns null when the range can be applied.
+         */
+        private function clientRangeProblem(startId:uint,
+                endId:uint,
+                category:String,
+                otherPending:Vector.<ServerItemData>,
+                excluded:Object,
+                expectedCount:int,
+                quantityWording:Boolean):String
+        {
+            if (!category || category.length == 0)
+                return "Choose a DAT category.";
+            if (startId == 0 || endId == 0 || startId > endId)
+                return "Start client id is greater than the end client id.";
+            var range:int = int(endId - startId + 1);
+            if (range != expectedCount)
+            {
+                if (quantityWording)
+                    return "Quantity is " + expectedCount + " but the range has " + range + " client ids.";
+                return "Selected " + expectedCount + " items but the range has " + range + " client ids.";
+            }
+            if (!otbLoaded || !_items || !_things)
+                return "No client is loaded.";
+
+            var missing:Vector.<uint> = new Vector.<uint>();
+            var cid:uint = startId;
+            while (true)
+            {
+                if (!_things.getThingType(cid, category))
+                    missing.push(cid);
+                if (cid == endId)
+                    break;
+                cid++;
+            }
+            if (missing.length > 0)
+                return "These client ids are not in " + category + ": " + joinIds(missing) + ".";
+
+            var pendingById:Object = {};
+            var p:int = 0;
+            while (otherPending && p < otherPending.length)
+            {
+                var pending:ServerItemData = otherPending[p];
+                if (pending && pending.id > 0 && (!excluded || !excluded[pending.id]))
+                    pendingById[pending.id] = pending;
+                p++;
+            }
+
+            var conflicts:Array = [];
+            var all:Array = _items.items ? _items.items.toArray() : [];
+            var n:int = 0;
+            while (n < all.length)
+            {
+                var item:ServerItem = all[n] as ServerItem;
+                n++;
+                if (!item || (excluded && excluded[item.id]))
+                    continue;
+                var usedId:uint = item.clientId;
+                var usedCat:String = item.datCategory && item.datCategory.length > 0
+                        ? item.datCategory
+                        : ThingCategory.ITEM;
+                var cover:ServerItemData = pendingById[item.id] as ServerItemData;
+                if (cover)
+                {
+                    usedId = cover.clientId;
+                    usedCat = cover.datCategory && cover.datCategory.length > 0
+                            ? cover.datCategory
+                            : ThingCategory.ITEM;
+                    delete pendingById[item.id];
+                }
+                if (usedCat == category && usedId >= startId && usedId <= endId)
+                    conflicts.push(item.id + " -> " + usedId);
+            }
+            for (var leftKey:String in pendingById)
+            {
+                var left:ServerItemData = pendingById[leftKey] as ServerItemData;
+                if (!left || (excluded && excluded[left.id]))
+                    continue;
+                var leftCat:String = left.datCategory && left.datCategory.length > 0
+                        ? left.datCategory
+                        : ThingCategory.ITEM;
+                if (leftCat == category && left.clientId >= startId && left.clientId <= endId)
+                    conflicts.push(left.id + " -> " + left.clientId);
+            }
+            if (conflicts.length > 0)
+                return "These client ids are already used: " + joinText(conflicts) + ".";
+            return null;
         }
 
         private function sortedIds(serverIds:Vector.<uint>):Vector.<uint>

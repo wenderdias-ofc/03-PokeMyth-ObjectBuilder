@@ -48,7 +48,7 @@
             import nail.components.controls.Alert;
 
             import otlib.components.ServerItemPanel;
-            import otlib.components.QuantityPromptWindow;
+            import otlib.components.CreateServerItemsWindow;
             import otlib.components.LuaSectionWindow;
             import otlib.components.ClientIdRangeWindow;
             import otlib.things.ItemSubCategory;
@@ -86,6 +86,12 @@
             private var _filterText:String = "";
             private var _pendingRemoveIds:Vector.<uint>;
             private var _pendingCount:uint;
+            private var _createStartId:uint;
+            private var _createEndId:uint;
+            private var _createCategory:String = "item";
+            private var _createOtherPending:Vector.<ServerItemData>;
+            private var _createWindow:CreateServerItemsWindow;
+            private var _createAppend:Boolean;
             private var _pendingDuplicateServerId:uint;
             private var _sectionIds:Vector.<uint>;
             private var _sectionWindow:LuaSectionWindow;
@@ -143,6 +149,10 @@
             }
             public function get pendingRemoveIds():Vector.<uint> { return _pendingRemoveIds; }
             public function get pendingCount():uint { return _pendingCount; }
+            public function get createStartId():uint { return _createStartId; }
+            public function get createEndId():uint { return _createEndId; }
+            public function get createCategory():String { return _createCategory ? _createCategory : "item"; }
+            public function get createOtherPending():Vector.<ServerItemData> { return _createOtherPending; }
             public function get pendingDuplicateServerId():uint { return _pendingDuplicateServerId; }
             public function get sectionTargetIds():Vector.<uint> { return _sectionIds; }
             public function get clientAssignIds():Vector.<uint> { return _clientAssignIds; }
@@ -626,43 +636,50 @@
                 serverItemList.contextMenu = menu;
             }
 
-            private var _quantityPromptWin:QuantityPromptWindow;
-            private var _quantityPromptOnOk:Function;
-
-            private function showQuantityPrompt(titleKey:String, message:String, min:uint, max:uint, initial:uint,
-                    onOk:Function):void
+            private function showCreateDialog(titleKey:String, message:String, minQty:uint, maxQty:uint, initial:uint,
+                    append:Boolean):void
             {
-                if (max < min)
-                {
-                    Alert.show(message, ResourceManager.getInstance().getString("strings", "warning"));
+                if (_createWindow)
                     return;
-                }
-
-                _quantityPromptOnOk = onOk;
-                _quantityPromptWin = new QuantityPromptWindow();
-                _quantityPromptWin.configure(
+                _createAppend = append;
+                _createWindow = new CreateServerItemsWindow();
+                _createWindow.configure(
                         ResourceManager.getInstance().getString("strings", titleKey),
                         message,
-                        min,
-                        max,
-                        initial);
-                // mg:TitleWindow dispatches flash.events.Event.CLOSE (same pattern as CreateTemplateWindow)
-                _quantityPromptWin.addEventListener(Event.CLOSE, quantityPromptCloseHandler);
-                _quantityPromptWin.open(systemManager.getSandboxRoot() as DisplayObjectContainer);
+                        minQty,
+                        maxQty,
+                        initial,
+                        ThingCategory.ITEM,
+                        ItemSubCategory.datCategoryData());
+                _createWindow.addEventListener(Event.CLOSE, createDialogCloseHandler);
+                _createWindow.open(systemManager.getSandboxRoot() as DisplayObjectContainer);
             }
 
-            private function quantityPromptCloseHandler(event:Event):void
+            private function createDialogCloseHandler(event:Event):void
             {
-                var win:QuantityPromptWindow = _quantityPromptWin;
+                var win:CreateServerItemsWindow = _createWindow;
                 if (win)
-                    win.removeEventListener(Event.CLOSE, quantityPromptCloseHandler);
-                _quantityPromptWin = null;
-
-                var onOk:Function = _quantityPromptOnOk;
-                _quantityPromptOnOk = null;
-
-                if (win && win.detail == DialogDetail.OK && onOk != null)
-                    onOk(win.quantity);
+                    win.removeEventListener(Event.CLOSE, createDialogCloseHandler);
+                _createWindow = null;
+                if (!win || win.detail != DialogDetail.OK)
+                    return;
+                _pendingCount = win.quantity;
+                if (_pendingCount == 0)
+                    return;
+                if (win.rangeRequested)
+                {
+                    _createStartId = win.startId;
+                    _createEndId = win.endId;
+                    _createCategory = win.category;
+                }
+                else
+                {
+                    _createStartId = 0;
+                    _createEndId = 0;
+                    _createCategory = "item";
+                }
+                _createOtherPending = pendingOutside(new Vector.<uint>());
+                dispatchEvent(new Event(_createAppend ? APPEND_SERVER_ITEMS : FILL_SERVER_ID_GAPS));
             }
 
             protected function creationCompleteHandler(event:FlexEvent):void
@@ -838,12 +855,7 @@
 
                 var msg:String = ResourceManager.getInstance().getString(
                         "strings", "listCreateAfterSid", [afterSid]);
-                showQuantityPrompt("listCreateTitle", msg, 1, 1000, 1, function(qty:uint):void
-                {
-                    _pendingCount = qty;
-                    if (_pendingCount > 0)
-                        dispatchEvent(new Event(APPEND_SERVER_ITEMS));
-                });
+                showCreateDialog("listCreateTitle", msg, 1, 1000, 1, true);
             }
 
             protected function completeListButtonClickHandler(event:MouseEvent):void
@@ -861,19 +873,16 @@
                 {
                     Alert.show(
                             ResourceManager.getInstance().getString("strings", "listCompleteNoGaps"),
-                            ResourceManager.getInstance().getString("strings", "listCompleteTitle"));
+                            ResourceManager.getInstance().getString("strings", "listCompleteTitle"),
+                            Alert.OK,
+                            systemManager.getSandboxRoot() as Sprite);
                     return;
                 }
 
                 var msg:String = ResourceManager.getInstance().getString(
                         "strings", "listCompleteInfo", [gapCount, minSid, maxSid]);
                 var initial:uint = gapCount > 1 ? 1 : gapCount;
-                showQuantityPrompt("listCompleteTitle", msg, 1, gapCount, initial, function(qty:uint):void
-                {
-                    _pendingCount = qty;
-                    if (_pendingCount > 0)
-                        dispatchEvent(new Event(FILL_SERVER_ID_GAPS));
-                });
+                showCreateDialog("listCompleteTitle", msg, 1, gapCount, initial, false);
             }
 
             protected function duplicateListButtonClickHandler(event:MouseEvent):void
