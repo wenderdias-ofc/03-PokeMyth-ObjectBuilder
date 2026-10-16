@@ -320,6 +320,8 @@
 
                 _prevPageId = prevPageId;
                 _nextPageId = nextPageId;
+                // A recreated server id is in this page again. It is not removed.
+                forgetRemovedIds(items);
 
                 if (pageIdsMatch(items))
                 {
@@ -340,7 +342,7 @@
                     }
                     try
                     {
-                        paintPendingRows();
+                        syncPendingUi();
                     }
                     catch (paintError:Error)
                     {
@@ -376,7 +378,7 @@
                 }
                 try
                 {
-                    paintPendingRows();
+                    syncPendingUi();
                 }
                 catch (paintError:Error)
                 {
@@ -520,6 +522,24 @@
                 serverIdStepper.maximum = _clientInfo.maxServerId > 0 ? _clientInfo.maxServerId : serverIdStepper.maximum;
             }
 
+            /** Ids on the current page are live. Create/Complete can reuse a previously removed id. */
+            private function forgetRemovedIds(items:Vector.<ServerItemListItem>):void
+            {
+                if (!items)
+                    return;
+                var i:int = 0;
+                while (i < items.length)
+                {
+                    var row:ServerItemListItem = items[i];
+                    if (row && row.serverId > 0 && _removedIds[row.serverId])
+                    {
+                        delete _removedIds[row.serverId];
+                        trace("[ItemEditor] server id " + row.serverId + " is in the list; cleared removed");
+                    }
+                    i++;
+                }
+            }
+
             private function findListItem(serverId:uint, items:Vector.<ServerItemListItem>):ServerItemListItem
             {
                 if (!items)
@@ -547,8 +567,16 @@
                 }
                 if (_removedIds[edited.id])
                 {
-                    trace("[ItemEditor] capture skipped: server id " + edited.id + " was removed");
-                    return;
+                    if (hasServerIdInList(edited.id))
+                    {
+                        delete _removedIds[edited.id];
+                        trace("[ItemEditor] server id " + edited.id + " is in the list; cleared removed");
+                    }
+                    else
+                    {
+                        trace("[ItemEditor] capture skipped: server id " + edited.id + " was removed");
+                        return;
+                    }
                 }
                 edited.outOfSync = serverItemPanel.pendingOutOfSync();
                 if (edited.sameForm(_loadedSnapshot) && !_buffer.keepsDirty(edited.id))
