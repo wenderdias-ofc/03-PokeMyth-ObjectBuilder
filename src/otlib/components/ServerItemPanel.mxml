@@ -444,6 +444,7 @@
                 applyButton.toolTip = n > 0
                         ? "Write pending OTB changes to items.otb and items.lua."
                         : "No pending OTB changes.";
+                trace("[ItemEditor] Apply count " + n);
             }
 
             /**
@@ -718,7 +719,10 @@
             private function formFieldChangeHandler(event:Event):void
             {
                 if (_suppressDiff)
+                {
+                    trace("[ItemEditor] field change ignored: programmatic fill");
                     return;
+                }
                 try
                 {
                     rebuildSyncDiff();
@@ -754,6 +758,7 @@
 
             private function touchPending():void
             {
+                trace("[ItemEditor] touchPending");
                 dispatchEvent(new Event(PENDING_TOUCH, true));
             }
 
@@ -1321,11 +1326,17 @@
             protected function clientIdChangeHandler(event:Event):void
             {
                 if (_suppressClientIdChange || !_editing || !_editing.hasEntry)
+                {
+                    trace("[ItemEditor] client id change ignored: fill in progress or no server item");
                     return;
+                }
 
                 var newClientId:uint = uint(clientIdStepper.value);
                 if (newClientId == 0 || newClientId == _editing.clientId)
+                {
+                    trace("[ItemEditor] client id change ignored: value unchanged");
                     return;
+                }
 
                 _editing.clientId = newClientId;
                 dispatchAction(ACTION_PREVIEW_CLIENT_ID);
