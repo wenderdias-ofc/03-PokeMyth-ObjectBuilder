@@ -666,7 +666,7 @@
                 _pendingCount = win.quantity;
                 if (_pendingCount == 0)
                     return;
-                if (win.rangeRequested)
+                if (win.rangeRequested())
                 {
                     _createStartId = win.startId;
                     _createEndId = win.endId;

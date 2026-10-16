@@ -33,7 +33,7 @@
             public function get detail():uint { return _detail; }
             public function get quantity():uint { return quantityStepper ? uint(quantityStepper.value) : _quantity; }
 
-            public function get rangeRequested():Boolean
+            public function rangeRequested():Boolean
             {
                 return startText().length > 0 || endText().length > 0;
             }
