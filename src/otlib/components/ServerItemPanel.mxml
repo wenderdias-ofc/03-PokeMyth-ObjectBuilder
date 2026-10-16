@@ -294,6 +294,9 @@
             private function refreshBindings():void
             {
                 _suppressDiff = true;
+                _suppressClientIdChange = true;
+                try
+                {
                 if (!_editing)
                     _editing = ServerItemData.fromServerItem(null);
 
@@ -301,9 +304,7 @@
                 _committedClientId = _editing.hasEntry ? _editing.clientId : 0;
 
                 serverIdLabel.text = _editing.hasEntry ? String(_editing.id) : "-";
-                _suppressClientIdChange = true;
                 clientIdStepper.value = _editing.hasEntry ? _editing.clientId : (_thingData ? _thingData.id : 0);
-                _suppressClientIdChange = false;
                 clientIdStepper.enabled = _editing.hasEntry;
                 if (datCategoryDropDown)
                     datCategoryDropDown.enabled = _editing.hasEntry;
@@ -387,8 +388,12 @@
                     clearFields();
                 else
                     pushTopDefsToAttributes();
-
-                _suppressDiff = false;
+                }
+                finally
+                {
+                    _suppressClientIdChange = false;
+                    _suppressDiff = false;
+                }
                 rebuildSyncDiff();
                 notifyViewChanged();
             }
@@ -703,6 +708,19 @@
                 touchPending();
             }
 
+            /** Empty DAT objects have a frame group of size 0. BitmapData rejects that. */
+            private function canDrawFrameGroup(group:FrameGroup):Boolean
+            {
+                return group != null
+                        && group.frames > 0
+                        && group.layers > 0
+                        && group.width > 0
+                        && group.height > 0
+                        && group.patternX > 0
+                        && group.patternY > 0
+                        && group.patternZ > 0;
+            }
+
             private function touchPending():void
             {
                 dispatchEvent(new Event(PENDING_TOUCH, true));
@@ -807,8 +825,11 @@
                     var previewGroup:FrameGroup = null;
                     if (data.thing)
                         previewGroup = data.thing.getFrameGroup(FrameGroupType.DEFAULT);
-                    if (!previewGroup)
-                        previewGroup = new FrameGroup();
+                    if (!canDrawFrameGroup(previewGroup))
+                    {
+                        currentSpriteImage.source = null;
+                        return;
+                    }
                     _currentSprite = data.getBitmap(previewGroup);
                     currentSpriteImage.source = _currentSprite;
                 }

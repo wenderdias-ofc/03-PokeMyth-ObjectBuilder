@@ -447,6 +447,7 @@ package otlib.items
             var item:ServerItem = new ServerItem();
             item.id = serverId;
             item.clientId = clientId > 0 ? clientId : PLACEHOLDER_CLIENT_ID;
+            item.datCategory = "item";
             item.name = "";
             item.isCustomCreated = true;
             item.spriteHash = new ByteArray();
