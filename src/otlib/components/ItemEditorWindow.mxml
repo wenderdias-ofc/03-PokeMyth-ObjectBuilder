@@ -330,8 +330,22 @@
                         serverItemList.updateItemInPlace(items[rowIndex]);
                         rowIndex++;
                     }
-                    applyOtbLoadedState();
-                    paintPendingRows();
+                    try
+                    {
+                        applyOtbLoadedState();
+                    }
+                    catch (stateError:Error)
+                    {
+                        trace("[ItemEditor] applyOtbLoadedState failed: " + stateError.message);
+                    }
+                    try
+                    {
+                        paintPendingRows();
+                    }
+                    catch (paintError:Error)
+                    {
+                        trace("[ItemEditor] paintPendingRows failed: " + paintError.message);
+                    }
                     return;
                 }
 
@@ -352,8 +366,22 @@
                             requestSelectSlot(item.serverId, item.clientId, item.datCategory);
                     }
                 }
-                applyOtbLoadedState();
-                paintPendingRows();
+                try
+                {
+                    applyOtbLoadedState();
+                }
+                catch (stateError:Error)
+                {
+                    trace("[ItemEditor] applyOtbLoadedState failed: " + stateError.message);
+                }
+                try
+                {
+                    paintPendingRows();
+                }
+                catch (paintError:Error)
+                {
+                    trace("[ItemEditor] paintPendingRows failed: " + paintError.message);
+                }
             }
 
             /** Patches one visible row, including a new thumbnail when the look changed. */
@@ -507,17 +535,32 @@
             public function captureOpenForm():void
             {
                 if (!_created || !serverItemPanel || !_loadedSnapshot)
+                {
+                    trace("[ItemEditor] capture skipped: panel not ready");
                     return;
+                }
                 var edited:ServerItemData = serverItemPanel.getEditedServerItemData();
                 if (!edited || !edited.hasEntry || edited.id != _loadedSnapshot.id)
+                {
+                    trace("[ItemEditor] capture skipped: edited id does not match the loaded server id");
                     return;
+                }
                 if (_removedIds[edited.id])
+                {
+                    trace("[ItemEditor] capture skipped: server id " + edited.id + " was removed");
                     return;
+                }
                 edited.outOfSync = serverItemPanel.pendingOutOfSync();
                 if (edited.sameForm(_loadedSnapshot) && !_buffer.keepsDirty(edited.id))
+                {
                     _buffer.remove(edited.id);
+                    trace("[ItemEditor] capture removed " + edited.id + " (form matches the loaded item)");
+                }
                 else
+                {
                     _buffer.put(edited, _buffer.keepsDirty(edited.id));
+                    trace("[ItemEditor] capture put " + edited.id + " pending " + _buffer.count);
+                }
                 syncPendingUi();
             }
 

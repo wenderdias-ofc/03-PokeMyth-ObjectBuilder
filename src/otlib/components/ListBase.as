@@ -74,18 +74,14 @@ package otlib.components
         public function get firstSelectedId():uint
         {
             if (selectedIndices && selectedIndices.length > 0)
-            {
-                return dataProvider.getItemAt(selectedIndices[0]).id;
-            }
+                return idAtIndex(selectedIndices[0]);
             return 0;
         }
 
         public function get lastSelectedId():uint
         {
             if (selectedIndices && selectedIndices.length > 0)
-            {
-                return dataProvider.getItemAt(selectedIndices[selectedIndices.length - 1]).id;
-            }
+                return idAtIndex(selectedIndices[selectedIndices.length - 1]);
             return 0;
         }
 
@@ -98,10 +94,23 @@ package otlib.components
                 var length:uint = selectedIndices.length;
                 for (var i:uint = 0; i < length; i++)
                 {
-                    result[i] = dataProvider.getItemAt(selectedIndices[i]).id;
+                    var id:uint = idAtIndex(selectedIndices[i]);
+                    if (id > 0)
+                        result.push(id);
                 }
             }
             return result;
+        }
+
+        /** 0 when the selection index is stale for the current dataProvider. */
+        private function idAtIndex(index:int):uint
+        {
+            if (!dataProvider || index < 0 || index >= dataProvider.length)
+                return 0;
+            var item:Object = dataProvider.getItemAt(index);
+            if (!item || item.id == null)
+                return 0;
+            return uint(item.id);
         }
 
         public function set selectedIds(value:Vector.<uint>):void
@@ -248,6 +257,9 @@ package otlib.components
             if (!changed)
                 return;
 
+            // Drop indices that pointed at the previous provider before it is replaced.
+            this.selectedIndex = -1;
+
             if (list is Array && dataProvider is ArrayCollection)
             {
                 ArrayCollection(dataProvider).source = list as Array;
@@ -280,7 +292,9 @@ package otlib.components
         {
             _minId = 0;
             _maxId = 0;
-            dataProvider.removeAll();
+            this.selectedIndex = -1;
+            if (dataProvider)
+                dataProvider.removeAll();
         }
 
         public function getIndexById(id:uint):int
