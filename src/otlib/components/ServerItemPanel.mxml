@@ -394,7 +394,13 @@
                     _suppressClientIdChange = false;
                     _suppressDiff = false;
                 }
-                rebuildSyncDiff();
+                try
+                {
+                    rebuildSyncDiff();
+                }
+                catch (rebuildError:Error)
+                {
+                }
                 notifyViewChanged();
             }
 
@@ -415,8 +421,15 @@
                     return false;
                 if (!_thingData || !_thingData.thing || !unpassableCheckBox || !nameInput)
                     return _editing.outOfSync || !spriteHashMatches;
-                var rows:Array = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
-                return rows != null && rows.length > 0;
+                try
+                {
+                    var rows:Array = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
+                    return rows != null && rows.length > 0;
+                }
+                catch (diffError:Error)
+                {
+                    return _editing.outOfSync || !spriteHashMatches;
+                }
             }
 
             private function refreshApplyButton():void
@@ -704,21 +717,37 @@
             {
                 if (_suppressDiff)
                     return;
-                rebuildSyncDiff();
+                try
+                {
+                    rebuildSyncDiff();
+                }
+                catch (rebuildError:Error)
+                {
+                }
                 touchPending();
             }
 
-            /** Empty DAT objects have a frame group of size 0. BitmapData rejects that. */
+            /**
+             * False when the frame group cannot produce a bitmap:
+             * missing, zero-size, or an unusual pattern/frame count.
+             */
             private function canDrawFrameGroup(group:FrameGroup):Boolean
             {
-                return group != null
-                        && group.frames > 0
-                        && group.layers > 0
-                        && group.width > 0
-                        && group.height > 0
-                        && group.patternX > 0
-                        && group.patternY > 0
-                        && group.patternZ > 0;
+                if (group == null)
+                    return false;
+                if (group.frames < 1 || group.frames > 32)
+                    return false;
+                if (group.layers < 1 || group.layers > 8)
+                    return false;
+                if (group.width < 1 || group.height < 1 || group.width > 8 || group.height > 8)
+                    return false;
+                if (group.patternX < 1 || group.patternY < 1 || group.patternZ < 1)
+                    return false;
+                if (group.patternX > 8 || group.patternY > 8 || group.patternZ > 8)
+                    return false;
+                var sheetW:uint = group.getTotalX() * group.width * 32;
+                var sheetH:uint = group.getTotalY() * group.height * 32;
+                return sheetW > 0 && sheetH > 0 && sheetW <= 2048 && sheetH <= 2048;
             }
 
             private function touchPending():void
@@ -830,8 +859,20 @@
                         currentSpriteImage.source = null;
                         return;
                     }
-                    _currentSprite = data.getBitmap(previewGroup);
-                    currentSpriteImage.source = _currentSprite;
+                    try
+                    {
+                        _currentSprite = data.getBitmap(previewGroup);
+                        currentSpriteImage.source = _currentSprite;
+                    }
+                    catch (spriteError:Error)
+                    {
+                        if (_currentSprite)
+                        {
+                            _currentSprite.dispose();
+                            _currentSprite = null;
+                        }
+                        currentSpriteImage.source = null;
+                    }
                 }
                 else
                 {
@@ -1241,7 +1282,11 @@
                 if (!clientIdStepper)
                     return;
                 var cat:String = _editing && _editing.datCategory ? _editing.datCategory : ThingCategory.ITEM;
-                clientIdStepper.minimum = ThingCategory.getMinId(cat);
+                var minId:uint = ThingCategory.getMinId(cat);
+                var shown:uint = uint(clientIdStepper.value);
+                if (shown > 0 && shown < minId)
+                    minId = shown;
+                clientIdStepper.minimum = minId;
             }
 
             private function syncDatCategoryDropDown():void
