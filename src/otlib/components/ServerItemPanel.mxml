@@ -421,15 +421,17 @@
                     return false;
                 if (!_thingData || !_thingData.thing || !unpassableCheckBox || !nameInput)
                     return _editing.outOfSync || !spriteHashMatches;
+                var outOfSync:Boolean = _editing.outOfSync || !spriteHashMatches;
                 try
                 {
                     var rows:Array = OtbSync.collectSyncDiff(formAsServerItem(), _thingData.thing, spriteHashMatches);
-                    return rows != null && rows.length > 0;
+                    outOfSync = rows != null && rows.length > 0;
                 }
                 catch (diffError:Error)
                 {
-                    return _editing.outOfSync || !spriteHashMatches;
+                    outOfSync = _editing.outOfSync || !spriteHashMatches;
                 }
+                return outOfSync;
             }
 
             private function refreshApplyButton():void
