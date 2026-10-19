@@ -86,11 +86,11 @@ package
     import ob.commands.sprites.ReplaceSpritesCommand;
     import ob.commands.sprites.ReplaceSpritesFromFilesCommand;
     import ob.commands.sprites.SetSpriteListCommand;
+    import ob.commands.SetStatusTextCommand;
     import ob.commands.things.ChangeThingCategoryCommand;
     import ob.commands.things.SwapOrMoveThingCommand;
     import ob.commands.things.SwapOrMoveThingsBatchCommand;
     import ob.commands.things.UndoSwapOrMoveThingCommand;
-    import ob.commands.things.SwapOrMoveThingDoneCommand;
     import ob.commands.things.DuplicateThingCommand;
     import ob.commands.things.ExportThingCommand;
     import ob.commands.things.FindThingCommand;
@@ -259,6 +259,8 @@ package
         private var _refThingListPageSize:uint = 0;
         private var _spriteListPageSize:uint = 0;
         private var _thingListFilterMode:uint = 0;
+        private var _listedCategory:String = "";
+        private var _listedAnchorId:uint = 0;
         private var _thingListFilterIds:Vector.<uint> = null;
         private var _refThingListFilterMode:uint = 0;
         private var _refThingListFilterIds:Vector.<uint> = null;
@@ -3247,7 +3249,7 @@ package
                 }
 
                 sendClientInfo();
-                setSelectedThingIds(addedIds, targetCategory);
+                refreshListedThings(sourceCategory, 0, ids);
                 if (remappedSids.length > 0)
                 {
                     sendServerItemList(remappedSids, true);
@@ -3266,6 +3268,11 @@ package
                         mappingParts.join(", "));
 
                 Log.info(message);
+                var crumb:String = ThingCategory.breadcrumb(targetCategory);
+                var statusText:String = length == 1
+                        ? StringUtil.format(Resources.getString("moveStayOne"), ids[0], crumb, addedIds[0])
+                        : StringUtil.format(Resources.getString("moveStayMany"), length, crumb);
+                sendCommand(new SetStatusTextCommand(statusText));
             }
             catch (error:Error)
             {
@@ -3329,13 +3336,10 @@ package
             }
         }
 
-        private function finishSwapOrMove(selectCategory:String, selectId:uint, remappedSids:Vector.<uint>, logKey:String, args:Array):void
+        private function finishSwapOrMove(selectCategory:String, selectId:uint, remappedSids:Vector.<uint>, logKey:String, args:Array, statusText:String = null):void
         {
             sendClientInfo();
-            var ids:Vector.<uint> = new Vector.<uint>();
-            ids.push(selectId);
-            setSelectedThingIds(ids, selectCategory, true);
-            sendCommand(new SwapOrMoveThingDoneCommand(selectCategory, selectId));
+            refreshListedThings(selectCategory, selectId);
             if (remappedSids && remappedSids.length > 0)
             {
                 _items.invalidate();
@@ -3344,6 +3348,37 @@ package
                     getServerItemCallback(remappedSids[i]);
             }
             Log.info(StringUtil.format(Resources.getString(logKey), args[0], args[1], args[2], args[3]));
+            if (statusText && statusText.length > 0)
+                sendCommand(new SetStatusTextCommand(statusText));
+        }
+
+        /**
+         * Reload the category the user is looking at and select the slot that
+         * remains after a removal, matching removeThingsCallback.
+         */
+        private function refreshListedThings(actionCategory:String, actionId:uint, removedIds:Vector.<uint> = null):void
+        {
+            var category:String = (_listedCategory && _listedCategory.length > 0) ? _listedCategory : actionCategory;
+            var selectId:uint = actionId;
+            if (removedIds && removedIds.length > 0 && category == actionCategory)
+                selectId = idAfterRemoval(category, removedIds);
+            else if (category != actionCategory)
+                selectId = _listedAnchorId > 0 ? _listedAnchorId : actionId;
+            if (selectId == 0 && _things)
+                selectId = _things.getMinId(category);
+            setSelectedThingIds(Vector.<uint>([selectId]), category, true);
+        }
+
+        private function idAfterRemoval(category:String, removedIds:Vector.<uint>):uint
+        {
+            var sorted:Vector.<uint> = removedIds.slice();
+            sorted.sort(Array.NUMERIC);
+            var minRemovedId:uint = sorted[0];
+            var maxRemovedId:uint = sorted[sorted.length - 1];
+            var maxIdInList:uint = _things.getMaxId(category);
+            if (maxRemovedId >= maxIdInList)
+                return minRemovedId > 1 ? minRemovedId - 1 : 1;
+            return minRemovedId;
         }
 
         private function swapOrMoveThingCallback(sourceCategory:String, sourceId:uint, targetCategory:String, targetId:uint):void
@@ -3384,13 +3419,18 @@ package
                 applyOtbLooks(sourceSnaps, targetCategory, targetId, remapped);
                 applyOtbLooks(targetSnaps, sourceCategory, sourceId, remapped);
 
-                // Stay on source category after Trocar (do not jump to destination).
+                // Stay on the listed category after Swap with ID.
+                var swapCrumb:String = ThingCategory.breadcrumb(targetCategory);
+                var swapStatus:String = swapped
+                        ? StringUtil.format(Resources.getString("swapStaySwapped"), sourceId, swapCrumb, targetId)
+                        : StringUtil.format(Resources.getString("swapStayMoved"), sourceId, swapCrumb, targetId);
                 finishSwapOrMove(
                         sourceCategory,
                         sourceId,
                         remapped,
                         swapped ? "swapWithIdSwapped" : "swapWithIdMoved",
-                        [sourceCategory, sourceId, targetCategory, targetId]);
+                        [sourceCategory, sourceId, targetCategory, targetId],
+                        swapStatus);
             }
             catch (error:Error)
             {
@@ -3472,7 +3512,7 @@ package
                         applyOtbLooks(preSnaps[tKey] as Array, sCat, sId, remapped);
                 }
 
-                // Stay on source category after batch Trocar.
+                // Stay on the listed category after a batch swap.
                 var selectCat:String = String(sourceCategories[0]);
                 var selectId:uint = sourceIds[0];
                 finishSwapOrMove(
@@ -3480,7 +3520,8 @@ package
                         selectId,
                         remapped,
                         "swapWithIdBatchDone",
-                        [n, "", "", ""]);
+                        [n, "", "", ""],
+                        StringUtil.format(Resources.getString("swapStayBatch"), n));
             }
             catch (error:Error)
             {
@@ -3511,7 +3552,8 @@ package
                 var restored:ThingType = result.list && result.list.length > 0 ? result.list[0] as ThingType : null;
                 var cat:String = restored ? restored.category : ThingCategory.ITEM;
                 var id:uint = restored ? restored.id : 0;
-                finishSwapOrMove(cat, id, remapped, "swapWithIdUndone", [cat, id, "", ""]);
+                finishSwapOrMove(cat, id, remapped, "swapWithIdUndone", [cat, id, "", ""],
+                        Resources.getString("swapStayUndone"));
             }
             catch (error:Error)
             {
@@ -4134,6 +4176,8 @@ package
             _thingListPageSize = pageSize;
             _thingListFilterMode = filterMode;
             _thingListFilterIds = filterIds;
+            _listedCategory = category;
+            _listedAnchorId = targetId;
             sendThingList(Vector.<uint>([targetId]), category);
         }
 

@@ -135,11 +135,11 @@ THE SOFTWARE.
             import ob.commands.sprites.ReplaceSpritesCommand;
             import ob.commands.sprites.ReplaceSpritesFromFilesCommand;
             import ob.commands.sprites.SetSpriteListCommand;
+            import ob.commands.SetStatusTextCommand;
             import ob.commands.things.ChangeThingCategoryCommand;
             import ob.commands.things.SwapOrMoveThingCommand;
             import ob.commands.things.SwapOrMoveThingsBatchCommand;
             import ob.commands.things.UndoSwapOrMoveThingCommand;
-            import ob.commands.things.SwapOrMoveThingDoneCommand;
             import ob.commands.things.DuplicateThingCommand;
             import ob.commands.things.ExportThingCommand;
             import ob.commands.things.GetThingCommand;
@@ -2256,7 +2256,6 @@ THE SOFTWARE.
                         ThingCategory.breadcrumb(targetCategory)));
 
                 sendCommand(new ChangeThingCategoryCommand(ids, sourceCategory, targetCategory, targetIds));
-                selectCategoryTab(targetCategory);
             }
             
             public function replaceThingsFromFiles(list:Vector.<PathHelper>, category:String):void
@@ -2427,6 +2426,7 @@ THE SOFTWARE.
                 _communicator.registerClass(ServerItemData);
             
                 _communicator.registerCallback(LogCommand, logCallback);
+                _communicator.registerCallback(SetStatusTextCommand, setStatusTextCallback);
                 _communicator.registerCallback(ProgressCommand, progressCallback);
                 _communicator.registerCallback(HideProgressBarCommand, hideProgressBarCallback);
                 _communicator.registerCallback(SetClientInfoCommand, setClientInfoCallback);
@@ -2455,7 +2455,6 @@ THE SOFTWARE.
                 _communicator.registerCallback(SetSpriteListCommand, setSpriteListCallback);
                 _communicator.registerCallback(NeedToReloadCommand, needToReloadCallback);
                 _communicator.registerCallback(SetSpriteCandidatesCommand, setSpriteCandidatesCallback);
-                _communicator.registerCallback(SwapOrMoveThingDoneCommand, swapOrMoveThingDoneCallback);
             }
             
             // --------------------------------------
@@ -3786,6 +3785,11 @@ THE SOFTWARE.
                     "   Missiles " + _clientInfo.maxMissileId;
             }
             
+            private function setStatusTextCallback(message:String):void
+            {
+                _statusText = message && message.length > 0 ? message : "Ready";
+            }
+
             private function logCallback(level:uint, message:String, stack:String, id:uint):void
             {
                 var text:String = isNullOrEmpty(stack) ? message : stack;
@@ -5235,7 +5239,7 @@ THE SOFTWARE.
                         return;
                     }
 
-                    var selectedIds:Vector.<uint> = src.getContiguousSelectedIds();
+                    var selectedIds:Vector.<uint> = src.selectedIds;
                     if (!selectedIds || selectedIds.length == 0)
                     {
                         appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedNoSelection"));
@@ -6070,15 +6074,6 @@ THE SOFTWARE.
                 if (!clientLoaded)
                     return;
                 sendCommand(new UndoSwapOrMoveThingCommand());
-            }
-
-            private function swapOrMoveThingDoneCallback(category:String, id:uint):void
-            {
-                if (!category)
-                    return;
-                selectCategoryTab(category);
-                if (id > 0)
-                    requestThingList(id, category);
             }
 
             private function dualDestSubCategoryChangedHandler(event:Event):void
