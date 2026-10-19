@@ -3358,14 +3358,14 @@ package
          */
         private function refreshListedThings(actionCategory:String, actionId:uint, removedIds:Vector.<uint> = null):void
         {
-            var category:String = (_listedCategory && _listedCategory.length > 0) ? _listedCategory : actionCategory;
+            var category:String = actionCategory;
             var selectId:uint = actionId;
-            if (removedIds && removedIds.length > 0 && category == actionCategory)
+            if (removedIds && removedIds.length > 0)
                 selectId = idAfterRemoval(category, removedIds);
-            else if (category != actionCategory)
-                selectId = _listedAnchorId > 0 ? _listedAnchorId : actionId;
             if (selectId == 0 && _things)
                 selectId = _things.getMinId(category);
+            _listedCategory = category;
+            _listedAnchorId = selectId;
             setSelectedThingIds(Vector.<uint>([selectId]), category, true);
         }
 
