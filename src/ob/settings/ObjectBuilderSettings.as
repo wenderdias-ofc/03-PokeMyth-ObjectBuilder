@@ -96,6 +96,8 @@ package ob.settings
         public var lastAttributeServer:String = PokeMythContract.DEFAULT_ATTRIBUTE_SERVER;
         public var syncOtbOnAdd:Boolean = true;
         public var swapRecentIds:String = "";
+        /** Newest first, comma-separated category keys. */
+        public var moveRecentCategories:String = "";
         public var duplicateCopiesServerItem:Boolean = true;
         public var showLogPanel:Boolean = true;
         public var animationsEnabled:Boolean = true;
