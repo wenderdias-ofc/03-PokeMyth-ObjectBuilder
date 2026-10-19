@@ -3034,6 +3034,15 @@ THE SOFTWARE.
                 if (_startupListPending)
                     return;
 
+                if (!_dualMode && things.length > 0 && things[0] && things[0].thing
+                        && things[0].thing.category && things[0].thing.category != currentCategory)
+                {
+                    if (_logTarget)
+                        _logTarget.write("Thing list dropped category=" + things[0].thing.category
+                                + " visible=" + currentCategory);
+                    return;
+                }
+
                 if (!_dualMode && selectedIds.length > 0)
                 {
                     var pageMin:uint = getMinThingId();
@@ -3426,6 +3435,16 @@ THE SOFTWARE.
                     if (thingPreview)
                         thingPreview.applyThingData(thingData);
                     updatePreviewGroupLabel(thingData);
+                    return;
+                }
+
+                if (thingData && thingData.category && _category
+                        && thingData.category != _category
+                        && ThingCategory.sidebarRootFor(thingData.category) == ThingCategory.sidebarRootFor(_category))
+                {
+                    if (_logTarget)
+                        _logTarget.write("Thing data ignored category=" + thingData.category
+                                + " id=" + thingData.id + " visible=" + _category);
                     return;
                 }
 
