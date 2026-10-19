@@ -195,7 +195,7 @@ package otlib.components.renders
         }
 
         /**
-         * AIR NativeMenuItem has no <code>visible</code>. Add/remove Trocar com ID…
+         * AIR NativeMenuItem has no <code>visible</code>. Add/remove Swap with ID
          * from customItems so Classic DAT never shows the action.
          */
         public static function setSwapWithIdPresent(menu:ContextMenu, present:Boolean):void
@@ -212,7 +212,7 @@ package otlib.components.renders
                 var resource:IResourceManager = ResourceManager.getInstance();
                 var caption:String = resource.getString("strings", "swapWithId");
                 if (!caption)
-                    caption = "Trocar com ID...";
+                    caption = "Swap with ID...";
                 var swapWithIdMenu:ContextMenuItem = new ContextMenuItem(caption);
                 swapWithIdMenu.data = ThingListEvent.SWAP_WITH_ID;
 

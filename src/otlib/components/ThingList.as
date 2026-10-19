@@ -1140,17 +1140,12 @@ package otlib.components
             var center:String = resource.getString("strings", "pixelAlignCenterBatch") || "Center | (batch)";
             var floor:String = resource.getString("strings", "pixelAlignFloorBatch") || "Floor (batch)";
             var both:String = resource.getString("strings", "pixelAlignBothBatch") || "Center + Floor (batch)";
-            var reason:String = resource.getString("strings", "pixelAlignBlockedTip")
-                    || "Not available for item categories.";
-            if (itemFamily)
-            {
-                center += " — " + reason;
-                floor += " — " + reason;
-                both += " — " + reason;
-            }
             ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_CENTER, center);
             ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_FLOOR, floor);
             ThingRendererBase.setMenuItemCaption(menu, ThingListEvent.PIXEL_ALIGN_BOTH, both);
+            ThingRendererBase.setMenuItemEnabled(menu, ThingListEvent.PIXEL_ALIGN_CENTER, !itemFamily);
+            ThingRendererBase.setMenuItemEnabled(menu, ThingListEvent.PIXEL_ALIGN_FLOOR, !itemFamily);
+            ThingRendererBase.setMenuItemEnabled(menu, ThingListEvent.PIXEL_ALIGN_BOTH, !itemFamily);
         }
 
         private function rebuildMoveToSubcategoryMenu(menu:ContextMenu, itemIndex:int, canMove:Boolean):void
