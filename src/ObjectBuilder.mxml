@@ -205,6 +205,7 @@ THE SOFTWARE.
             import ob.components.ErrorWindow;
             import ob.components.FileInfoWindow;
             import ob.components.MigrateConfirmWindow;
+            import ob.components.MoveToWindow;
             import ob.components.OpenAssetsWindow;
             import ob.components.ImportSelectionWindow;
             import ob.components.ListViewPager;
@@ -280,7 +281,6 @@ THE SOFTWARE.
             import otlib.things.ThingData;
             import otlib.things.ThingProperty;
             import otlib.things.ThingType;
-            import otlib.things.ItemSubCategory;
             import otlib.utils.ClientInfo;
             import otlib.utils.OTFormat;
             import otlib.utils.SpriteUtils;
@@ -4087,9 +4087,6 @@ THE SOFTWARE.
                 foundThingsList.clipboardAction = _settings.thingListClipboardAction;
 
                 thingGridList.viewMode = ThingList.VIEW_MODE_GRID;
-                thingList.subCategoryProvider = destSubCategoryMenu;
-                thingGridList.subCategoryProvider = destSubCategoryMenu;
-                foundThingsList.subCategoryProvider = destSubCategoryMenu;
                 refreshSubCategoryDropDown();
                 updateSubCategoryVisibility();
                 foundThingsList.addEventListener(ResizeEvent.RESIZE, foundListResizeHandler);
@@ -5288,7 +5285,10 @@ THE SOFTWARE.
                             : resolveWorkingCategory();
 
                     if (ids && ids.length > 0 && targetCategory && sourceCategory != targetCategory)
+                    {
+                        rememberMoveDestination(targetCategory);
                         changeThingsCategory(ids, sourceCategory, targetCategory);
+                    }
                     else
                         appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedInvalidArgs"));
                 }
@@ -5705,11 +5705,6 @@ THE SOFTWARE.
                 dualDockChanged();
             }
 
-            private function destSubCategoryMenu():Array
-            {
-                return ItemSubCategory.moveMenuData(ThingCategory.sidebarRootFor(resolveWorkingCategory()));
-            }
-
             private function updatePreviewGroupLabel(data:ThingData):void
             {
                 if (!thingPreview)
@@ -5777,6 +5772,10 @@ THE SOFTWARE.
             {
             }
 
+            private var _moveToWindow:MoveToWindow;
+            private var _moveToIds:Vector.<uint>;
+            private var _moveToSource:String;
+
             private function moveToSubcategoryHandler(event:ThingListEvent):void
             {
                 if (!clientLoaded)
@@ -5787,10 +5786,75 @@ THE SOFTWARE.
                 var ids:Vector.<uint> = src.selectedIds;
                 if (!ids || ids.length == 0)
                     return;
-                var targetCat:String = event.groupId;
-                if (!targetCat || targetCat == resolveWorkingCategory())
+                var source:String = resolveWorkingCategory();
+                if (_moveToWindow)
+                {
+                    _moveToWindow.removeEventListener(Event.CLOSE, moveToCloseHandler);
+                    _moveToWindow = null;
+                }
+                _moveToIds = ids;
+                _moveToSource = source;
+                _moveToWindow = new MoveToWindow();
+                _moveToWindow.configure(ids.length, source, loadMoveRecent());
+                _moveToWindow.addEventListener(Event.CLOSE, moveToCloseHandler);
+                _moveToWindow.open(this);
+            }
+
+            private function moveToCloseHandler(event:Event):void
+            {
+                if (!_moveToWindow)
                     return;
-                changeThingsCategory(ids, resolveWorkingCategory(), targetCat);
+                _moveToWindow.removeEventListener(Event.CLOSE, moveToCloseHandler);
+                if (_moveToWindow.detail == DialogDetail.OK)
+                {
+                    var target:String = _moveToWindow.targetCategory;
+                    if (_moveToIds && _moveToIds.length > 0 && target && target != _moveToSource)
+                    {
+                        rememberMoveDestination(target);
+                        changeThingsCategory(_moveToIds, _moveToSource, target);
+                    }
+                }
+                _moveToWindow = null;
+                _moveToIds = null;
+            }
+
+            private function loadMoveRecent():Array
+            {
+                var raw:String = _settings && _settings.moveRecentCategories ? _settings.moveRecentCategories : "";
+                if (!raw)
+                    return [];
+                var parts:Array = raw.split(",");
+                var out:Array = [];
+                var i:int = 0;
+                while (i < parts.length && out.length < 8)
+                {
+                    var key:String = String(parts[i]).replace(/^\s+|\s+$/g, "");
+                    if (key.length > 0)
+                        out.push(key);
+                    i++;
+                }
+                return out;
+            }
+
+            private function rememberMoveDestination(category:String):void
+            {
+                if (!_settings || !category)
+                    return;
+                var parts:Array = _settings.moveRecentCategories && _settings.moveRecentCategories.length > 0
+                        ? _settings.moveRecentCategories.split(",")
+                        : [];
+                var next:Array = [category];
+                var i:int = 0;
+                while (i < parts.length)
+                {
+                    var key:String = String(parts[i]).replace(/^\s+|\s+$/g, "");
+                    if (key.length > 0 && key != category)
+                        next.push(key);
+                    if (next.length >= 8)
+                        break;
+                    i++;
+                }
+                _settings.moveRecentCategories = next.join(",");
             }
 
             private function swapWithIdHandler(event:ThingListEvent):void

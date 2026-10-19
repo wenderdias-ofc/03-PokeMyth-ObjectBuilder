@@ -68,7 +68,6 @@
             import otlib.events.ThingListEvent;
             import otlib.things.ThingCategory;
             import otlib.things.ThingData;
-            import otlib.things.ItemSubCategory;
             import otlib.utils.ClientInfo;
             import otlib.utils.ThingListItem;
             import ob.components.AssetLibraryTree;
@@ -403,10 +402,6 @@
                 _pager = new ListViewPager(thingList, thingGridList, getActiveList);
                 refreshCategoryDropDown();
                 updateActionToolbarVisibility();
-                if (thingList)
-                    thingList.subCategoryProvider = menuSubCategories;
-                if (thingGridList)
-                    thingGridList.subCategoryProvider = menuSubCategories;
                 refreshSubCategoryDropDown();
                 updateSubCategoryVisibility();
                 if (idStepper)
@@ -691,11 +686,6 @@
                 if (_referenceMode)
                     return;
                 dispatchEvent(new ThingListEvent(ThingListEvent.REMOVE));
-            }
-
-            private function menuSubCategories():Array
-            {
-                return ItemSubCategory.moveMenuData(ThingCategory.sidebarRootFor(_category));
             }
 
             private function countOfSubCategory(key:String):uint

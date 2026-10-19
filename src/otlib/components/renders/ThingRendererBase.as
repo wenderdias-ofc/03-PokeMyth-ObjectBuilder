@@ -22,7 +22,6 @@
 
 package otlib.components.renders
 {
-    import flash.display.NativeMenu;
     import flash.display.NativeMenuItem;
     import flash.events.ContextMenuEvent;
     import flash.events.Event;
@@ -142,7 +141,6 @@ package otlib.components.renders
             var moveToSubcategoryMenu:ContextMenuItem = new ContextMenuItem(
                     resource.getString("strings", "moveToSubcategory"));
             moveToSubcategoryMenu.data = ThingListEvent.MOVE_TO_SUBCATEGORY;
-            moveToSubcategoryMenu.submenu = new NativeMenu();
 
             var menu:ContextMenu = new ContextMenu();
             menu.customItems = [

@@ -1,0 +1,461 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mg:TitleWindow xmlns:fx="http://ns.adobe.com/mxml/2009"
+    xmlns:s="library://ns.adobe.com/flex/spark"
+    xmlns:mg="library://ns.mignari.com/mg"
+    width="480"
+    height="520"
+    fontSize="11"
+    title="@Resource(key='moveToTitle', bundle='strings')"
+    creationComplete="creationCompleteHandler(event)">
+
+    <fx:Metadata>
+        [ResourceBundle("strings")]
+    </fx:Metadata>
+
+    <fx:Script>
+        <![CDATA[
+            import com.mignari.utils.DialogDetail;
+            import com.mignari.utils.StringUtil;
+
+            import flash.events.Event;
+            import flash.events.KeyboardEvent;
+            import flash.events.MouseEvent;
+            import flash.ui.Keyboard;
+            import flash.utils.getTimer;
+
+            import mx.collections.ArrayList;
+            import mx.core.ClassFactory;
+            import mx.events.FlexEvent;
+            import mx.resources.ResourceManager;
+
+            import ob.skins.MoveToRowRenderer;
+            import ob.theme.Theme;
+
+            import otlib.things.CategoryNode;
+            import otlib.things.CategoryRegistry;
+            import otlib.things.DatProfile;
+            import otlib.things.ThingCategory;
+
+            private var _detail:uint = DialogDetail.CANCEL;
+            private var _count:uint = 1;
+            private var _sourceCategory:String;
+            private var _targetCategory:String;
+            private var _recent:Array;
+            private var _expanded:Object = {};
+            private var _lastGroupKey:String = "";
+            private var _lastGroupToggle:int = 0;
+
+            public function get detail():uint
+            {
+                return _detail;
+            }
+
+            public function get sourceCategory():String
+            {
+                return _sourceCategory;
+            }
+
+            public function get targetCategory():String
+            {
+                return _targetCategory;
+            }
+
+            public function configure(count:uint, sourceCategory:String, recent:Array = null):void
+            {
+                _count = count > 0 ? count : 1;
+                _sourceCategory = sourceCategory;
+                _targetCategory = null;
+                _recent = recent;
+                _expanded = {};
+                expandAncestors(_sourceCategory);
+                applyFields();
+            }
+
+            protected function creationCompleteHandler(event:FlexEvent):void
+            {
+                if (treeList)
+                    treeList.itemRenderer = new ClassFactory(MoveToRowRenderer);
+                if (recentList)
+                    recentList.itemRenderer = new ClassFactory(MoveToRowRenderer);
+                addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler, true, 0, true);
+                applyFields();
+                callLater(focusSearch);
+            }
+
+            private function focusSearch():void
+            {
+                if (searchInput)
+                    searchInput.setFocus();
+            }
+
+            private function applyFields():void
+            {
+                if (!headerLabel)
+                    return;
+                if (_count == 1)
+                    headerLabel.text = ResourceManager.getInstance().getString("strings", "moveToHeaderOne");
+                else
+                    headerLabel.text = StringUtil.format(
+                            ResourceManager.getInstance().getString("strings", "moveToHeaderMany"),
+                            _count);
+                rebuildRecent();
+                rebuildTree();
+                updateMoveButton();
+            }
+
+            private function keyDownHandler(event:KeyboardEvent):void
+            {
+                if (event.keyCode == Keyboard.ESCAPE)
+                {
+                    cancel();
+                    event.stopPropagation();
+                    return;
+                }
+                if (event.keyCode != Keyboard.ENTER)
+                    return;
+                var query:String = currentQuery();
+                if (query.length > 0)
+                    confirmFirstMatch();
+                else if (validTarget(_targetCategory))
+                    confirm();
+                event.stopPropagation();
+            }
+
+            protected function searchChangeHandler(event:Event):void
+            {
+                rebuildTree();
+            }
+
+            protected function recentClickHandler(event:MouseEvent):void
+            {
+                var row:MoveToRow = recentList ? recentList.selectedItem as MoveToRow : null;
+                if (!row || !row.selectable)
+                    return;
+                choose(row.key, false);
+            }
+
+            protected function recentDoubleClickHandler(event:MouseEvent):void
+            {
+                var row:MoveToRow = recentList ? recentList.selectedItem as MoveToRow : null;
+                if (!row || !row.selectable)
+                    return;
+                choose(row.key, true);
+            }
+
+            protected function treeClickHandler(event:MouseEvent):void
+            {
+                var row:MoveToRow = treeList ? treeList.selectedItem as MoveToRow : null;
+                if (!row)
+                    return;
+                if (row.expandable && !row.selectable)
+                {
+                    var now:int = getTimer();
+                    if (row.key == _lastGroupKey && now - _lastGroupToggle < 400)
+                        return;
+                    _lastGroupKey = row.key;
+                    _lastGroupToggle = now;
+                    _expanded[row.key] = !row.expanded;
+                    rebuildTree();
+                    return;
+                }
+                if (row.selectable)
+                    choose(row.key, false);
+                else
+                {
+                    _targetCategory = null;
+                    updateMoveButton();
+                }
+            }
+
+            protected function treeDoubleClickHandler(event:MouseEvent):void
+            {
+                var row:MoveToRow = treeList ? treeList.selectedItem as MoveToRow : null;
+                if (row && row.selectable)
+                    choose(row.key, true);
+            }
+
+            protected function moveClickHandler(event:MouseEvent):void
+            {
+                if (validTarget(_targetCategory))
+                    confirm();
+            }
+
+            protected function cancelClickHandler(event:MouseEvent):void
+            {
+                cancel();
+            }
+
+            private function choose(key:String, commit:Boolean):void
+            {
+                if (!validTarget(key))
+                    return;
+                _targetCategory = key;
+                expandAncestors(key);
+                rebuildTree();
+                updateMoveButton();
+                if (commit)
+                    confirm();
+            }
+
+            private function confirmFirstMatch():void
+            {
+                var rows:Array = currentTreeRows();
+                var i:int = 0;
+                while (i < rows.length)
+                {
+                    var row:MoveToRow = rows[i] as MoveToRow;
+                    if (row && row.selectable)
+                    {
+                        choose(row.key, true);
+                        return;
+                    }
+                    i++;
+                }
+            }
+
+            private function confirm():void
+            {
+                if (!validTarget(_targetCategory))
+                    return;
+                _detail = DialogDetail.OK;
+                close();
+            }
+
+            private function cancel():void
+            {
+                _detail = DialogDetail.CANCEL;
+                close();
+            }
+
+            private function updateMoveButton():void
+            {
+                if (!moveButton)
+                    return;
+                var ready:Boolean = validTarget(_targetCategory);
+                moveButton.enabled = ready;
+                moveButton.alpha = ready ? 1 : 0.35;
+                moveButton.toolTip = ready ? null : ResourceManager.getInstance().getString("strings", "moveToNeedLeaf");
+            }
+
+            private function validTarget(key:String):Boolean
+            {
+                if (!key || key == _sourceCategory)
+                    return false;
+                if (!ThingCategory.getCategory(key))
+                    return false;
+                return ThingCategory.sameFamily(_sourceCategory, key);
+            }
+
+            private function rebuildRecent():void
+            {
+                if (!recentLabel || !recentList)
+                    return;
+                var rows:Array = [];
+                if (_recent)
+                {
+                    var i:int = 0;
+                    while (i < _recent.length && rows.length < 8)
+                    {
+                        var key:String = String(_recent[i]);
+                        if (validTarget(key))
+                        {
+                            var row:MoveToRow = new MoveToRow();
+                            row.key = key;
+                            row.label = ThingCategory.breadcrumb(key);
+                            row.path = row.label;
+                            row.selectable = true;
+                            rows.push(row);
+                        }
+                        i++;
+                    }
+                }
+                var show:Boolean = rows.length > 0;
+                recentLabel.visible = show;
+                recentLabel.includeInLayout = show;
+                recentList.visible = show;
+                recentList.includeInLayout = show;
+                recentList.dataProvider = new ArrayList(rows);
+                recentList.selectedIndex = -1;
+            }
+
+            private function rebuildTree():void
+            {
+                if (!treeList)
+                    return;
+                var rows:Array = currentTreeRows();
+                treeList.dataProvider = new ArrayList(rows);
+                var index:int = -1;
+                var i:int = 0;
+                while (i < rows.length)
+                {
+                    var row:MoveToRow = rows[i] as MoveToRow;
+                    if (row && row.key == _targetCategory)
+                    {
+                        index = i;
+                        break;
+                    }
+                    i++;
+                }
+                treeList.selectedIndex = index;
+            }
+
+            private function currentTreeRows():Array
+            {
+                var rows:Array = [];
+                var rootKey:String = ThingCategory.sidebarRootFor(_sourceCategory);
+                var root:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, rootKey);
+                if (!root)
+                    return rows;
+                appendNode(rows, root, 0, currentQuery());
+                return rows;
+            }
+
+            private function appendNode(rows:Array, node:CategoryNode, depth:int, query:String):Boolean
+            {
+                if (!node)
+                    return false;
+                var childHits:Array = [];
+                var anyChild:Boolean = false;
+                if (node.children)
+                {
+                    var i:uint = 0;
+                    while (i < node.children.length)
+                    {
+                        if (appendNode(childHits, node.children[i], depth + 1, query))
+                            anyChild = true;
+                        i++;
+                    }
+                }
+                var label:String = rowLabel(node);
+                var path:String = node.isDatSection ? ThingCategory.breadcrumb(node.key) : label;
+                var selfHit:Boolean = query.length == 0 || contains(label, query) || contains(path, query);
+                if (query.length > 0 && !selfHit && !anyChild)
+                    return false;
+
+                var expandable:Boolean = node.children && node.children.length > 0;
+                var expanded:Boolean = false;
+                if (expandable)
+                {
+                    if (query.length > 0)
+                        expanded = true;
+                    else
+                        expanded = _expanded[node.key] == true;
+                }
+                var row:MoveToRow = new MoveToRow();
+                row.key = node.key;
+                row.label = label;
+                row.path = path;
+                row.depth = depth;
+                row.expandable = expandable;
+                row.expanded = expanded;
+                row.selectable = node.isDatSection && validTarget(node.key);
+                row.muted = node.isDatSection && !row.selectable;
+                rows.push(row);
+                if (expanded)
+                {
+                    var c:int = 0;
+                    while (c < childHits.length)
+                    {
+                        rows.push(childHits[c]);
+                        c++;
+                    }
+                }
+                return selfHit || anyChild;
+            }
+
+            private function expandAncestors(key:String):void
+            {
+                var node:CategoryNode = key ? CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, key) : null;
+                while (node && node.parentKey && node.parentKey.length > 0)
+                {
+                    _expanded[node.parentKey] = true;
+                    node = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, node.parentKey);
+                }
+            }
+
+            private function rowLabel(node:CategoryNode):String
+            {
+                if (!node)
+                    return "";
+                if (node.showInSidebar)
+                    return ThingCategory.sidebarLabel(node.key);
+                if (node.isGroup)
+                    return groupLabel(node.key);
+                var crumb:String = ThingCategory.breadcrumb(node.key);
+                if (!crumb)
+                    return node.key;
+                var sep:int = crumb.lastIndexOf(" / ");
+                if (sep >= 0 && sep + 3 < crumb.length)
+                    return crumb.substring(sep + 3);
+                return crumb;
+            }
+
+            private function groupLabel(groupKey:String):String
+            {
+                var locKey:String = "itemFamilyGroup" + groupKey.charAt(0).toUpperCase() + groupKey.substring(1);
+                var text:String = ResourceManager.getInstance().getString("strings", locKey);
+                if (text && text != locKey)
+                    return text;
+                var node:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, groupKey);
+                if (node && node.definition && node.definition.name)
+                    return node.definition.name;
+                return groupKey;
+            }
+
+            private function currentQuery():String
+            {
+                var query:String = searchInput ? searchInput.text : "";
+                if (!query)
+                    return "";
+                return query.replace(/^\s+|\s+$/g, "").toLowerCase();
+            }
+
+            private function contains(text:String, query:String):Boolean
+            {
+                if (!text || query.length == 0)
+                    return false;
+                return text.toLowerCase().indexOf(query) >= 0;
+            }
+        ]]>
+    </fx:Script>
+
+    <mg:layout>
+        <s:VerticalLayout paddingLeft="12" paddingRight="12" paddingTop="12" paddingBottom="12" gap="8"/>
+    </mg:layout>
+
+    <s:Label id="headerLabel" fontWeight="bold" color="{Theme.TEXT_PRIMARY}"/>
+
+    <s:TextInput id="searchInput"
+        width="100%"
+        prompt="@Resource(key='moveToSearchPrompt', bundle='strings')"
+        change="searchChangeHandler(event)"/>
+
+    <s:Label id="recentLabel"
+        text="@Resource(key='moveToRecent', bundle='strings')"
+        color="{Theme.TEXT_SECONDARY}"
+        visible="false"
+        includeInLayout="false"/>
+    <s:List id="recentList"
+        width="100%"
+        height="88"
+        doubleClickEnabled="true"
+        click="recentClickHandler(event)"
+        doubleClick="recentDoubleClickHandler(event)"
+        visible="false"
+        includeInLayout="false"/>
+
+    <s:List id="treeList"
+        width="100%"
+        height="100%"
+        doubleClickEnabled="true"
+        click="treeClickHandler(event)"
+        doubleClick="treeDoubleClickHandler(event)"/>
+
+    <s:HGroup width="100%" horizontalAlign="right" gap="8">
+        <s:Button id="moveButton"
+            label="@Resource(key='moveToAction', bundle='strings')"
+            click="moveClickHandler(event)"/>
+        <s:Button label="@Resource(key='cancel', bundle='strings')"
+            click="cancelClickHandler(event)"/>
+    </s:HGroup>
+</mg:TitleWindow>

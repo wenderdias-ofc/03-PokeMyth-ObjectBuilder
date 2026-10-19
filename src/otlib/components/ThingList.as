@@ -27,8 +27,6 @@ package otlib.components
     import flash.display.Bitmap;
     import flash.display.BitmapData;
     import flash.display.DisplayObject;
-    import flash.display.NativeMenu;
-    import flash.display.NativeMenuItem;
     import flash.events.Event;
     import flash.events.KeyboardEvent;
     import flash.events.MouseEvent;
@@ -148,8 +146,6 @@ package otlib.components
         private var _dragIds:Vector.<uint>;
         private var _dragFamily:String;
         public var pokeMythDatEnabled:Boolean = false;
-        public var subCategoryProvider:Function;
-
         // Clipboard action setting (0=object, 1=patterns, 2=properties)
         public var clipboardAction:uint = 0;
 
@@ -679,6 +675,9 @@ package otlib.components
                         case ThingListEvent.CHANGE_CATEGORY:
                             event = new ThingListEvent(ThingListEvent.CHANGE_CATEGORY);
                             break;
+                        case ThingListEvent.MOVE_TO_SUBCATEGORY:
+                            event = new ThingListEvent(ThingListEvent.MOVE_TO_SUBCATEGORY);
+                            break;
                         case ThingListEvent.COPY_OBJECT:
                             event = new ThingListEvent(ThingListEvent.COPY_OBJECT);
                             break;
@@ -746,12 +745,6 @@ package otlib.components
                             event = new ThingListEvent(ThingListEvent.PIXEL_ALIGN_BOTH);
                             break;
                         default:
-                            if (type && type.indexOf(ThingListEvent.MOVE_TO_SUBCATEGORY + ":") == 0)
-                            {
-                                event = new ThingListEvent(
-                                        ThingListEvent.MOVE_TO_SUBCATEGORY,
-                                        type.substring((ThingListEvent.MOVE_TO_SUBCATEGORY + ":").length));
-                            }
                             break;
                     }
 
@@ -782,7 +775,6 @@ package otlib.components
                 }
             }
             var attrEnabled:Boolean = isItem && otbLoaded;
-            rebuildMoveToSubcategoryMenu(menu, index, canMove);
 
             function setEnabled(data:String, enabled:Boolean):void
             {
@@ -812,7 +804,7 @@ package otlib.components
             setEnabled(ThingListEvent.DETECT_MIGRATED, false);
             setEnabled(ThingListEvent.UNMARK_MIGRATED, false);
             setEnabled(ThingListEvent.CLEAR_MIGRATED, false);
-            setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && subCategoryProvider != null && !referenceMode);
+            setEnabled(ThingListEvent.MOVE_TO_SUBCATEGORY, canMove && !referenceMode);
             ThingRendererBase.setSwapWithIdPresent(menu, pokeMythDatEnabled);
             setEnabled(ThingListEvent.SWAP_WITH_ID, pokeMythDatEnabled);
             updatePixelAlignMenu(menu, isItem);
@@ -1148,55 +1140,5 @@ package otlib.components
             ThingRendererBase.setMenuItemEnabled(menu, ThingListEvent.PIXEL_ALIGN_BOTH, !itemFamily);
         }
 
-        private function rebuildMoveToSubcategoryMenu(menu:ContextMenu, itemIndex:int, canMove:Boolean):void
-        {
-            var moveItem:NativeMenuItem = ThingRendererBase.findMenuItemByData(menu, ThingListEvent.MOVE_TO_SUBCATEGORY);
-            if (!moveItem)
-                return;
-
-            var sub:NativeMenu = new NativeMenu();
-            if (canMove && subCategoryProvider != null && !referenceMode)
-            {
-                var groups:Array = subCategoryProvider();
-                if (groups)
-                    appendMoveMenuRows(sub, groups);
-            }
-            moveItem.submenu = sub;
-            _moveMenuIndex = itemIndex;
-        }
-
-        private function appendMoveMenuRows(menu:NativeMenu, rows:Array):void
-        {
-            if (!menu || !rows)
-                return;
-            for (var i:int = 0; i < rows.length; i++)
-            {
-                var info:Object = rows[i];
-                if (!info)
-                    continue;
-                var item:NativeMenuItem = new NativeMenuItem(String(info.label));
-                if (info.children)
-                {
-                    var childMenu:NativeMenu = new NativeMenu();
-                    appendMoveMenuRows(childMenu, info.children as Array);
-                    item.submenu = childMenu;
-                }
-                else if (info.data)
-                {
-                    item.data = ThingListEvent.MOVE_TO_SUBCATEGORY + ":" + String(info.data);
-                    item.addEventListener(Event.SELECT, moveToSubcategorySelectHandler);
-                }
-                menu.addItem(item);
-            }
-        }
-
-        private var _moveMenuIndex:int = -1;
-
-        private function moveToSubcategorySelectHandler(event:Event):void
-        {
-            var item:NativeMenuItem = event.target as NativeMenuItem;
-            if (item)
-                onContextMenuSelect(_moveMenuIndex, String(item.data));
-        }
     }
 }
