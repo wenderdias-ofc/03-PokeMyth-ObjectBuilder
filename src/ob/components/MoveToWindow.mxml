@@ -77,7 +77,7 @@
                     treeList.itemRenderer = new ClassFactory(MoveToRowRenderer);
                 if (recentList)
                     recentList.itemRenderer = new ClassFactory(MoveToRowRenderer);
-                addEventListener(KeyboardEvent.KEY_DOWN, keyDownHandler, true, 0, true);
+                addEventListener(KeyboardEvent.KEY_DOWN, windowKeyDownHandler, true, 0, true);
                 applyFields();
                 callLater(focusSearch);
             }
@@ -103,7 +103,7 @@
                 updateMoveButton();
             }
 
-            private function keyDownHandler(event:KeyboardEvent):void
+            private function windowKeyDownHandler(event:KeyboardEvent):void
             {
                 if (event.keyCode == Keyboard.ESCAPE)
                 {
@@ -328,7 +328,7 @@
                 }
                 var label:String = rowLabel(node);
                 var path:String = node.isDatSection ? ThingCategory.breadcrumb(node.key) : label;
-                var selfHit:Boolean = query.length == 0 || contains(label, query) || contains(path, query);
+                var selfHit:Boolean = query.length == 0 || textContainsQuery(label, query) || textContainsQuery(path, query);
                 if (query.length > 0 && !selfHit && !anyChild)
                     return false;
 
@@ -410,7 +410,7 @@
                 return query.replace(/^\s+|\s+$/g, "").toLowerCase();
             }
 
-            private function contains(text:String, query:String):Boolean
+            private function textContainsQuery(text:String, query:String):Boolean
             {
                 if (!text || query.length == 0)
                     return false;
