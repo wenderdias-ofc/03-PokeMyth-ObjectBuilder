@@ -24,28 +24,15 @@ package otlib.components
 {
     import flash.desktop.Clipboard;
     import flash.desktop.ClipboardFormats;
-    import flash.display.Bitmap;
-    import flash.display.BitmapData;
-    import flash.display.DisplayObject;
     import flash.events.Event;
     import flash.events.KeyboardEvent;
-    import flash.events.MouseEvent;
-    import flash.geom.Matrix;
-    import flash.geom.Point;
     import flash.ui.ContextMenu;
     import flash.ui.Keyboard;
 
     import mx.collections.IList;
     import mx.core.ClassFactory;
-    import mx.core.DragSource;
-    import mx.core.IUIComponent;
-    import mx.managers.DragManager;
     import mx.resources.ResourceManager;
 
-    import spark.components.Group;
-    import spark.components.Label;
-    import spark.components.IItemRenderer;
-    import spark.core.SpriteVisualElement;
     import spark.layouts.TileLayout;
     import spark.layouts.VerticalLayout;
     import spark.layouts.HorizontalAlign;
@@ -68,7 +55,6 @@ package otlib.components
     [Event(name="edit", type="otlib.events.ThingListEvent")]
     [Event(name="duplicate", type="otlib.events.ThingListEvent")]
     [Event(name="bulkEdit", type="otlib.events.ThingListEvent")]
-    [Event(name="changeCategory", type="otlib.events.ThingListEvent")]
     [Event(name="copyObject", type="otlib.events.ThingListEvent")]
     [Event(name="pasteObject", type="otlib.events.ThingListEvent")]
     [Event(name="copyProperties", type="otlib.events.ThingListEvent")]
@@ -136,15 +122,8 @@ package otlib.components
         public var hasClipboardPatterns:Boolean = false;
         public var hasClipboardAttributes:Boolean = false;
         public var otbLoaded:Boolean = false;
-        public static const DRAG_FORMAT:String = "ob.thingSelection";
-        private static const DRAG_THRESHOLD:Number = 6;
 
         public var referenceMode:Boolean = false;
-        /** List and grid drag their selection. Reference and Found stay off. */
-        public var thingDragEnabled:Boolean = true;
-        private var _dragAnchor:Point;
-        private var _dragIds:Vector.<uint>;
-        private var _dragFamily:String;
         public var pokeMythDatEnabled:Boolean = false;
         // Clipboard action setting (0=object, 1=patterns, 2=properties)
         public var clipboardAction:uint = 0;
@@ -202,7 +181,6 @@ package otlib.components
             vertLayout.horizontalAlign = HorizontalAlign.JUSTIFY;
             vertLayout.useVirtualLayout = true;
             this.layout = vertLayout;
-            addEventListener(MouseEvent.MOUSE_DOWN, dragMouseDown, true);
         }
 
         // --------------------------------------------------------------------------
@@ -672,9 +650,6 @@ package otlib.components
                         case ThingListEvent.BULK_EDIT:
                             event = new ThingListEvent(ThingListEvent.BULK_EDIT);
                             break;
-                        case ThingListEvent.CHANGE_CATEGORY:
-                            event = new ThingListEvent(ThingListEvent.CHANGE_CATEGORY);
-                            break;
                         case ThingListEvent.MOVE_TO_SUBCATEGORY:
                             event = new ThingListEvent(ThingListEvent.MOVE_TO_SUBCATEGORY);
                             break;
@@ -813,7 +788,6 @@ package otlib.components
             {
                 setEnabled(ThingListEvent.EDIT, false);
                 setEnabled(ThingListEvent.BULK_EDIT, true);
-                setEnabled(ThingListEvent.CHANGE_CATEGORY, true);
                 setEnabled(ThingListEvent.COPY_OBJECT, false);
                 setEnabled(ThingListEvent.COPY_PATTERNS, false);
                 setEnabled(ThingListEvent.COPY_PROPERTIES, false);
@@ -828,7 +802,6 @@ package otlib.components
             {
                 this.setSelectedIndex(index, true);
                 setEnabled(ThingListEvent.BULK_EDIT, false);
-                setEnabled(ThingListEvent.CHANGE_CATEGORY, true);
 
                 setEnabled(ThingListEvent.COPY_OBJECT, true);
                 setEnabled(ThingListEvent.PASTE_OBJECT, hasClipboardObject);
@@ -904,40 +877,6 @@ package otlib.components
             return null;
         }
 
-        /**
-         * When list indices form a contiguous block, returns every slot ID from the
-         * first to the last selected item (includes empty slots in between).
-         */
-        public function getContiguousSelectedIds():Vector.<uint>
-        {
-            var ids:Vector.<uint> = selectedIds;
-            if (!selectedIndices || selectedIndices.length < 2)
-                return ids;
-
-            var indices:Vector.<int> = new Vector.<int>();
-            var length:uint = selectedIndices.length;
-            for (var i:uint = 0; i < length; i++)
-                indices[indices.length] = selectedIndices[i];
-            indices.sort(Array.NUMERIC);
-
-            for (i = 1; i < indices.length; i++)
-            {
-                if (indices[i] != indices[i - 1] + 1)
-                    return ids;
-            }
-
-            var firstItem:ThingListItem = dataProvider.getItemAt(indices[0]) as ThingListItem;
-            var lastItem:ThingListItem = dataProvider.getItemAt(indices[indices.length - 1]) as ThingListItem;
-            if (!firstItem || !lastItem || !firstItem.thing || !lastItem.thing)
-                return ids;
-
-            var expanded:Vector.<uint> = new Vector.<uint>();
-            for (var id:uint = firstItem.thing.id; id <= lastItem.thing.id; id++)
-                expanded[expanded.length] = id;
-
-            return expanded;
-        }
-
         public function get selectedThingItems():Vector.<ThingListItem>
         {
             var result:Vector.<ThingListItem> = new Vector.<ThingListItem>();
@@ -983,147 +922,6 @@ package otlib.components
                 }
                 this.selectedIndices = list;
             }
-        }
-
-        private function dragMouseDown(event:MouseEvent):void
-        {
-            clearDragGesture();
-            if (!thingDragEnabled || referenceMode)
-                return;
-            var index:int = indexUnderMouse(event);
-            if (index < 0)
-                return;
-            _dragAnchor = new Point(event.stageX, event.stageY);
-            if (indexIsSelected(index))
-                _dragIds = selectedIds.slice();
-            var item:ThingListItem = dataProvider.getItemAt(index) as ThingListItem;
-            var category:String = item && item.thing ? item.thing.category : "";
-            _dragFamily = ThingCategory.sidebarRootFor(category);
-            if (systemManager)
-            {
-                systemManager.addEventListener(MouseEvent.MOUSE_MOVE, dragMouseMove, true);
-                systemManager.addEventListener(MouseEvent.MOUSE_UP, dragMouseUp, true);
-            }
-        }
-
-        private function dragMouseMove(event:MouseEvent):void
-        {
-            if (!_dragAnchor || !event.buttonDown)
-                return;
-            var dx:Number = event.stageX - _dragAnchor.x;
-            var dy:Number = event.stageY - _dragAnchor.y;
-            if (dx * dx + dy * dy < DRAG_THRESHOLD * DRAG_THRESHOLD)
-                return;
-            var ids:Vector.<uint> = _dragIds;
-            if (!ids || ids.length == 0)
-                ids = selectedIds;
-            var family:String = _dragFamily;
-            clearDragGesture();
-            if (!ids || ids.length == 0 || !family)
-                return;
-            var payload:ThingDrag = new ThingDrag();
-            payload.ids = ids;
-            payload.family = family;
-            var source:DragSource = new DragSource();
-            source.addData(payload, DRAG_FORMAT);
-            var proxy:IUIComponent = dragProxy(ids);
-            DragManager.doDrag(this, source, event, proxy, -12, -12, 0.92, false);
-        }
-
-        private function dragMouseUp(event:MouseEvent):void
-        {
-            clearDragGesture();
-        }
-
-        private function clearDragGesture():void
-        {
-            _dragAnchor = null;
-            _dragIds = null;
-            _dragFamily = null;
-            if (systemManager)
-            {
-                systemManager.removeEventListener(MouseEvent.MOUSE_MOVE, dragMouseMove, true);
-                systemManager.removeEventListener(MouseEvent.MOUSE_UP, dragMouseUp, true);
-            }
-        }
-
-        private function indexUnderMouse(event:MouseEvent):int
-        {
-            var node:DisplayObject = event.target as DisplayObject;
-            while (node)
-            {
-                if (node is IItemRenderer)
-                    return IItemRenderer(node).itemIndex;
-                node = node.parent;
-            }
-            return -1;
-        }
-
-        private function indexIsSelected(index:int):Boolean
-        {
-            if (!selectedIndices)
-                return false;
-            for (var i:int = 0; i < selectedIndices.length; i++)
-            {
-                if (selectedIndices[i] == index)
-                    return true;
-            }
-            return false;
-        }
-
-        private function dragProxy(ids:Vector.<uint>):Group
-        {
-            var box:Group = new Group();
-            box.width = 36;
-            box.height = 36;
-            var thumb:BitmapData = proxyThumb(ids[0]);
-            if (thumb)
-            {
-                var host:SpriteVisualElement = new SpriteVisualElement();
-                host.width = thumb.width;
-                host.height = thumb.height;
-                host.addChild(new Bitmap(thumb));
-                box.addElement(host);
-            }
-            if (ids.length > 1)
-            {
-                var badge:Label = new Label();
-                badge.text = String(ids.length);
-                badge.right = 0;
-                badge.bottom = 0;
-                badge.setStyle("fontSize", 11);
-                badge.setStyle("fontFamily", "Inter");
-                badge.setStyle("color", 0x111111);
-                badge.setStyle("backgroundColor", 0xF5C518);
-                badge.setStyle("paddingLeft", 3);
-                badge.setStyle("paddingRight", 3);
-                box.addElement(badge);
-            }
-            return box;
-        }
-
-        private function proxyThumb(id:uint):BitmapData
-        {
-            var index:int = getIndexById(id);
-            if (index < 0 || !dataProvider)
-                return null;
-            var item:ThingListItem = dataProvider.getItemAt(index) as ThingListItem;
-            if (!item)
-                return null;
-            var src:BitmapData = item.getBitmap();
-            if (!src || src.width < 1 || src.height < 1)
-                return null;
-            var box:int = 32;
-            var scale:Number = Math.min(box / src.width, box / src.height);
-            if (scale > 1)
-                scale = 1;
-            var tw:int = Math.max(1, int(Math.round(src.width * scale)));
-            var th:int = Math.max(1, int(Math.round(src.height * scale)));
-            var copy:BitmapData = new BitmapData(tw, th, true, 0);
-            var matrix:Matrix = new Matrix();
-            matrix.scale(scale, scale);
-            copy.draw(src, matrix);
-            return copy;
         }
 
         private function updatePixelAlignMenu(menu:ContextMenu, itemFamily:Boolean):void

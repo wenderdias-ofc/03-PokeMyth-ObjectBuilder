@@ -48,7 +48,6 @@ package ob.components
     [Event(name="pixelAlignCenter", type="otlib.events.ThingListEvent")]
     [Event(name="pixelAlignFloor", type="otlib.events.ThingListEvent")]
     [Event(name="pixelAlignBoth", type="otlib.events.ThingListEvent")]
-    [Event(name="changeCategory", type="otlib.events.ThingListEvent")]
     [Event(name="remove", type="otlib.events.ThingListEvent")]
     [Event(name="copyObject", type="otlib.events.ThingListEvent")]
     [Event(name="pasteObject", type="otlib.events.ThingListEvent")]

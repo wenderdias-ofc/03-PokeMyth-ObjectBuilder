@@ -82,9 +82,6 @@ package otlib.components.renders
                     captionOr(resource, "pixelAlignBothBatch", "Center + Floor (batch)"));
             bothBatchMenu.data = ThingListEvent.PIXEL_ALIGN_BOTH;
 
-            var changeCategoryMenu:ContextMenuItem = new ContextMenuItem(resource.getString("strings", "changeCategory"));
-            changeCategoryMenu.data = ThingListEvent.CHANGE_CATEGORY;
-
             var copyObjectMenu:ContextMenuItem = new ContextMenuItem(resource.getString("strings", "copyObject"));
             copyObjectMenu.data = ThingListEvent.COPY_OBJECT;
 
@@ -146,7 +143,6 @@ package otlib.components.renders
             menu.customItems = [
                     replaceMenu, exportMenu, editMenu, duplicateMenu, bulkEditMenu,
                     selectCategoryMenu, centerBatchMenu, floorBatchMenu, bothBatchMenu,
-                    changeCategoryMenu,
                     copyObjectMenu, pasteObjectMenu,
                     copyPatternsMenu, pastePatternsMenu,
                     copyPropertiesMenu, pastePropertiesMenu,
