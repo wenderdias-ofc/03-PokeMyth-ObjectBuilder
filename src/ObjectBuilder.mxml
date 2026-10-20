@@ -242,7 +242,6 @@ THE SOFTWARE.
             import otlib.components.ThingList;
             import otlib.things.PixelAligner;
             import otlib.things.PixelAlignReport;
-            import ob.components.ChangeCategoryWindow;
             import ob.components.SwapWithIdWindow;
             import ob.components.BatchSwapWithIdWindow;
             import ob.components.PixelAlignBatchWindow;
@@ -334,7 +333,6 @@ THE SOFTWARE.
             private var _findThingWindow:FindWindow;
             private var _spriteCandidatesWindow:SpriteCandidatesWindow;
             private var _bulkEditWindow:BulkEditWindow;
-            private var _changeCategoryWindow:ChangeCategoryWindow;
             private var _swapWithIdWindow:SwapWithIdWindow;
             private var _batchSwapWithIdWindow:BatchSwapWithIdWindow;
             private var _createThingsPrompt:QuantityPromptWindow;
@@ -3779,14 +3777,6 @@ THE SOFTWARE.
                 _statusText = label ? label : "Ready";
             }
 
-            private function libraryDropHint(event:Event):void
-            {
-                var tree:AssetLibraryTree = event.target as AssetLibraryTree;
-                if (!tree)
-                    return;
-                _statusText = tree.dropHint && tree.dropHint.length > 0 ? tree.dropHint : "Ready";
-            }
-
             private function refreshClientCounts():void
             {
                 if (!_clientInfo || !_clientInfo.loaded)
@@ -4084,7 +4074,6 @@ THE SOFTWARE.
             
             protected function creationCompleteHandler(event:FlexEvent):void
             {
-                addEventListener("dropHint", libraryDropHint);
                 try
                 {
                 toobar.communicator = _communicator;
@@ -5238,87 +5227,6 @@ THE SOFTWARE.
                 _bulkEditWindow = null;
             }
 
-            protected function changeCategoryHandler(event:Event):void
-            {
-                try
-                {
-                    if (!clientLoaded)
-                    {
-                        appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedNotLoaded"));
-                        return;
-                    }
-
-                    var src:ThingList = resolveThingListSource(event);
-                    if (!src)
-                    {
-                        appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedNoList"));
-                        return;
-                    }
-
-                    var selectedIds:Vector.<uint> = src.selectedIds;
-                    if (!selectedIds || selectedIds.length == 0)
-                    {
-                        appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedNoSelection"));
-                        return;
-                    }
-
-                    var workCat:String = resolveWorkingCategory();
-                    appendLog(StringUtil.format(
-                            resourceManager.getString("strings", "changeCategoryLogOpening"),
-                            selectedIds.length,
-                            resourceManager.getString("strings", workCat)));
-
-                    if (_changeCategoryWindow)
-                    {
-                        _changeCategoryWindow.removeEventListener(Event.CLOSE, changeCategoryCloseHandler);
-                        _changeCategoryWindow = null;
-                    }
-
-                    _changeCategoryWindow = new ChangeCategoryWindow();
-                    _changeCategoryWindow.clientVersion = _clientInfo ? _clientInfo.clientVersion : ClientVersion.CURRENT;
-                    _changeCategoryWindow.selectedIds = selectedIds;
-                    _changeCategoryWindow.sourceCategory = workCat;
-                    _changeCategoryWindow.addEventListener(Event.CLOSE, changeCategoryCloseHandler);
-                    _changeCategoryWindow.open(this);
-                }
-                catch (error:Error)
-                {
-                    appendLog(StringUtil.format(
-                            resourceManager.getString("strings", "changeCategoryLogError"),
-                            error.message));
-                    if (error.getStackTrace())
-                        appendLog(error.getStackTrace());
-                }
-            }
-
-            protected function changeCategoryCloseHandler(event:Event):void
-            {
-                _changeCategoryWindow.removeEventListener(Event.CLOSE, changeCategoryCloseHandler);
-
-                if (_changeCategoryWindow.detail == DialogDetail.OK)
-                {
-                    var ids:Vector.<uint> = _changeCategoryWindow.selectedIds;
-                    var targetCategory:String = _changeCategoryWindow.targetCategory;
-                    var sourceCategory:String = _changeCategoryWindow.sourceCategory
-                            ? _changeCategoryWindow.sourceCategory
-                            : resolveWorkingCategory();
-
-                    if (ids && ids.length > 0 && targetCategory && sourceCategory != targetCategory)
-                    {
-                        rememberMoveDestination(targetCategory);
-                        changeThingsCategory(ids, sourceCategory, targetCategory);
-                    }
-                    else
-                        appendLog(resourceManager.getString("strings", "changeCategoryLogAbortedInvalidArgs"));
-                }
-                else
-                {
-                    appendLog(resourceManager.getString("strings", "changeCategoryLogCancelled"));
-                }
-
-                _changeCategoryWindow = null;
-            }
-            
             protected function copyObjectHandler(event:Event):void
             {
                 var src:ThingList = resolveThingListSource(event);
@@ -5829,7 +5737,8 @@ THE SOFTWARE.
                     var target:String = _moveToWindow.targetCategory;
                     if (_moveToIds && _moveToIds.length > 0 && target && target != _moveToSource)
                     {
-                        rememberMoveDestination(target);
+                        if (ThingCategory.sameFamily(_moveToSource, target))
+                            rememberMoveDestination(target);
                         changeThingsCategory(_moveToIds, _moveToSource, target);
                     }
                 }
@@ -7786,7 +7695,6 @@ THE SOFTWARE.
                                 pixelAlignCenter="pixelAlignCenterHandler(event)"
                                 pixelAlignFloor="pixelAlignFloorHandler(event)"
                                 pixelAlignBoth="pixelAlignBothHandler(event)"
-                                changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
                                 pasteObject="pasteObjectHandler(event)"
@@ -7824,7 +7732,6 @@ THE SOFTWARE.
                                 pixelAlignCenter="pixelAlignCenterHandler(event)"
                                 pixelAlignFloor="pixelAlignFloorHandler(event)"
                                 pixelAlignBoth="pixelAlignBothHandler(event)"
-                                changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
                                 pasteObject="pasteObjectHandler(event)"
@@ -7847,7 +7754,6 @@ THE SOFTWARE.
 
                         <s:NavigatorContent width="100%" height="100%">
                             <otlib:ThingList id="foundThingsList"
-                                thingDragEnabled="false"
                                 width="100%"
                                 height="100%"
                                 fontSize="11"
@@ -7864,7 +7770,6 @@ THE SOFTWARE.
                                 pixelAlignCenter="pixelAlignCenterHandler(event)"
                                 pixelAlignFloor="pixelAlignFloorHandler(event)"
                                 pixelAlignBoth="pixelAlignBothHandler(event)"
-                                changeCategory="changeCategoryHandler(event)"
                                 edit="editThingHandler(event)"
                                 copyObject="copyObjectHandler(event)"
                                 pasteObject="pasteObjectHandler(event)"
@@ -8147,7 +8052,6 @@ THE SOFTWARE.
                         pixelAlignCenter="pixelAlignCenterHandler(event)"
                         pixelAlignFloor="pixelAlignFloorHandler(event)"
                         pixelAlignBoth="pixelAlignBothHandler(event)"
-                        changeCategory="changeCategoryHandler(event)"
                         remove="removeThingHandler(event)"
                         copyObject="copyObjectHandler(event)"
                         pasteObject="pasteObjectHandler(event)"

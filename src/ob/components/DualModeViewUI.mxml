@@ -143,7 +143,6 @@
             <s:VGroup width="100%" height="100%" gap="0" minWidth="1" minHeight="1">
                 <ui:PanelHeader iconName="folder" title="Reference Library" close="hideDockPanel('refLibrary')"/>
                 <ob:AssetLibraryTree id="refTree" width="100%" height="100%" minWidth="1" minHeight="1"
-                    acceptsThingDrop="false"
                     toolTip="Reference library"/>
             </s:VGroup>
         </dock:DockPanel>
@@ -211,7 +210,6 @@
             pixelAlignCenter="bubbleThingList(event)"
             pixelAlignFloor="bubbleThingList(event)"
             pixelAlignBoth="bubbleThingList(event)"
-            changeCategory="bubbleThingList(event)"
             remove="bubbleThingList(event)"
             copyObject="bubbleThingList(event)"
             pasteObject="bubbleThingList(event)"

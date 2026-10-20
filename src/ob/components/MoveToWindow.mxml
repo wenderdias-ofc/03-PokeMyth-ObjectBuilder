@@ -24,7 +24,9 @@
             import flash.utils.getTimer;
 
             import mx.collections.ArrayList;
+            import mx.controls.Alert;
             import mx.core.ClassFactory;
+            import mx.events.CloseEvent;
             import mx.events.FlexEvent;
             import mx.resources.ResourceManager;
 
@@ -44,6 +46,7 @@
             private var _expanded:Object = {};
             private var _lastGroupKey:String = "";
             private var _lastGroupToggle:int = 0;
+            private var _otherFamily:Boolean = false;
 
             public function get detail():uint
             {
@@ -67,6 +70,7 @@
                 _targetCategory = null;
                 _recent = recent;
                 _expanded = {};
+                _otherFamily = false;
                 expandAncestors(_sourceCategory);
                 applyFields();
             }
@@ -98,6 +102,10 @@
                     headerLabel.text = StringUtil.format(
                             ResourceManager.getInstance().getString("strings", "moveToHeaderMany"),
                             _count);
+                if (sameFamilyButton)
+                    sameFamilyButton.selected = !_otherFamily;
+                if (otherFamilyButton)
+                    otherFamilyButton.selected = _otherFamily;
                 rebuildRecent();
                 rebuildTree();
                 updateMoveButton();
@@ -119,6 +127,21 @@
                 else if (validTarget(_targetCategory))
                     confirm();
                 event.stopPropagation();
+            }
+
+            protected function familyModeClickHandler(event:MouseEvent):void
+            {
+                var next:Boolean = otherFamilyButton != null && otherFamilyButton.selected;
+                if (next == _otherFamily)
+                    return;
+                _otherFamily = next;
+                _targetCategory = null;
+                _expanded = {};
+                if (!_otherFamily)
+                    expandAncestors(_sourceCategory);
+                rebuildRecent();
+                rebuildTree();
+                updateMoveButton();
             }
 
             protected function searchChangeHandler(event:Event):void
@@ -217,8 +240,33 @@
             {
                 if (!validTarget(_targetCategory))
                     return;
+                if (_otherFamily)
+                {
+                    var crumb:String = ThingCategory.breadcrumb(_targetCategory);
+                    var message:String = _count == 1
+                            ? StringUtil.format(text("moveToCrossConfirmOne"), crumb)
+                            : StringUtil.format(text("moveToCrossConfirmMany"), _count, crumb);
+                    Alert.show(message, text("moveToCrossConfirmTitle"), Alert.YES | Alert.NO, null, crossFamilyConfirmClosed);
+                    return;
+                }
+                finishMove();
+            }
+
+            private function crossFamilyConfirmClosed(event:CloseEvent):void
+            {
+                if (event.detail == Alert.YES)
+                    finishMove();
+            }
+
+            private function finishMove():void
+            {
                 _detail = DialogDetail.OK;
                 close();
+            }
+
+            private function text(key:String):String
+            {
+                return ResourceManager.getInstance().getString("strings", key);
             }
 
             private function cancel():void
@@ -239,17 +287,27 @@
 
             private function validTarget(key:String):Boolean
             {
-                if (!key || key == _sourceCategory)
+                if (!key || !ThingCategory.getCategory(key))
                     return false;
-                if (!ThingCategory.getCategory(key))
-                    return false;
-                return ThingCategory.sameFamily(_sourceCategory, key);
+                var same:Boolean = ThingCategory.sameFamily(_sourceCategory, key);
+                if (_otherFamily)
+                    return !same;
+                return same && key != _sourceCategory;
             }
 
             private function rebuildRecent():void
             {
                 if (!recentLabel || !recentList)
                     return;
+                if (_otherFamily)
+                {
+                    recentLabel.visible = false;
+                    recentLabel.includeInLayout = false;
+                    recentList.visible = false;
+                    recentList.includeInLayout = false;
+                    recentList.dataProvider = new ArrayList([]);
+                    return;
+                }
                 var rows:Array = [];
                 if (_recent)
                 {
@@ -302,11 +360,27 @@
             private function currentTreeRows():Array
             {
                 var rows:Array = [];
+                var query:String = currentQuery();
+                if (_otherFamily)
+                {
+                    var sourceRoot:String = ThingCategory.sidebarRootFor(_sourceCategory);
+                    var roots:Vector.<CategoryNode> = CategoryRegistry.tree(DatProfile.POKEMYTH_333);
+                    var r:uint = 0;
+                    while (roots && r < roots.length)
+                    {
+                        var familyRoot:CategoryNode = roots[r];
+                        if (familyRoot && familyRoot.showInSidebar
+                                && ThingCategory.sidebarRootFor(familyRoot.key) != sourceRoot)
+                            appendNode(rows, familyRoot, 0, query);
+                        r++;
+                    }
+                    return rows;
+                }
                 var rootKey:String = ThingCategory.sidebarRootFor(_sourceCategory);
                 var root:CategoryNode = CategoryRegistry.nodeByKey(DatProfile.POKEMYTH_333, rootKey);
                 if (!root)
                     return rows;
-                appendNode(rows, root, 0, currentQuery());
+                appendNode(rows, root, 0, query);
                 return rows;
             }
 
@@ -424,6 +498,18 @@
     </mg:layout>
 
     <s:Label id="headerLabel" fontWeight="bold" color="{Theme.TEXT_PRIMARY}"/>
+
+    <s:HGroup gap="16" verticalAlign="middle">
+        <s:RadioButton id="sameFamilyButton"
+            groupName="moveFamilyMode"
+            label="@Resource(key='moveToSameFamily', bundle='strings')"
+            selected="true"
+            click="familyModeClickHandler(event)"/>
+        <s:RadioButton id="otherFamilyButton"
+            groupName="moveFamilyMode"
+            label="@Resource(key='moveToOtherFamily', bundle='strings')"
+            click="familyModeClickHandler(event)"/>
+    </s:HGroup>
 
     <s:TextInput id="searchInput"
         width="100%"

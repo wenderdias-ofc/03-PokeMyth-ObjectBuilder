@@ -60,7 +60,6 @@ package otlib.events
         public static const EDIT:String = "edit";
         public static const DUPLICATE:String = "duplicate";
         public static const BULK_EDIT:String = "bulkEdit";
-        public static const CHANGE_CATEGORY:String = "changeCategory";
         public static const REMOVE:String = "remove";
         public static const COPY_OBJECT:String = "copyObject";
         public static const PASTE_OBJECT:String = "pasteObject";

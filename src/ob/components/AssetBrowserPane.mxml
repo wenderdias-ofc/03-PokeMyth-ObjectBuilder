@@ -31,7 +31,6 @@
         [Event(name="pixelAlignCenter", type="otlib.events.ThingListEvent")]
         [Event(name="pixelAlignFloor", type="otlib.events.ThingListEvent")]
         [Event(name="pixelAlignBoth", type="otlib.events.ThingListEvent")]
-        [Event(name="changeCategory", type="otlib.events.ThingListEvent")]
         [Event(name="remove", type="otlib.events.ThingListEvent")]
         [Event(name="copyObject", type="otlib.events.ThingListEvent")]
         [Event(name="pasteObject", type="otlib.events.ThingListEvent")]
@@ -791,7 +790,6 @@
                     pixelAlignCenter="redispatchThingListEvent(event)"
                     pixelAlignFloor="redispatchThingListEvent(event)"
                     pixelAlignBoth="redispatchThingListEvent(event)"
-                    changeCategory="redispatchThingListEvent(event)"
                     remove="redispatchThingListEvent(event)"
                     copyObject="redispatchThingListEvent(event)"
                     pasteObject="redispatchThingListEvent(event)"
@@ -830,7 +828,6 @@
                     pixelAlignCenter="redispatchThingListEvent(event)"
                     pixelAlignFloor="redispatchThingListEvent(event)"
                     pixelAlignBoth="redispatchThingListEvent(event)"
-                    changeCategory="redispatchThingListEvent(event)"
                     remove="redispatchThingListEvent(event)"
                     copyObject="redispatchThingListEvent(event)"
                     pasteObject="redispatchThingListEvent(event)"
